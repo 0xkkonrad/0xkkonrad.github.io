@@ -2,7 +2,7 @@ import { draw } from './rules.mjs'
 
 // A postcard is a friendly claim. Only a fixed set of small numbers travels.
 // Refresh these versions when the envelope, scoring rules or song deck change.
-const version = '1.3.1'
+const version = '1.4.1'
 const goals = [
   'served',
   'score',
@@ -245,7 +245,7 @@ export function challengeProgress(n) {
   if (!d) return ''
   if (n.challengeResult) return n.challengeResult.card.title
   if (d.goal === 'drawing') return 'Księga gości'
-  if (d.goal === 'photo') return 'Aparat przy pianinie'
+  if (d.goal === 'photo') return 'Aparat przy fortepianie'
   if (d.goal === 'free') return seedCode(n.seed)
   if (d.goal === 'tidy') return n.served + '/' + d.required + ' · Szkło ' + n.broken + '/' + (d.best - 1)
   const progress = value(n, d.goal)
@@ -273,11 +273,11 @@ export function challengeTarget(d) {
     case 'bestRun':
       return 'Podaj ' + mugs(count) + ' raz za razem'
     case 'catches':
-      return 'Złap ' + mugs(count) + ' w locie'
+      return 'Złap ' + mugs(count) + ' w biegu'
     case 'sung':
       return 'Zaśpiewaj ' + count + ' ' + noun(count, 'pieśń', 'pieśni', 'pieśni') + ' bez fałszu'
     case 'bestChain':
-      return 'Zbuduj serię ' + count
+      return 'Dociągnij serię do ' + count
     case 'drawing':
       return 'Narysuj odpowiedź'
     case 'photo':

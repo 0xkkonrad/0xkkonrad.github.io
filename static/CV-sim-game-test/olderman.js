@@ -95,52 +95,36 @@ function hide() {
 // every precision interaction so the meter has the player's full attention.
 const lessons = {
   welcome: [
-    'Pierwsza knajpa, fuksie? Wąsacz przysięga, że dziś tylko jedno jasne.',
+    'Pierwsza knajpa, fuksie? Widzisz tego z wąsem?',
     'Przytrzymaj S ↓ · Do kuchni',
     'Lewym kciukiem w dół · Do kuchni',
   ],
   tap: [
-    'Mój pierwszy kufel? Sama piana. Pokaż, że masz lepszą rękę.',
+    'Tylko powoli. Piwa też trochę nalej.',
     'Jasne · Trzymaj E, puść na zielonym',
     'Jasne · Trzymaj „Użyj”, puść na zielonym',
   ],
-  run: [
-    'Zanieś jasne wąsaczowi. Zostaw mu choć trochę w kuflu!',
-    'Shift na prostej · Zwolnij przed zakrętem',
-    'Biegnij prosto · Zwolnij przed zakrętem',
-  ],
-  pass: [
-    'Wąsacz gotów. Jego kamizelka jest z jedwabiu…',
-    'Podaj · Trzymaj E, puść na zielonym',
-    'Trzymaj „Użyj”, puść na zielonym',
-  ],
-  served: ['Ani kropli na kamizelce! Dobra, fuksie. Teraz spróbuj z dwoma.', 'W lewej dwa pełne, w prawej cztery puste'],
-  storage: ['Brakuje Ci trzeciej ręki? Mnie to od lat.', 'Przy blacie obok soku odłożysz cztery kufle, jeden po drugim'],
+  run: ['No, teraz do wąsacza.', 'Shift na prostej · Zwolnij przed zakrętem', 'Biegnij prosto · Zwolnij przed zakrętem'],
+  pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Podaj · Trzymaj E, puść na zielonym', 'Trzymaj „Użyj”, puść na zielonym'],
+  served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],
+  storage: ['Możesz sobie nalać na zapas.', 'Blat przy soku · Cztery miejsca'],
   wash: [
-    'Ja zawsze czekam, aż uzbiera się kilka. I do zlewu!',
+    'Nie biegaj z każdym z osobna.',
     'Zbierz do czterech · Przy zlewie przytrzymaj E',
     'Zbierz do czterech · Przy zlewie przytrzymaj „Użyj”',
   ],
-  catch: ['Łap, fuksie! Ten leci prosto do kuchni!', 'Wbiegnij w błękitne koło'],
+  catch: ['Łap, fuksie!', 'Wbiegnij w błękitne koło'],
   camera: [
-    'Fuksie, zrób nam zdjęcie, póki wszyscy jeszcze siedzą prosto!',
+    'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
     'Weź aparat przy fortepianie · E lub klik',
     'Aparat przy fortepianie · Stuknij „Użyj”',
   ],
   berry: ['Raz przyniosłem sok osobno. Do dziś za mną wołają „Kompot”!', 'Dolej sok do tego samego kufla'],
   dizzy: ['Fuksie, popatrz na mnie. Na tego pośrodku.', 'Kanapa w sali klubowej · Drzemka 10 s'],
-  toast: [
-    'Po jednym szybciej biegasz. Po dwóch kufle dalej jadą po stole.',
-    'Przytrzymaj E, żeby wznieść toast',
-    'Przytrzymaj „Użyj”, żeby wznieść toast',
-  ],
-  chain: ['Połowa stołu już Ci kibicuje, fuksie!', 'Dwa podania w 9 sekund dają premię'],
-  sweep: [
-    'Motyla noga! Jeszcze ktoś tu zatańczy na szkle.',
-    'Przytrzymaj E przy szkle · Odzyskasz kufel',
-    'Przytrzymaj „Użyj” przy szkle · Odzyskasz kufel',
-  ],
-  foam: ['Widzisz gwiazdkę? Traf w nią, a postawię Ci… następny kufel.', 'Piana daje premię · Zielone wystarczy'],
+  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Toast · Przytrzymaj E', 'Toast · Przytrzymaj „Użyj”'],
+  chain: ['Dawaj następny, póki klaszczą.', 'Dwa podania w 9 sekund dają premię'],
+  sweep: ['Fuksie, miotła!', 'Przytrzymaj E przy szkle · Odzyskasz kufel', 'Przytrzymaj „Użyj” przy szkle · Odzyskasz kufel'],
+  foam: ['Ten to akurat ma wymagania co do piany.', 'Traf w ★ po premię'],
 }
 function tip(n, aim) {
   if (aim?.type === 'slot') return

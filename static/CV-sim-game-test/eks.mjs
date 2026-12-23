@@ -55,7 +55,7 @@ export function gulp(n, held = true) {
 
 function choke(n, e) {
   e.misses++
-  if (!e.repeat && !e.last && e.misses >= coughLimit) e.extra ??= 'Trzy razy się zakrztusiłeś!'
+  if (!e.repeat && !e.last && e.misses >= coughLimit) e.extra ??= 'Trzy zakrztuszenia.'
   e.missAt = n.t
   e.strain = 0
   e.releaseNeeded = e.held
@@ -65,10 +65,10 @@ function choke(n, e) {
   n.laughAtRoom = n.t + 0.17
   e.laughAt = n.laughAtRoom
   e.aside = pick([
-    'Za moich czasów wystarczył jeden łyk!',
+    'Za moich czasów brało się na raz.',
     'Fuksie, rybki tam hodujesz?',
-    'Miałeś wypić, a nie się kąpać!',
-    'Fuksie, krawat też spragniony?',
+    'Do ust, fuksie, do ust!',
+    'Krawat już wypił. Teraz Ty.',
   ])
   e.asideUntil = n.t + 1.95
 }
@@ -111,7 +111,7 @@ export function tickEks(n, dt) {
     if (n.t - e.hitAt >= 1.35) finish(n, e)
     return
   }
-  if (n.t >= e.deadline) e.extra ??= 'Minęło 15 sekund!'
+  if (n.t >= e.deadline) e.extra ??= 'Za długo, fuksie.'
   const elapsed = n.t - e.started
   // The crowd gets faster as the glass empties. The knocking is only
   // accompaniment, independent of the player's button cadence.

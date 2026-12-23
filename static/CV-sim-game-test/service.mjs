@@ -78,11 +78,13 @@ export function syrupStep(n, plan = prepPlan(n)) {
   }
   return pending[0]
 }
+const baseDrink = { light: 'jasnego', dark: 'ciemnego', milk: 'mleka' }
 export function syrupHint(n, hold = '') {
-  const step = syrupStep(n)
-  if (!step) return 'Nie potrzeba już soku'
+  const plan = prepPlan(n)
+  const step = syrupStep(n, plan)
+  if (!step) return plan.some((r) => recipes[r.order.kind].base) ? 'Sok już dolany' : 'Brak zamówień z sokiem'
   const d = recipes[step.order.kind]
-  if (step.hand < 0) return 'Najpierw nalej ' + recipes[d.base].label.toLowerCase()
+  if (step.hand < 0) return 'Najpierw nalej ' + baseDrink[d.base]
   return (hold ? hold + '  ·  ' : '') + 'Sok → ' + d.label.toLowerCase()
 }
 // If both hands are full, keep the drink for the most urgent ticket.
@@ -100,7 +102,7 @@ export function slotHint(n, slot, use) {
   if (!slot.m && hand < 0) {
     if (n.hands.some((m) => m?.foam > 0.19)) return 'Poczekaj, aż piana opadnie.'
     if (n.hands.some((m) => m?.kind === 'half')) return 'Najpierw dolej ciemnego.'
-    return n.hands.some(Boolean) ? 'Dolej do zielonego pola przy kranie.' : 'Miejsce na gotowy napój'
+    return n.hands.some(Boolean) ? 'Dolej do zielonego pola przy kranie.' : 'Miejsce na pełny kufel'
   }
   const m = slot.m || n.hands[hand]
   const label = recipes[m.kind].label + (m.head ? ' · ' + foamNames[m.head].toLowerCase() : '')
@@ -115,14 +117,14 @@ export function recipeHint(n, row) {
   const base = recipes[order.kind].base
   if (base) {
     if (ready) return '✓ Gotowe'
-    if (hand >= 0) return 'Dolej sok'
-    if (n.hands.some((m) => m?.kind === order.kind && m.fill < 0.66)) return 'Dolej ' + recipes[base].label.toLowerCase()
+    if (hand >= 0) return 'Dolej soku'
+    if (n.hands.some((m) => m?.kind === order.kind && m.fill < 0.66)) return 'Dolej ' + baseDrink[base]
     return recipes[base].label + ' → sok'
   }
   if (order.kind === 'blend') {
     if (ready) return '✓ Gotowe'
     return n.hands.some((m) => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < 0.66))
-      ? '✓ ½ · dolej ciemne'
+      ? '½ · dolej ciemnego'
       : '½ jasnego + ciemne'
   }
   if (order.kind === 'milk' || order.kind === 'zero') {

@@ -26,12 +26,7 @@ export function startTap(n, tap) {
       i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
     if (i < 0) i = n.hands.indexOf(null)
     if (i < 0) {
-      n.note(
-        n.slots.some((s) => !s.m)
-          ? 'Masz już dwa kufle. Odłóż jeden na blat obok soku.'
-          : 'Zanieś jeden z kufli albo opróżnij go w zlewie.',
-        1.5,
-      )
+      n.note(n.slots.some((s) => !s.m) ? 'Odłóż kufel na blat' : 'Zanieś kufel albo opróżnij go w zlewie', 1.5)
       return
     }
   }
@@ -41,7 +36,7 @@ export function startTap(n, tap) {
         n.dirty
           ? 'Umyj kufle przy zlewie.'
           : n.slots.some((s) => s.m)
-            ? 'Gotowe napoje czekają na blacie obok soku.'
+            ? 'Sprawdź blat przy soku'
             : n.empties.length
               ? 'Zbierz puste kufle ze stołów.'
               : n.shards.length
@@ -105,7 +100,7 @@ export function finishTap(n) {
   // the original mug intact and available to finish at the same tap.
   n.pouring = -1
   if (syrup && shot.error < -shot.width) {
-    n.note('Za mało soku! Spróbuj jeszcze raz.', 1.4)
+    n.note('Dolej soku', 1.4)
     return
   }
   m.perfect = shot.perfect
@@ -113,8 +108,8 @@ export function finishTap(n) {
   if (shot.half && Math.abs(shot.error) <= shot.width) {
     m.kind = 'half'
     n.effect('toast', 0.5)
-    n.note('Pół kufla! Teraz dolej ciemne.', 1.7)
-  } else if (!m.ready) n.note('Jeszcze trochę! Dolej do zielonego pola.', 1.4)
+    n.note('Teraz dolej ciemnego', 1.7)
+  } else if (!m.ready) n.note('Za mało · Dolej', 1.4)
   else {
     if (syrup) {
       m.kind = n.mixture
@@ -126,7 +121,7 @@ export function finishTap(n) {
       n.combo = n.streak = 0
       forgetStreak(n)
       n.effect('splash', 0.72)
-      n.note(syrup ? 'Za dużo soku!' : n.tapKind === 'milk' ? 'Mleko wykipiało!' : 'Za dużo piany! Poczekaj chwilę.', 1.55)
+      n.note(syrup ? 'Za dużo soku!' : n.tapKind === 'milk' ? 'Za dużo mleka' : 'Poczekaj, aż piana opadnie', 1.55)
     } else {
       m.head = n.pourHead && Math.abs(shot.power - shot.foamTarget) <= 0.05 ? n.pourHead : null
       if (m.perfect) {
@@ -134,7 +129,7 @@ export function finishTap(n) {
         n.effect('perfect')
       }
       if (syrup) n.note(recipes[m.kind].label + ' gotowe!', 1.4)
-      else if (syrupStep(n)?.hand === n.hands.indexOf(m)) n.note('Teraz dolej soku przy różowym kranie.', 1.65)
+      else if (syrupStep(n)?.hand === n.hands.indexOf(m)) n.note('Dolej soku przy różowym kranie', 1.65)
       else if (m.head) n.note('★ ' + foamNames[m.head] + '!', 1.2)
       n.effect('toast', 0.32)
     }
@@ -148,7 +143,7 @@ export function filling(n, dt) {
       n.prep = null
       n.prepared = kind
       n.effect(kind === 'zero' ? 'cap' : 'toast', kind === 'zero' ? 1 : 0.45)
-      n.note('Gotowe! Przytrzymaj, żeby nalać.', 1.3)
+      n.note('Przytrzymaj, żeby nalać', 1.3)
     }
   }
   if (n.pouring < 0) return

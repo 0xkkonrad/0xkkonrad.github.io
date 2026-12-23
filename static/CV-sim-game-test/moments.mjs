@@ -8,59 +8,50 @@ export const decimal = (n, places = 1) => n.toFixed(places).replace('.', ',')
 const plural = (n, one, few, many) =>
   n + ' ' + (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many)
 const mugs = (n) => plural(n, 'kufel', 'kufle', 'kufli')
-const passes = (n) => plural(n, 'podanie', 'podania', 'podań')
+// The keys also identify saved challenges. A displayed title can change
+// without changing the award that triggered it.
 const medals = {
-  Mleczarz: ['Mleczarz', 'Pięć kufli mleka. Ani jednej krowy na sali.', 'Kto zamówi szóste?'],
+  Mleczarz: ['Mleczarz', 'Pięć kufli mleka. Dziwna knajpa.', 'Kto zamówi szóste?'],
   Abstynent: ['Abstynent', 'Północ. Ani toastu, ani eksa.', 'Dotrwasz tak do pierwszej?'],
-  'Złoty środek': ['Złoty środek', 'Trzy minuty z dwoma kuflami na liczniku.', 'Wytrzymasz cztery?'],
-  'Jeszcze jeden i idę': ['Jeszcze jeden i idę', 'Czwarty kufel z własnej woli.', 'Trafisz jeszcze do kuchni?'],
-  'Trzeźwy jak filister': ['Trzeźwy jak filister', 'Do północy zdążyło Ci przejść.', 'Gdzie tu się śpi?'],
-  'Nie po mnie widać': ['Nie po mnie widać', 'Pięć idealnych podań po czterech kuflach.', 'Który z Was to złapał?'],
-  'Klin klinem': [
-    'Klin klinem',
-    'Po co najmniej trzech kuflach eks bez jednego kaszlnięcia.',
-    'Też dasz radę w osiem sekund?',
-  ],
-  'Ja prowadzę': ['Ja prowadzę', 'Do północy na trzeźwo i o krok przed drugim fuksem.', 'Ile kufli mu zostawisz?'],
-  Fotoreporter: ['Fotoreporter', 'Trzech filistrów przysnęło. Każdy ma zdjęcie.', 'Kto zaśnie czwarty?'],
-  'Za moich czasów': ['Za moich czasów', 'Wszystkie opowieści filistrów, do ostatniego słowa.', 'Która była najlepsza?'],
+  'Złoty środek': ['Złoty środek', 'Trzy minuty na dwóch kuflach.', 'Wytrzymasz cztery minuty?'],
+  'Jeszcze jeden i idę': ['Jeszcze jeden i idę', 'Czwarty kufel. Nikt mnie nie zmuszał.', 'Którędy do kuchni?'],
+  'Trzeźwy jak filister': ['Trzeźwy jak filister', 'O północy znów trzeźwy.', 'Zdążysz przed północą?'],
+  'Nie po mnie widać': ['Po mnie nie widać', 'Po czterech kuflach pięć idealnych podań.', 'A jak u Ciebie z celnością?'],
+  'Klin klinem': ['Klin klinem', 'Ledwo stoję, a eks poszedł gładko.', 'Też dasz radę w osiem sekund?'],
+  'Ja prowadzę': ['Ja prowadzę', 'Do północy na trzeźwo. Podałem więcej niż drugi fuks.', 'Dasz się wyprzedzić?'],
+  Fotoreporter: ['Fotoreporter', 'Trzech śpiących filistrów. Mam dowody.', 'Kto zaśnie czwarty?'],
+  'Za moich czasów': ['Za moich czasów', 'Wysłuchałem wszystkich opowieści filistrów.', 'Którą pamiętasz?'],
   'Lis w kadrze': ['Lis w kadrze', 'Przecież przed chwilą do mnie mrugnął.', 'Złap go z otwartym okiem.'],
-  'Ostatni do zdjęcia': [
-    'Ostatni do zdjęcia',
-    'W kadrze miał być tylko lis. Kto wpuścił fuksa?',
-    'Złap obu na jednym zdjęciu.',
-  ],
-  'Podwójny podpis': ['Podwójny podpis', 'Ta sama ręka. Dwa zupełnie różne podpisy.', 'Spróbuj po eksie.'],
-  'Jak zwykle': ['Jak zwykle', '„To samo, fuksie!” I już wiedziałeś, co przynieść.', 'Ile twarzy zapamiętasz?'],
-  'Podwójnie w punkt': [
-    'Podwójnie w punkt',
-    'Idealne nalanie i podanie tego samego kufla.',
-    'Trafisz w złote pole dwa razy?',
-  ],
-  'Piana na życzenie': ['Piana na życzenie', 'Dokładnie tyle piany, ile chciał gość.', 'Trafisz w gwiazdkę?'],
-  'Do rana': ['Już północ!', 'Na sali wciąż wołają o piwo.', 'Wytrzymasz do pierwszej?'],
-  'Cały stół!': ['Cały stół!', 'Trzy kufle przed ostatnim dzwonkiem.', 'Obsłuż dwa stoły w jeden wieczór.'],
+  'Ostatni do zdjęcia': ['Ostatni do zdjęcia', 'Miał być sam lis.', 'U Ciebie też się wprosił?'],
+  'Podwójny podpis': ['Podwójny podpis', 'Ta sama ręka. Dwa różne podpisy.', 'Poznasz, który był pierwszy?'],
+  'Jak zwykle': ['Jak zwykle', '„To samo, fuksie!” Pamiętałem.', 'Ile twarzy zapamiętasz?'],
+  'Podwójnie w punkt': ['Podwójnie w punkt', 'Złoto przy kranie i przy stole.', 'Trafisz dwa razy?'],
+  'Piana na życzenie': ['Piana na życzenie', 'Co do milimetra.', 'Trafisz w gwiazdkę?'],
+  'Do rana': ['Już północ!', 'A oni wciąż wołają o piwo.', 'Wytrzymasz do pierwszej?'],
+  'Cały stół!': ['Cały stół!', 'Trzy kufle na czas.', 'Zdążysz przy dwóch stołach?'],
   'Suum cuique': ['Suum cuique', 'Osiem podań bez pomyłki.', 'Dasz radę podać dziesięć z rzędu?'],
-  'Zgrany duet': ['Zgrany duet', 'Drugi fuks doniósł pięć kufli.', 'Ile zaniesiecie we dwóch?'],
+  'Zgrany duet': ['Zgrany duet', 'Drugi fuks zaniósł już pięć kufli.', 'Ile zaniesiecie we dwóch?'],
   'Magister paucandi': ['Magister paucandi', '„Fuksie… odłóż to.”', 'Znajdziesz rapier przed północą?'],
-  'Fuks nad fuksy': ['Fuks nad fuksy', 'Cztery szybkie podania z rzędu.', 'Spróbuj dołożyć piąte.'],
+  'Fuks nad fuksy': ['Fuks nad fuksy', 'Cztery szybkie podania z rzędu.', 'Dołożysz piąte?'],
   Cantus: ['Cantus', 'Trzy pieśni z rzędu. Ani jednej pomyłki.', 'Znasz je bez śpiewnika?'],
 }
 
 function result(n) {
   if (n.sung >= 2 && n.sung === n.asked)
-    return ['Żywy śpiewnik', plural(n.sung, 'pieśń', 'pieśni', 'pieśni') + ' bez pomyłki w stronie ani w tekście.']
+    return ['Żywy śpiewnik', plural(n.sung, 'pieśń', 'pieśni', 'pieśni') + '. Ani jednej pomyłki.']
   if (n.rounds > 0)
     return [
       'Kolejka dla wszystkich',
-      'Na czas obsłużono ' + plural(n.rounds, 'cały stół', 'całe stoły', 'całych stołów') + '.',
+      (n.delegated ? 'Obsłużyliśmy ' : 'Obsłużyłem ') +
+        (n.rounds === 1 ? 'cały stół' : plural(n.rounds, 'cały stół', 'całe stoły', 'całych stołów')) +
+        ' na czas.',
     ]
-  if (n.saves >= 2) return ['W ostatniej chwili', passes(n.saves) + ' w ostatnich dwóch sekundach.']
-  if (n.longSlide > 0) return ['Po całym stole', 'Najdłuższe podanie na ' + decimal(n.longSlide) + ' m.']
-  if (n.catches > 1) return ['Pewny chwyt', 'W biegu złapano ' + mugs(n.catches) + '.']
-  if (n.broken >= 3) return ['Na koszt firmy', 'Do wymiany ' + mugs(n.broken) + '.']
-  if (n.served > 0) return ['Jeszcze po jednym?', 'Do stołu podano ' + mugs(n.served) + '.']
-  return ['Krótka zmiana', 'Ani jeden kufel nie dotarł do stołu.']
+  if (n.saves >= 2) return ['W ostatniej chwili', n.saves + ' razy zdążyłem w ostatnich dwóch sekundach.']
+  if (n.longSlide > 0) return ['Z końca stołu', 'Posłałem kufel na ' + decimal(n.longSlide) + ' m.']
+  if (n.catches > 1) return ['Pewny chwyt', 'Złapałem ' + mugs(n.catches) + ' w biegu.']
+  if (n.broken >= 3) return ['Straty w szkle', 'Do wymiany ' + mugs(n.broken) + '.']
+  if (n.served > 0) return ['Jeszcze po jednym?', (n.delegated ? 'Podaliśmy ' : 'Podałem ') + mugs(n.served) + '.']
+  return ['Krótki wieczór', 'Nawet jednego kufla nie doniosłem.']
 }
 
 export function newNight() {
@@ -141,23 +132,17 @@ export function track(roll, snapshot, save) {
       newest = card(n, key, copy, frame, category)
       roll.cards.push(newest)
     }
-    if (n.served)
-      add('first', ['Pierwszy kufel', 'Wreszcie można wznieść toast.', 'Zdążysz z drugim w dziewięć sekund?'], 'Podanie')
-    if (n.saves)
-      add('save', ['O włos', 'Kufel na stole mniej niż dwie sekundy przed czasem.', 'Zdążysz przed ostatnim dzwonkiem?'])
+    if (n.served) add('first', ['Pierwszy kufel', 'Pierwszy już na stole.', 'Ile jeszcze doniesiesz?'], 'Podanie')
+    if (n.saves) add('save', ['O włos', 'Zostały najwyżej dwie sekundy.', 'Zdążysz przed ostatnim dzwonkiem?'])
     if (n.finishMargin != null)
-      add('finish', [
-        'Na styk!',
-        'Zostało ' + decimal(n.finishMargin, 3) + ' s. Jeszcze krok i byłoby po piwie.',
-        'Zdążysz bliżej dzwonka?',
-      ])
+      add('finish', ['Na styk!', 'Zostało ' + decimal(n.finishMargin, 3) + ' s.', 'A Tobie ile zostało?'])
     for (const count of [2, 4, 8]) {
       if (n.bestPerfect >= count)
         add(
           'gold-' + count,
           [
             count === 2 ? 'Biją brawo!' : count === 4 ? 'Drugi stół dołącza!' : 'Cała sala klaszcze!',
-            'Idealne nalanie i podanie. ' + count + ' razy z rzędu.',
+            'Złoto przy kranie i przy stole. ' + count + ' razy z rzędu.',
             'Ile razy trafisz w złote pole?',
           ],
           'Seria',
@@ -166,11 +151,11 @@ export function track(roll, snapshot, save) {
     if (n.longSlide)
       add(
         'slide',
-        ['Z końca stołu', 'Kufel przejechał ' + decimal(n.longSlide) + ' m.', 'Dasz radę posłać go dalej?'],
+        ['Z końca stołu', 'Posłałem kufel ' + decimal(n.longSlide) + ' m po stole.', 'Dasz radę posłać go dalej?'],
         'Podanie',
       )
-    if (n.catches) add('catch', ['Mam go!', 'Pierwszy pusty kufel złapany w biegu.', 'Złap trzy w jeden wieczór.'], 'Chwyt')
-    if (n.eks?.perfect) add('eks', ['Do dna!', 'Eks bez zakrztuszenia.', 'Wypijesz do dna w osiem sekund?'], 'Eks')
+    if (n.catches) add('catch', ['Mam go!', 'Złapałem pierwszy pusty kufel.', 'Złap trzy w jeden wieczór.'], 'Chwyt')
+    if (n.eks?.perfect) add('eks', ['Do dna!', 'Ani razu się nie zakrztusiłem.', 'Wypijesz do dna w osiem sekund?'], 'Eks')
     if (n.sung)
       add(
         'song',
@@ -201,7 +186,7 @@ export function track(roll, snapshot, save) {
         'chain-' + chain,
         [
           'Mnożnik ×' + chain,
-          'Bez wpadki. Seria rośnie do ' + (chain - 1) * 3 + '.',
+          'Seria · ' + (chain - 1) * 3,
           chain === 5 ? 'Jak długo utrzymasz ×5?' : 'Dojdziesz do ×' + (chain + 1) + '?',
         ],
         'Seria',
@@ -231,18 +216,20 @@ export function closeNight(roll, n, best, snapshot) {
       card(
         n,
         'record',
-        [
-          'Nowy rekord!',
-          best ? 'Poprzedni wynik pobity o ' + points(n.score - best) + '.' : 'Pierwszy wynik do pobicia.',
-          dare,
-        ],
+        ['Nowy rekord!', best ? 'O ' + points(n.score - best) + ' ponad poprzedni rekord.' : 'Mój pierwszy wynik.', dare],
         cover,
         'Rekord',
       ),
     )
   }
   highlights.push(
-    card(n, 'end', ['Piąty kufel', 'O ' + n.clock + ' zabrakło sił.', 'Ustoisz dłużej?'], last < 0 ? cover : last, 'Finał'),
+    card(
+      n,
+      'end',
+      ['Piąty kufel', 'O ' + n.clock + ' urwał mi się film.', 'Ustoisz dłużej?'],
+      last < 0 ? cover : last,
+      'Finał',
+    ),
   )
   roll.cards.unshift(...highlights)
   roll.finished = true

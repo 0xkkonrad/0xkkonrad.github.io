@@ -33,3 +33,108 @@
     flex-direction: column;
   }
 }
+
+/* With five or six guests, share the space between the stock and the
+   controls evenly. Keep the names and directions ahead of the cup icon. */
+#tickets:has(> :nth-child(5)) {
+  --columns: 5;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(2px, 0.32vw, 8px);
+  width: min(69%, 100% - 350px);
+  font-size: clamp(15px, 1.28vw, 26px);
+}
+#tickets:has(> :nth-child(6)) {
+  --columns: 6;
+}
+#tickets:has(> :nth-child(5)) .ticket {
+  min-width: 0;
+  max-width: none;
+  padding: 0.33em 0.25em 0.62em;
+  gap: 0.34em;
+}
+#tickets:has(> :nth-child(5)) .face {
+  width: 2.45em;
+  height: 2.45em;
+}
+#tickets:has(> :nth-child(5)) .direction {
+  font-size: 0.94em;
+  bottom: -0.25em;
+}
+#tickets:has(> :nth-child(5)) .cup {
+  display: none;
+}
+#tickets:has(> :nth-child(5)) small {
+  font-size: max(12px, 0.86em);
+  text-wrap: balance;
+}
+@media (max-width: 1100px) {
+  #tickets:has(> :nth-child(5)) {
+    width: calc(100% - 352px);
+    font-size: clamp(14px, 1.4vw, 16px);
+    gap: 2px;
+  }
+  /* A second line can use the whole width of the ticket, including the
+     space under the face. The arrows stay anchored to their portraits. */
+  #tickets:has(> :nth-child(5)) .ticket {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.35em 0.27em;
+    align-content: center;
+    border-width: 1px;
+    padding: 0.23em 0.11em 0.76em;
+  }
+  #tickets:has(> :nth-child(5)) .ticket > div {
+    display: contents;
+  }
+  #tickets:has(> :nth-child(5)) .ticket strong {
+    line-height: 1.03;
+    letter-spacing: -0.02em;
+  }
+  #tickets:has(> :nth-child(5)) :is(small, .zeroSeal) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    line-height: 1.04;
+  }
+  #tickets:has(> :nth-child(5)) .selected::after {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  #tickets:has(> :nth-child(5)) {
+    width: calc(100% - 320px);
+  }
+}
+@media (max-width: 980px) and (min-height: 541px), (max-width: 714px) {
+  #tickets:has(> :nth-child(5)) {
+    --columns: 3;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  #tickets:has(> :nth-child(5)) {
+    width: 100%;
+    top: 76px;
+    font-size: clamp(14px, 3.8vw, 18px);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #tickets:has(> :nth-child(5)) {
+    left: 134px;
+    right: 116px;
+    transform: none;
+    width: auto;
+    font-size: clamp(13px, 1.6vw, 16px);
+  }
+  #tickets:has(> :nth-child(5)) .face {
+    width: 2.15em;
+    height: 2.15em;
+  }
+}
+@media (min-width: 715px) and (max-width: 805px) and (max-height: 540px) {
+  #tickets:has(> :nth-child(6)) .ticket {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 0.4em;
+  }
+}

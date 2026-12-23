@@ -1,154 +1,155 @@
 import { portrait, replayMentor } from './olderman.js'
 import { pageSeconds, verseSeconds } from './pagina.mjs'
+import { napSeconds, soberSeconds } from './sobriety.mjs'
+import { coughLimit, eksLimit } from './eks.mjs'
 
+// A page gets one piece of advice. Only show the portrait when the
+// olderman has something to add to the instructions.
 const tips = [
   [
     'Pierwszy kufel',
-    'Zapamiętaj wąsacza',
-    'Strzałka na bilecie prowadzi do gościa. Przy nalewaniu i podaniu cel przesuwa się. Puść na zielonym. W samym złotym środku dostaniesz premię.',
-    'Raz obsłużyłem jednego Weletę trzy razy. Trzech innych miało takie same wąsy.',
+    'Szukaj wąsacza',
+    'Strzałka przy portrecie wskazuje gościa. Gdy nalewasz albo podajesz, puść na zielonym. Złoty środek daje premię.',
+    'Kiedyś podałem trzy piwa temu samemu. Nie protestował.',
   ],
   [
     'Dwa kufle',
     'Dwa pełne w lewej ręce',
-    'W prawej zmieszczą się jeszcze cztery puste. Zbierz je po drodze. Przy podaniu fuks sam wybierze właściwy napój.',
-    'Z końca stołu doślesz kufel aż na drugi koniec.',
+    'W prawej zmieszczą się cztery puste. Przy podaniu fuks sam wybierze właściwy kufel.',
+    'Nie musisz obiegać stołu. Puść kufel po blacie.',
   ],
   [
     'Aparat',
-    'Aparat przy fortepianie',
-    'Odłóż napoje i weź aparat. Przeciągnij, żeby ustawić kadr. Zdjęcia pobierzesz lub udostępnisz z Pocztówek w pauzie i w menu.',
-    'Zrób zdjęcie, fuksie, póki wszyscy jeszcze siedzą prosto.',
+    'Przy fortepianie',
+    'Odłóż pełne kufle i weź aparat. Przeciągnij, żeby ustawić kadr. Zdjęcia znajdziesz w Pocztówkach.',
+    'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
   ],
   [
     'Cierpliwość',
-    'Najpierw pomarańczowy bilet',
-    'Pomarańczowy pasek oznacza, że sala traci cierpliwość. Gdy zrobi się czerwony, usłyszysz stukanie. Przegapione zamówienie kosztuje 42 punkty cierpliwości i do 90 punktów wyniku.',
-    'Dwa takie zamówienia i już słyszę, jak ktoś woła „Eks!”.',
+    'Kto czeka najdłużej?',
+    'Pomarańczowy pasek oznacza, że sala traci cierpliwość. Czerwony to ostatni dzwonek. Spóźnisz się z kuflem? Sala traci 42 punkty cierpliwości, Ty do 90 punktów z wyniku.',
+    'Jak już stukają w stół, zostaw zmywanie.',
   ],
   [
     'Bieg',
-    'Hamuj przed filistrem',
-    'Na prostej biegnij śmiało. Przed zakrętem zwolnij. Nagłe hamowanie rozlewa piwo, a zderzenie z gościem może skończyć się eksem.',
+    'Zwolnij przed zakrętem',
+    'Na prostej możesz biec. Przed skrętem wyhamuj łagodnie, bo rozlejesz piwo. Za oblanie gościa czeka Cię eks.',
     'Kamizelka wyschła w godzinę. Historię tej kamizelki znam już na pamięć.',
   ],
   [
     'Blat',
     'Cztery miejsca przy soku',
-    'Podejdź do wybranego miejsca obok różowego kranu. E lub „Użyj” odkłada albo zabiera kufel. Bez ruszania się naciśnij jeszcze raz, żeby od razu obsłużyć drugi.',
-    'Gdy filister zaczyna od słów «za moich czasów», zdążysz nalać coś na zapas.',
+    'Podejdź do wybranego miejsca. Naciśnij E lub „Użyj”, żeby odłożyć albo zabrać kufel. Chcesz dwa? Naciśnij dwa razy bez ruszania się.',
+    'Gdy filister zaczyna od «za moich czasów», zdążysz nalać coś na zapas.',
   ],
   [
     'Receptury',
     'Malinowe i pół na pół',
-    'Do jasnego, ciemnego albo mleka dolej soku przy różowym kranie. Przy pół na pół puść na pierwszym zielonym polu jasnego, potem dolej ciemnego.',
+    'Malinowe — do jasnego, ciemnego albo mleka dolej soku z różowego kranu.\nPół na pół — nalej jasnego do pierwszego zielonego pola, potem dolej ciemnego.',
     'Raz przyniosłem sok osobno. Do dziś wołają za mną «Kompot»!',
   ],
   [
     'Przy barze',
-    'Butelka i karton',
-    'Naciśnij raz, żeby otworzyć zerówkę albo wstrząsnąć mlekiem. Po sygnale przytrzymaj, żeby nalać.',
+    'Zerówka i mleko',
+    'Naciśnij raz, żeby otworzyć butelkę albo wstrząsnąć kartonem. Po sygnale przytrzymaj, żeby nalać.',
     'Raz wstrząsnąłem zerówką. Sprzątania na pół nocy.',
   ],
   [
-    'Powroty',
-    'Łap w biegu',
-    'Wbiegnij w błękitne koło lub zbliż się do sunącego kufla. Złapiesz go automatycznie. Jeśli się stłucze, przytrzymaj przy szkle, żeby odzyskać kufel.',
-    'Gdy wołają «łap!», pędź na ten koniec stołu, który jest bliżej kuchni.',
+    'Łapanie',
+    'Stań od strony kuchni',
+    'Wbiegnij w błękitne koło lub podejdź do sunącego kufla. Złapiesz go bez naciskania przycisku. Jeśli się rozbije, zamieć szkło, żeby odzyskać kufel.',
   ],
   [
     'Zmywanie',
     'Osiem kufli na całą salę',
-    'Przytrzymaj przy zlewie, żeby umyć do czterech kufli naraz. Drugi fuks chętnie zabierze puste. Jeśli ich nie masz, zaniesie gościowi gotowy napój.',
-    'Umyj cztery, a jeszcze zdążysz wrócić, zanim filister skończy toast.',
+    'Przy zlewie przytrzymaj E lub „Użyj”. Umyjesz do czterech kufli naraz. Możesz też oddać puste drugiemu fuksowi.',
+    'Jak nie masz pustych, weźmie pełny i sam go zaniesie.',
   ],
   [
     'Bąbelki',
     'Tylko 0,0%',
-    'Widzisz bąbelki nad deklem i małe 0,0 na bilecie? Podaj zerówkę. Po alkoholu gość rozleje piwo, stłucze kufel i zaśnie.',
+    'Bąbelki nad deklem? Podaj zerówkę, nawet jeśli prosi o zwykłe piwo. Po alkoholu stłucze kufel i zaśnie.',
     'Zaufaj oczom, fuksie. Jemu już się język plącze.',
   ],
   [
     'Pagina',
     'Która to strona?',
-    `Masz ${pageSeconds} sekund. Śpiewnik leży w sali klubowej na stoliku albo u filistra. Wróć na salę komerszową i wpisz stronę. Trafisz? Masz ${verseSeconds} sekund na wybór dalszych słów pieśni (1–3).`,
-    'Odpowiedź z pamięci liczy się podwójnie.',
+    `Masz ${pageSeconds} s. Śpiewnika szukaj w sali klubowej na stoliku albo u filistra. Numer wpisz w sali komerszowej. Potem masz ${verseSeconds} s na wybór dalszych słów pieśni.`,
+    'Znasz stronę? Odpowiedz z pamięci. Punkty liczą się podwójnie.',
   ],
   [
     'Toast',
-    'Za zdrowie, fuksie!',
-    'Kiedy ktoś Cię zaprosi, podejdź bez napojów i przytrzymaj E lub „Użyj”. Po jednym kuflu szybciej biegasz i łatwiej trafiasz w złoto. Po dwóch dalej posyłasz kufle i masz 13 sekund na szybkie podanie.',
-    'Po trzecim hamuj wcześniej. Po czwartym do kuchni prowadzą już dwie drogi.',
+    'Po jednym czy po dwóch?',
+    'Po zaproszeniu odłóż pełne kufle i przytrzymaj E lub „Użyj”. Po jednym szybciej biegasz i łatwiej trafiasz w złoto. Po dwóch dalej posyłasz kufle po stole.',
+    'Po trzecim trudniej wyhamować. Po czwartym trudniej trafić do kuchni.',
   ],
   [
     'Eks',
     'Do dna pod rapierami',
-    'Trzymaj, by unieść kufel, puść, by opuścić. Celuj w zielone. Za trzy zakrztuszenia lub przekroczenie 15 sekund pijesz jeszcze jeden. Bez kaszlu w 8 sekund odzyskasz 10 punktów cierpliwości.',
-    'Ci, co się najgłośniej śmieją, sami już zalali koszule.',
+    `Trzymaj, żeby unieść kufel. Puść, żeby go opuścić. Utrzymaj kreskę na zielonym. Jeśli zakrztusisz się ${coughLimit} razy albo przekroczysz ${eksLimit} s, pijesz drugi raz.`,
+    'Wypij w osiem sekund bez kaszlu, a sala odzyska 10 punktów cierpliwości.',
   ],
   [
-    'Do rana',
-    'Pewny krok',
-    'Co 105 sekund obsługi znika jeden kufel. Trzy pieśni z rzędu lub 10 sekund drzemki na kanapie też zdejmą jeden. Drzemka jest raz na noc. Woda przy pustym zlewie przywraca pewny krok na 21 sekund.',
+    'Trzeźwienie',
+    'Czas na drzemkę?',
+    `Raz na noc możesz się zdrzemnąć na kanapie. Po ${napSeconds} s masz o kufel mniej. Ten sam efekt dają trzy udane pieśni z rzędu albo ${soberSeconds} s obsługi. Woda przy zlewie działa tylko przez 21 s.`,
     'Po piątym kuflu już tylko sufit.',
   ],
   [
     'Piana',
-    'Premia za pianę',
-    'Traf w gwiazdkę przy nalewaniu, żeby dostać 25 punktów premii. Z idealnym podaniem dostaniesz 50. Do zwykłego zamówienia wystarczy zielone pole.',
+    'Traf w gwiazdkę',
+    'Za pianę na życzenie dostaniesz 25 pkt, a z idealnym podaniem 50. Jeśli nie trafisz w gwiazdkę, nadal możesz podać piwo.',
     'Bez piany? Puść wcześniej. Z pianą? Poczekaj chwilę.',
   ],
   [
     'Seria podań',
-    'Fuks nad fuksy!',
-    'Na kolejne podanie masz dziewięć sekund. Drugie daje 75 punktów premii, trzecie 150, a od czwartego każde kolejne daje 300 punktów.',
-    'Podaj dwa pod rząd, a usłyszysz brawa. Podaj cztery i usłyszą je na ulicy.',
+    '9 sekund na kolejny kufel',
+    'Jeśli wypiłeś dwa kufle, masz 13 s zamiast 9. Drugie szybkie podanie daje 75 pkt, trzecie 150, a od czwartego każde kolejne daje 300.',
   ],
   [
     'To samo',
     'Pamiętasz, co pił?',
-    'Przy znaku zapytania podaj ostatni napój tego gościa. Trafisz z pamięci, dostaniesz 100 punktów premii. Z pustymi rękami możesz go zapytać. Na bilecie też pojawi się odpowiedź.',
-    'Pamiętaj wąsy. Ja poznaję po wąsach.',
+    'Znak zapytania oznacza powtórkę zamówienia. Za podanie z pamięci dostaniesz 100 pkt. Jeśli nie pamiętasz, podejdź bez piwa i zapytaj.',
+    'Ja ich poznaję po wąsach.',
   ],
   [
     'Brawa',
-    'Utrzymaj rytm',
-    'Traf w złote pole przy nalaniu i podaniu tego samego kufla. Po dwóch takich kuflach klaszcze stół, po czterech dołącza następny.',
-    'Raz cała sala klaskała. Potem wyszło, że to pożegnanie filistra.',
+    'Dwa razy w złoto',
+    'Traf w złote pole przy nalewaniu i podaniu tego samego kufla. Po dwóch takich kuflach z rzędu klaszcze stół, po czterech dołącza drugi, po ośmiu cała sala.',
   ],
   [
     'Księga gości',
     'Podpisz się dwa razy',
-    'Szukaj pióra przy regale w sali klubowej. Po eksie pióro ucieka w przeciwną stronę. Zachowaj oba podpisy na jednej pocztówce.',
+    'Pióro znajdziesz przy regale w sali klubowej. Podpisz się na trzeźwo i po piwie. Oba podpisy trafią na jedną pocztówkę.',
     'Za moich czasów dało się to przeczytać.',
   ],
   [
     'Wyzwania',
-    'Zagrajcie ten sam wieczór',
-    'Otwórz pocztówkę i wybierz „Rzuć wyzwanie”. Link niesie wynik do pobicia. Sam kod odtwarza wieczór. W menu czeka też knajpa dnia.',
-    'Zobaczymy, kto przed północą dostanie puchar.',
+    'Rzuć wyzwanie',
+    'Wybierz pocztówkę i naciśnij „Rzuć wyzwanie”. Wyślij link z wynikiem do pobicia albo sam kod wieczoru.',
   ],
 ]
 
 function controls(touch) {
   return touch
     ? [
-        ['Lewy kciuk', 'Przeciągnij, by iść. Dalej, by biec.'],
-        ['Użyj', 'Weź, odłóż lub przygotuj napój.'],
-        ['Trzymaj i puść', 'Nalej lub podaj na zielonym polu.'],
-        ['Eks', 'Trzymaj, by unieść kufel. Puść, by go opuścić.'],
-        ['Tytuł pieśni', 'Wpisz stronę. Stuknij dalsze słowa pieśni.'],
+        ['Lewy kciuk', 'Przeciągnij, żeby iść. Przesuń dalej, żeby biec.'],
+        ['Użyj', 'Weź lub odłóż kufel.'],
+        ['Trzymaj i puść', 'Nalewanie i podanie. Puść na zielonym.'],
+        ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
+        ['Pagina', 'Stuknij tytuł, wpisz stronę i wybierz dalsze słowa.'],
         ['Aparat', 'Przy fortepianie stuknij „Użyj”.'],
       ]
     : [
         ['WASD', 'Ruch'],
         ['Shift / Spacja', 'Bieg / zryw'],
-        ['E lub klik', 'Weź, odłóż lub przygotuj napój'],
-        ['Trzymaj i puść', 'Nalej, podaj lub przechyl kufel przy eksie'],
-        ['Prawy przycisk', 'Odłóż kufel. Przeciągnij, by obrócić widok.'],
-        ['Kółko', 'Zbliż. Kliknij, by przywrócić widok.'],
-        ['Cyfry i Enter', 'Podaj stronę. Klawiszami 1–3 wybierz dalsze słowa.'],
-        ['E przy aparacie', 'Weź aparat przy fortepianie. Spacją zrób zdjęcie.'],
+        ['E lub lewy przycisk', 'Weź lub odłóż kufel.'],
+        ['Trzymaj i puść', 'Nalewanie i podanie. Puść na zielonym.'],
+        ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
+        ['Prawy przycisk', 'Kliknij, żeby odłożyć kufel. Przeciągnij, żeby rozejrzeć się po sali.'],
+        ['Kółko', 'Zbliżenie. Kliknij, żeby przywrócić widok.'],
+        ['Pagina', 'Numer strony i Enter, potem 1–3.'],
+        ['Aparat', 'E przy fortepianie. Spacją zrób zdjęcie.'],
         ['Esc', 'Pauza lub powrót'],
       ]
 }
@@ -196,7 +197,7 @@ export function showGuide(dialog, view, ctx) {
       current = (i + tips.length) % tips.length
       const [, title, how, tip] = tips[current]
       article.querySelector('section').innerHTML =
-        `<h3>${title}</h3><p>${how}</p><div class="advice">${portrait}<span>„${tip}”</span></div>`
+        `<h3>${title}</h3><p>${how}</p>` + (tip ? `<div class="advice">${portrait}<span>„${tip}”</span></div>` : '')
       const topics = article.querySelector('nav')
       for (const [j, el] of [...topics.children].entries()) el.setAttribute('aria-current', String(j === current))
       topics.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })

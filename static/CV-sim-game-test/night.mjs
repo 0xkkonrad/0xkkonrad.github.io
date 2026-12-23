@@ -453,7 +453,7 @@ export class Night {
       forgetStreak(this)
       this.say(g, 'Chyba się na chwilę… zdrzemnę…', 2.4)
       this.director.recover(this, 5, 'Rozbity kufel')
-      this.note('Zasnął! Następnym razem podaj 0,0%.', 2.8, 2)
+      this.note('Trzeba było podać zerówkę', 2.8, 2)
       return true
     }
     if (!o || ingredient(o) !== m.kind || m.water) {
@@ -579,7 +579,7 @@ export class Night {
     const mark = floorMark(pos, this.t)
     if (kind) mark.kind = kind
     this.shards.push(mark)
-    this.note('Motyla noga! Pozamiataj szkło.', 2.1, 2)
+    this.note('Zamieć szkło · +1 kufel', 2.1, 2)
     this.effect('crash', 1, pos)
   }
   clearFloor(mark) {
@@ -638,7 +638,7 @@ export class Night {
         : pick(['Ależ ta zwrotka była druga!', 'Fuksie, daj mi wyjaśnić…', 'Nie tak się śpiewa basem!']),
       2.2,
     )
-    this.note('Przejście zajęte! Idź za strzałkami.', 2.4)
+    this.note('Przejście zablokowane', 2.4)
     return true
   }
   traffic() {
@@ -695,7 +695,7 @@ export class Night {
     this.charge = null
     if (!shot.inRange || !this.hands[hand] || this.phase !== 'play' || this.drinking) return
     if (shot.error < -shot.width) {
-      this.note('Przytrzymaj dłużej. Puść na zielonym!', 1.15)
+      this.note('Za wcześnie · Puść na zielonym', 1.15)
       return
     }
     const beer = this.hands[hand]
@@ -731,10 +731,7 @@ export class Night {
     this.gestures[hand] = { kind: 'set', at: this.t }
     this.p.goal = Math.atan2(slot.x - this.p.x, this.p.z - slot.z)
     this.effect(taking ? 'pickup' : 'setdown', 1, slot)
-    this.note(
-      recipes[mug.kind].label + (taking ? ' · W ręku' : ' · Na blacie') + '  ' + this.slots.filter((s) => s.m).length + '/4',
-      0.87,
-    )
+    this.note(recipes[mug.kind].label + (taking ? ' · W ręku' : ' · Na blacie'), 0.87)
   }
   use(aim = this.aim) {
     if (this.cantus?.verse?.active && !this.eks) return
@@ -820,7 +817,6 @@ export class Night {
       this.loose.splice(this.loose.indexOf(g), 1)
     } else if (type === 'sink' || type === 'sofa') {
       if (type === 'sofa' && (this.rested || !this.drinks)) {
-        this.note(this.rested ? 'Koniec drzemki na dziś.' : 'Jeszcze się trzymasz.', 1.5)
         return
       }
       const wash = type === 'sink' && (this.dirty || this.hands.some(Boolean))
@@ -924,7 +920,7 @@ export class Night {
         if (rest.type === 'toast') {
           acceptToast(this, rest.obj)
         } else if (rest.type === 'sweep') {
-          if (this.clearFloor(rest.obj)) this.note(rest.obj.spill ? 'Droga wolna!' : 'Pozamiatane!  +1 zapasowy kufel', 1.45)
+          if (this.clearFloor(rest.obj)) this.note(rest.obj.spill ? 'Droga wolna!' : '+1 czysty kufel', 1.45)
         } else if (rest.wash) {
           // A sink also lets you recover from two obsolete or partial orders.
           let washed = this.dirty
@@ -939,15 +935,15 @@ export class Night {
             }
           }
           this.clean += washed
-          this.note(washed ? 'Czyste kufle  +' + washed : 'Te kufle czekają na podanie!', 1.25)
+          this.note(washed ? 'Czyste kufle  +' + washed : 'Te kufle są zamówione', 1.25)
           if (washed) this.effect('wash', 1)
         } else if (rest.type === 'sofa') {
           lowerDrink(this)
           this.rested = true
-          this.note('Jak nowy!  −1 kufel', 2)
+          this.note('Po drzemce · −1 kufel', 2)
         } else {
           this.steady = this.t + 21
-          this.note('Ręce już nie drżą.', 2)
+          this.note('Pewna ręka · 21 s', 2)
         }
         this.release()
       }

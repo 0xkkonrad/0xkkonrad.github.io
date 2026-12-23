@@ -257,6 +257,7 @@ dialog[data-panel='tips'] h3 {
   line-height: 1.09;
 }
 dialog[data-panel='tips'] section p {
+  white-space: pre-line;
   margin-top: 1em;
   font-size: 1.09em;
 }
@@ -337,7 +338,11 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   line-height: 1.12;
   text-wrap: balance;
 }
+#alertScreen[data-kind='pagina'] #eventName {
+  font-size: min(11.5cqw, 15vh);
+}
 #eventHelp {
+  white-space: pre-line;
   font-size: clamp(19px, min(3.35cqw, 4.25vh), 40px);
   line-height: 1.25;
   max-width: 32em;

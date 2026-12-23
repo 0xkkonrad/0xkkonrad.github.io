@@ -58,7 +58,7 @@ export function requestPage(n) {
     spread: 0,
   }
   n.asked++
-  n.say(n.people[0], 'Fuks! Pagina! ' + song.title + '!', 3.15)
+  n.say(n.people[0], 'Fuks, pagina! ' + song.title + '!', 3.15)
   n.effect('toast', 0.65)
 }
 export function consult(n) {

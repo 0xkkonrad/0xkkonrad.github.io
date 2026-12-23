@@ -75,13 +75,7 @@ export function addDrink(n, voluntary) {
     n.lastClock = n.clock
     return
   }
-  const lines = [
-    '',
-    'W dobrym humorze!  ·  Szybszy bieg',
-    'Dusza towarzystwa!  ·  Dłuższy ślizg',
-    'Kruca fuks! Hamuj wcześniej.',
-    'Jeszcze jeden i po knajpie!',
-  ]
+  const lines = ['', 'Szybszy bieg', 'Dalsze podania  ·  13 s na kolejne', 'Zwolnij przed zakrętem', 'Jeszcze jeden i leżysz']
   n.note(lines[n.drinks], 2.4, n.drinks >= 3 ? 2 : 1)
   if (n.drinks === 2) n.effect('cheer', 0.68)
 }
@@ -107,9 +101,9 @@ export function toastAfterSong(n) {
 
 const calls = {
   story: 'Za moich czasów fuks pił z nami!',
-  table: 'Za cały stół! Fuksie, dołączysz?',
-  song: 'Za śpiew, fuksie! Zdrowie!',
-  service: 'Fuksie! A Ty z nami?',
+  table: 'Fuksie, wypijesz z nami?',
+  song: 'Za dobry głos, fuksie!',
+  service: 'A Ty, fuksie?',
   helper: 'Za nas dwóch? Póki nikt nie woła!',
 }
 
@@ -146,6 +140,6 @@ export function tickSobriety(n, dt) {
   if (n.soberTime + 1e-8 >= soberSeconds) {
     n.soberTime = Math.max(0, n.soberTime - soberSeconds)
     lowerDrink(n)
-    if (!n.notice && !n.charge && n.pouring < 0) n.note(n.drinks ? 'Trochę mi przeszło.' : 'Znowu na trzeźwo!', 1.55)
+    if (!n.notice && !n.charge && n.pouring < 0) n.note(n.drinks ? 'Trochę mi przeszło.' : 'Wytrzeźwiałeś', 1.55)
   }
 }

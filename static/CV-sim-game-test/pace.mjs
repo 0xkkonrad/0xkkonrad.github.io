@@ -12,8 +12,16 @@ export class ServicePace {
     this.last = -Infinity
   }
 
-  record(value) {
-    this.samples.push({ time: this.time, value })
+  record(value, handoff = false) {
+    this.samples.push({ time: this.time, value, handoff })
+  }
+
+  // Three personal handoffs span at least one refill or a trip to the counter.
+  // A single fast pair is a weak predictor of a player's next round trip.
+  get tripSeconds() {
+    const s = this.samples
+    if (s.length < 3 || !s.at(-1).handoff || !s.at(-2).handoff || !s.at(-3).handoff) return Infinity
+    return s.at(-1).time - s.at(-3).time
   }
 
   delivery(n, order, perfect, mug) {
@@ -24,7 +32,7 @@ export class ServicePace {
     const efficiency = (quickPair ? 0.15 : 0) + (n.clean >= 2 || n.slots.some((s) => s.m) ? 0.06 : 0)
     // Judge a solid delivery against the new, shorter clock. A pass at
     // half time is still good service, even without a perfect timing bonus.
-    this.record(clamp((spare - 0.44) * 2.25 + timing + efficiency, -1, 1))
+    this.record(clamp((spare - 0.44) * 2.25 + timing + efficiency, -1, 1), true)
   }
 
   update(n) {

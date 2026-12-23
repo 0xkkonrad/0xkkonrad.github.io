@@ -114,7 +114,7 @@ export function orders(n, room, aim) {
   words(moodTitle, recentlyLost ? '−' + hit.cost : 'Cierpliwość')
   const stock = $('stock')
   const supply =
-    n.clean === 0 ? 'Brak czystych!' : n.clean === 1 ? 'Ostatni kufel!' : n.clean === 2 ? 'Ostatnie 2!' : 'Czyste ' + n.clean
+    n.clean === 0 ? 'Brak czystych kufli' : n.clean === 1 ? 'Ostatni kufel' : n.clean === 2 ? '2 czyste kufle' : 'Czyste ' + n.clean
   const stored = n.slots.filter((s) => s.m)
   const text =
     supply + (n.dirty ? '  ·  Do zlewu ' + n.dirty + '/4' : '') + (stored.length ? '  ·  Blat ' + stored.length + '/4' : '')
@@ -235,7 +235,7 @@ export function orders(n, room, aim) {
 export function call(n, room) {
   const el = $('call'),
     g = n.people[n.lastCall]
-  if (n.eks || !g || g.until <= n.t || n.phase !== 'play' || (n.cantus && g.words.startsWith('Fuks! Pagina!'))) {
+  if (n.eks || !g || g.until <= n.t || n.phase !== 'play' || (n.cantus && g.words.startsWith('Fuks, pagina!'))) {
     el.hidden = true
     return
   }

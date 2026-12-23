@@ -22,6 +22,7 @@ const complex = new Set(['berry', 'blend', 'darkBerry', 'milkBerry'])
 const table = (g) => (g.id < 3 ? 0 : g.id < 7 ? 1 : g.id < 13 ? 2 : g.id < 17 ? 3 : 4)
 const timing = (n) => !!(n.charge || n.recovery || n.prep || n.pouring >= 0)
 const occupied = (n) => n.hands.some(Boolean)
+const readyDrink = (m) => m && !m.water && m.fill >= 0.66
 const sliding = (n) => n.empties.some((e) => e.slide)
 const names = ['Brawo!', 'Znakomicie!', 'Fuks nad fuksy!']
 
@@ -54,6 +55,28 @@ export class Director {
     return this.service.tempo(n)
   }
 
+  // Stretch the queue only on the evidence of a recent personal run.
+  // Time alone cannot unlock the last two places. Lowering the cap never
+  // removes a ticket the player has already seen.
+  capacity(n) {
+    const tempo = this.tempo(n)
+    const form = this.service.form
+    if (!n.served) return 1
+    if (tempo < 0.21) return 2
+    if (tempo < 0.45 || form < 0) return 3
+    if (
+      n.served < 6 ||
+      n.streak < 2 ||
+      form < 0.24 ||
+      n.patience < 52 ||
+      n.t < this.recoverUntil ||
+      this.service.tripSeconds > 17
+    )
+      return 4
+    if (n.served < 9 || n.streak < 3 || form < 0.32 || n.patience < 60) return 5
+    return 6
+  }
+
   mark(n, state, reason) {
     this.state = state
     this.reason = reason
@@ -75,7 +98,12 @@ export class Director {
     const known = pool.map(([id]) => id).filter((id) => n.introduced.has(id))
     const simple = known.filter((id) => !complex.has(id))
     const active = n.waiting
-    if (this.state === 'Spokojnie' || active.some((g) => g.order.lesson || complex.has(g.order.kind)) || n.clean <= 1)
+    if (
+      active.length >= 4 ||
+      this.state === 'Spokojnie' ||
+      active.some((g) => g.order.lesson || complex.has(g.order.kind)) ||
+      n.clean <= 1
+    )
       return choose(n, 'recipe', n.spawned, simple) || 'light'
     const varied = known.filter((id) => !active.some((g) => g.order.kind === id))
     return choose(n, 'recipe', n.spawned, varied.length ? varied : known) || 'light'
@@ -155,7 +183,7 @@ export class Director {
     if (
       left &&
       !this.draining &&
-      ((newDrink && (this.wave >= 2 || left >= 3 || this.service.form < 0.3)) ||
+      ((newDrink && (this.wave >= 2 || (left >= 3 && this.capacity(n) <= 4) || this.service.form < 0.3)) ||
         this.wave >= 4 + Math.floor(4 * this.tempo(n)) ||
         (this.wave >= 2 && (this.heat > 0.94 || (!n.clean && !occupied(n)) || n.patience < 30)))
     ) {
@@ -244,7 +272,7 @@ export class Director {
       n.offer = null
       this.invitation = n.t + 1.9
       this.roundReady = false
-      n.say(this.lastGuest, this.finishedRound ? 'Cały stół już ma! Zaśpiewajmy!' : 'A teraz może coś zaśpiewamy?', 2)
+      n.say(this.lastGuest, this.finishedRound ? 'No, skoro już wszyscy mają…' : 'To co śpiewamy?', 2)
       n.effect('stuk', 0.56, this.lastGuest)
       this.mark(n, 'Oddech', 'Zaproszenie do śpiewu')
       return true
@@ -349,7 +377,11 @@ export class Director {
       if (this.heat > 0.49 && n.clean > 1) {
         this.helperAt = n.t
         n.helper.rushUntil = n.t + 6
-        n.helper.words = pick(['Dawaj kufel, ja zaniosę!', 'Masz dwie ręce? Ze mną cztery!', 'Fuksie, podaj! Nogi mam szybkie!'])
+        n.helper.words = pick([
+          'Dawaj kufel, ja zaniosę!',
+          'Masz dwie ręce? Ze mną cztery!',
+          'Fuksie, podaj! Nogi mam szybkie!',
+        ])
         n.helper.until = n.t + 3.2
       } else if (n.t - this.roundAt < 15 && n.rounds && !queue.length && n.t > 125) {
         this.helperAt = n.t
@@ -357,15 +389,20 @@ export class Director {
       }
     }
     if (n.t < n.next || timing(n) || sliding(n) || (this.draining && queue.length)) return
-    const cap = n.served < 1 ? 1 : tempo < 0.21 ? 2 : tempo < 0.45 || this.service.form < 0 ? 3 : 4
+    const cap = this.capacity(n)
+    // Five tickets alone can fill the pressure meter. For the last two
+    // calls check actual danger and available glassware instead.
+    const extra = queue.length >= 4
+    const stretch = cap > 4 && n.hands.some(readyDrink) && (n.clean > 0 || n.slots.some((s) => s.m))
     if (
       queue.length &&
       (resting ||
         urgent ||
-        group ||
+        ((group || extra) && !stretch) ||
+        (queue.length === 5 && !n.hands.every(readyDrink)) ||
         teaching ||
         queue.length >= cap ||
-        this.heat >= 0.64 + tempo * 0.34 ||
+        (!extra && this.heat >= 0.64 + tempo * 0.34) ||
         (!n.clean && !occupied(n)))
     )
       return
@@ -399,6 +436,8 @@ export class Director {
       if (started) {
         this.lastRoundCount = n.served
         this.roundAt = n.t
+        // A strong fuks may take a few individual orders alongside the table.
+        if (this.capacity(n) > 4) n.next = n.t + 1.65
         this.roundReady = false
         this.mark(n, 'Młyn', 'Runda po toaście')
         return
@@ -412,7 +451,12 @@ export class Director {
     const calm = !queue.length && !resting && !sliding(n) && (!n.block || n.block.until - n.t < 2.5)
     if (!queue.length && n.block && !calm && !resting && this.eligible(n).some(([id]) => !n.introduced.has(id))) return
     const canTellStory =
-      queue.length > 0 && !resting && n.t - this.lastStory > 45 && !queue.some((g) => g.order.lesson || complex.has(g.order.kind))
+      queue.length > 0 &&
+      queue.length < 4 &&
+      (!occupied(n) || this.capacity(n) <= 4) &&
+      !resting &&
+      n.t - this.lastStory > 45 &&
+      !queue.some((g) => g.order.lesson || complex.has(g.order.kind))
     const guest = (pool) => choose(n, 'caller', n.spawned, pool)
     let g = guest(available)
     // Once the first bubbly guest has taught 0,0%, reserve the scarce
@@ -422,7 +466,8 @@ export class Director {
     const returning = available.filter((a) => a.buzz > 0 && (a.buzz < 2 || inviteTipsy))
     if (!n.spawned) g = n.people[2]
     else if (n.spawned === 1) g = guest(available.filter((a) => a.corporation !== 'welecja' && a.rank === 'barwiarz')) || g
-    else if (n.spawned >= 3 && canTellStory && this.lastStory === -Infinity) g = available.find((a) => a.rank === 'filister') || g
+    else if (n.spawned >= 3 && canTellStory && this.lastStory === -Infinity)
+      g = available.find((a) => a.rank === 'filister') || g
     else if (!resting && n.served >= this.returnAt && returning.length) {
       g = guest(returning.filter((a) => a.buzz >= 2)) || guest(returning)
       this.returnAt = n.served + 3
@@ -458,6 +503,14 @@ export class Director {
       n.request(g, kind)
     } else {
       n.order(g, kind, repeat)
+      if (queue.length >= 4) {
+        // Allow for the extra trip at the player's observed speed. These
+        // seconds belong only to the new caller, even during a table round.
+        const extra = (queue.length === 4 ? 5 : 9) + Math.max(0, Math.round(this.service.tripSeconds) - 10)
+        g.order.limit += extra
+        g.order.end += extra
+        if (queue.length === 5) this.draining = true
+      }
       g.order.lesson = lesson || (!!g.order.head && this.foams === 1)
     }
     n.spawned++
@@ -465,6 +518,7 @@ export class Director {
     this.lastCall = n.t
     // Extra invitations come sooner during a strong run. Current promises,
     // movement and the player's timing windows are always left intact.
-    n.next = n.t + (resting ? 7 : 2.55 + 5.35 * (1 - this.tempo(n)) ** 2 - 0.85 * this.service.form)
+    const gap = 2.55 + 5.35 * (1 - this.tempo(n)) ** 2 - 0.85 * this.service.form
+    n.next = n.t + (resting ? 7 : this.capacity(n) > 4 && occupied(n) ? Math.max(1.12, gap * 0.55) : gap)
   }
 }

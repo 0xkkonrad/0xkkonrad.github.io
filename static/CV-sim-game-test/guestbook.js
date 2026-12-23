@@ -6,7 +6,7 @@ css.rel = 'stylesheet'
 css.href = new URL('./guestbook.css', import.meta.url)
 document.head.append(css)
 
-const label = ['Na trzeźwo', 'Po eksie']
+const label = ['Na trzeźwo', 'Po piwie']
 const reply = '„Za moich czasów dało się to przeczytać.”'
 const subjectArrow = '<svg aria-hidden="true"><use href="#nextIcon"/></svg>'
 const paperWidth = 960,
@@ -144,7 +144,7 @@ export function createGuestbook({ onChange, save, view, prompt }) {
     hint.textContent = signed
       ? '„Za moich czasów dało się to przeczytać” – mruczy filister.'
       : side
-        ? 'Pióro na odwrót! Patrz na stalówkę.'
+        ? 'Pióro chodzi na odwrót.'
         : 'Podpisz się lub coś narysuj.'
   }
 

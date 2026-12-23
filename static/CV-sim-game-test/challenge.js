@@ -38,16 +38,15 @@ function rememberDaily(d) {
 function describe(d) {
   if (d.goal === 'drawing') return guestbookDares[d.prompt] + ' Księga czeka w sali klubowej.'
   if (d.goal === 'photo') return 'Weź aparat przy fortepianie. Kto lepiej uchwyci minę filistra?'
-  if (d.goal === 'free') return 'Goście i pieśni z tego samego wieczoru. Graj po swojemu.'
-  if (d.required) return 'Liczą się też podania drugiego fuksa. Goście pilnują szkła.'
-  if (d.day && !d.best) return 'Dzisiejsza knajpa jest dla wszystkich taka sama. Puchar zdobędzie ten, kto poda najwięcej.'
-  if (d.latest !== d.best) return 'Ostatnia próba przyniosła ' + d.latest + '. Do pobicia wciąż jest ' + d.best + '.'
-  if (d.goal === 'served')
-    return 'Podano ' + mugs(d.best) + '. Filister mówi, że za jego czasów było o jeden więcej. Sprawdzisz?'
-  if (d.goal === 'bestPerfect') return 'Nalej i podaj ten sam kufel w złotym polu. Zielone przerywa serię braw.'
-  if (d.goal === 'bestRun') return 'Masz dziewięć sekund od jednego podania do następnego.'
+  if (d.goal === 'free') return 'Ci sami goście, te same pieśni.'
+  if (d.required) return 'Podania drugiego fuksa też się liczą.'
+  if (d.day && !d.best) return 'Dziś wszyscy gramy z tymi samymi gośćmi i pieśniami.'
+  if (d.latest !== d.best) return 'Ostatnio ' + d.latest + ' · Rekord ' + d.best
+  if (d.goal === 'served') return 'Mój wynik to ' + mugs(d.best) + '. A Twój?'
+  if (d.goal === 'bestPerfect') return 'Traf w złoto przy nalewaniu i podaniu każdego kufla.'
+  if (d.goal === 'bestRun') return 'Na kolejne podanie masz 9 s. Po dwóch kuflach masz 13 s.'
   if (d.goal === 'sung') return 'Podaj stronę i wybierz następny wers.'
-  if (d.goal === 'bestChain') return 'Łącz celne nalania, podania i chwyty.'
+  if (d.goal === 'bestChain') return 'Trafiaj w złoto przy nalewaniu, podawaj i łap puste kufle.'
   return 'Za moich czasów ten wynik dało się pobić jedną ręką!'
 }
 const target = (d) => [challengeTarget(d), deadline(d)].join(' ').trim()
@@ -182,7 +181,7 @@ function shareDare(card, getFile) {
       if (err.name !== 'AbortError') status.textContent = 'Nie udało się udostępnić. Skopiuj link.'
     }
   }
-  status.textContent = 'W linku są tylko dane gry. Obraz możesz wysłać osobno.'
+  status.textContent = 'Link zawiera wynik. Zdjęcie wyślij osobno.'
   $('copyDare').focus()
 }
 

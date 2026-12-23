@@ -194,9 +194,9 @@ export function runHelper(n, dt) {
         n.clean += errand.dirty
         f.washed += errand.dirty
         n.effect('wash', 0.46, f)
+        n.note('Czyste kufle  +' + errand.dirty, 1.4)
         errand.dirty = 0
         quip(n, ['Szkło lśni! Lej!', 'Nawet ucho umyłem!', 'A teraz moja przerwa… Żartuję!'])
-        n.note('Drugi fuks umył kufle!', 1.4)
         errand.returning = true
         if (distance(n.p, f) < 3.2 && !n.dirty) inviteToast(n, f, 'helper')
       }

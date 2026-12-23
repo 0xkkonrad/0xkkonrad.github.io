@@ -64,7 +64,7 @@ export function returnGlasses(n) {
       n.effect('splash', 0.86, g)
       n.breakGlass(g.dropped, g.kind)
       g.dropped = null
-      n.note('Piwo na podłodze, kufel w kawałkach! Przytrzymaj, żeby posprzątać.', 2.6, 2)
+      n.note('Stłuczony kufel · Zamieć szkło', 2.6, 2)
       continue
     }
     leaveEmpty(n, g)

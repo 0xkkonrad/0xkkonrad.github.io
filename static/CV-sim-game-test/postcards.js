@@ -40,23 +40,23 @@ function details(n) {
     box.querySelector('article').append(group)
   }
   column('Przy stołach', [
-    ['Podane razem', n.served],
+    ['Wszystkie podania', n.served],
     ['Twoje podania', n.served - n.delegated],
     ['Z pamięci', n.remembered],
-    ['Idealne z rzędu', n.bestPerfect],
+    ['Idealne podania z rzędu', n.bestPerfect],
     ['Najdłuższa seria', n.bestChain],
     ['Szybkie podania z rzędu', n.bestRun],
-    ['Pełne stoły', n.rounds],
+    ['Obsłużone stoły', n.rounds],
     ['W ostatniej chwili', n.saves],
     ['Najdłuższe podanie', n.longSlide ? decimal(n.longSlide) + ' m' : '—'],
-    ['Pagina i tekst', n.asked ? n.sung + ' / ' + n.asked : '—'],
+    ['Pieśni bez pomyłki', n.asked ? n.sung + ' / ' + n.asked : '—'],
   ])
   column('Na sali', [
     ['Złapane kufle', n.catches],
     ['Podania drugiego fuksa', n.delegated],
-    ['Umyte przez drugiego fuksa', n.helper.washed],
-    ['Jego chwyty', n.helper.catches],
-    ['Rozlane napoje', decimal(n.spilled, 2) + ' l'],
+    ['Umyte przez niego kufle', n.helper.washed],
+    ['Złapane przez niego kufle', n.helper.catches],
+    ['Rozlano', decimal(n.spilled, 2) + ' l'],
     ['Oblani goście', n.soaked, 'splashed'],
     ['Stłuczone kufle', n.broken],
     ['Toasty', n.toasts],
@@ -318,7 +318,7 @@ export function postcards(onChange) {
       <div class="albumTop"><h2>Pocztówki z knajpy</h2><select id="evening" aria-label="Wybierz wieczór" hidden></select>
       <button id="closeAlbum">${closeLabel} ×</button></div>
       <p id="storageStatus" role="alert" hidden>Nie udało się zapisać albumu. Pobierz zdjęcia przed zamknięciem karty.</p>
-      <div id="noPictures" hidden>${cap}<h3>Pierwsze zdjęcie</h3><p>Weź aparat przy fortepianie albo podaj pierwszy kufel. Tu znajdziesz zdjęcia i odznaki z knajpy.</p></div>
+      <div id="noPictures" hidden>${cap}<h3>Pierwsze zdjęcie</h3><p>Podaj pierwszy kufel albo zrób zdjęcie aparatem przy fortepianie.</p></div>
       <div id="collection" hidden>
         <div class="contact"><div id="printStage"></div>
         <nav><button id="previousPrint" aria-label="Poprzednia">${arrow}</button><span id="position"></span><button id="nextPrint" aria-label="Następna">${arrow}</button></nav>

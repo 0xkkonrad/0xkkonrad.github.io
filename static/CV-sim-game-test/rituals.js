@@ -59,7 +59,7 @@ versePanel.innerHTML = `
       <span></span><b id="verseTime"></b>
     </header>
     <div class="verseBar"><i></i></div>
-    <h2 id="verseHeading">Co dalej, fuksie?</h2>
+    <h2 id="verseHeading">Jak to dalej było?</h2>
     <p id="verseLine"></p>
     <div id="verseChoices"></div>
   </div>`
@@ -110,10 +110,7 @@ function balance(n, e, touch) {
   warning.hidden = done || e.last || e.repeat || !Number.isFinite(remaining)
   if (!warning.hidden) {
     warning.classList.toggle('urgent', !!e.extra || e.misses === coughLimit - 1 || remaining <= 5)
-    words(
-      warning,
-      e.extra ? 'Po tym kuflu jeszcze jeden!' : 'Kaszel ' + e.misses + '/' + coughLimit + '   ·   ' + remaining + ' s',
-    )
+    words(warning, e.extra ? 'Będzie poprawka!' : 'Kaszel ' + e.misses + '/' + coughLimit + '   ·   ' + remaining + ' s')
   }
   words(panel.querySelector('h2'), e.repeat ? 'Bis!' : 'Eks!')
   const high = e.tilt > e.target + e.width
@@ -141,23 +138,21 @@ function balance(n, e, touch) {
       ? e.extra
         ? 'Jeszcze jeden!'
         : 'Do dna!'
-      : choking
-        ? 'Khe, khe!'
-        : high
-          ? 'Za wysoko!'
-          : good
-            ? 'Tak jest!'
-            : 'Przechyl kufel',
+      : high && !choking
+        ? 'Za wysoko!'
+        : good || choking
+          ? ''
+          : 'Przechyl kufel',
   )
   words(
     $('beatHelp'),
     done
-      ? e.extra || (e.perfect ? 'Brawo, fuksie! +10 cierpliwości' : 'Wypite!')
+      ? e.extra || (e.perfect ? '+10 cierpliwości' : '')
       : e.releaseNeeded
         ? 'Puść i złap oddech'
         : high
           ? 'Opuść trochę kufel'
-          : 'Utrzymaj kreskę na zielonym',
+          : 'Utrzymaj na zielonym',
   )
   $('heckle').hidden = done || !(e.asideUntil > n.t)
   if (!$('heckle').hidden) words($('heckle'), e.aside)
@@ -188,7 +183,7 @@ export function ritualKey(n, key) {
 }
 function book(q, t) {
   const remaining = Math.ceil(q.until - t)
-  words($('query'), 'Szukaj utworu „' + q.title + '” · ' + remaining + ' s')
+  words($('query'), q.title + ' · ' + remaining + ' s')
   $('query').classList.toggle('urgent', remaining <= 10)
   if (printed === q && previous === q.spread) return
   const backward = printed === q && previous > q.spread
@@ -251,7 +246,7 @@ export function rituals(n, touch, aim) {
     const number = $('number')
     const v = q.verse
     const heading = !v ? 'Pagina!' : v.won ? 'Wiwat!' : v.answer < 0 ? 'Za późno!' : 'Fałsz!'
-    const detail = active ? q.title : v ? '„' + v.choices[v.correct] + '”' : 'To była strona ' + q.page + '!'
+    const detail = active ? q.title : v ? '„' + v.choices[v.correct] + '”' : 'Strona ' + q.page
     const tail = v ? '+' + q.points + (v.won ? ' pkt' : ' za stronę') : ''
     words(number.querySelector('strong'), heading)
     words(number.querySelector('span'), detail)

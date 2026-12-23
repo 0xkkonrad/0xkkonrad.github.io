@@ -1,3 +1,4 @@
+import { coughLimit, eksLimit } from './eks.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { foley, quietFoley } from './foley.mjs'
 import { crowd, quietRoom } from './applause.js'
@@ -376,11 +377,11 @@ function hint(aim) {
   const n = night,
     p = n.p,
     full = n.hands.some((m) => m && m.fill >= 0.66)
-  const use = touch() ? 'Użyj' : 'Klik lub E'
-  const hold = touch() ? 'Przytrzymaj „Użyj”' : 'Przytrzymaj klik lub E'
+  const use = touch() ? 'Użyj' : 'E'
+  const hold = touch() ? 'Przytrzymaj „Użyj”' : 'Przytrzymaj E'
   if (n.drinking || n.phase !== 'play' || n.pouring >= 0 || n.charge) return ''
   if (n.toasting) return ''
-  if (aim?.type === 'toast') return n.recovery ? 'Za zdrowie!' : hold + ' · Wznieś toast  +1'
+  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : hold + ' · Toast  +1 kufel'
   if (aim?.type === 'guestbook') return use + ' · Wpisz się do księgi'
   if (aim?.type === 'camera') return use + ' · Weź aparat'
   if (n.recovery) {
@@ -406,17 +407,17 @@ function hint(aim) {
   if (aim?.type === 'book')
     return use + '  ·  ' + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
   if (n.cantus?.answer === null && n.cantus.consulted && Math.abs(p.z) < 6.7)
-    return touch() ? 'Dotknij tytułu i podaj numer strony' : 'Wpisz numer strony i wciśnij Enter'
-  if (n.empties.some((e) => e.slide)) return 'Wbiegnij w błękitne koło!'
-  if (!aim && !n.freeReturns && !full && n.dirty) return 'Masz cztery puste kufle. Do zlewu!'
+    return touch() ? 'Dotknij tytułu i podaj numer strony' : 'Numer strony + Enter'
+  if (n.empties.some((e) => e.slide)) return 'Łap kufel!'
+  if (!aim && !n.freeReturns && !full && n.dirty) return '4/4 · Do zlewu'
   if (aim?.type === 'empty') return use + '  ·  Zbierz kufle'
   if (aim?.type === 'sink')
-    return hold + '  ·  ' + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Umyj zbędne kufle' : 'Napij się wody')
+    return hold + '  ·  ' + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Opróżnij zbędne kufle' : 'Napij się wody')
   if (aim?.type === 'sofa')
     return !n.drinks
-      ? 'Jeszcze się trzymasz.'
+      ? 'Nie chce Ci się spać'
       : n.rested
-        ? 'Drzemka już za Tobą'
+        ? 'Już się wyspałeś'
         : hold + '  ·  Drzemka ' + napSeconds + ' s  ·  −1 kufel'
   if (aim?.type === 'rapier') return use + '  ·  Rapier'
   if (aim?.type === 'piano') return use + '  ·  Fortepian'
@@ -424,12 +425,12 @@ function hint(aim) {
   if (aim?.type === 'helper') return use + (n.dirty ? '  ·  Przekaż brudne kufle' : '  ·  Przekaż kufel')
   if (aim?.type === 'tap' && aim.obj.id === 'berry') return syrupHint(n, hold)
   if (!full && !n.clean && !n.hands.some(Boolean)) {
-    if (n.slots.some((s) => s.m)) return 'Gotowe napoje na blacie obok soku'
-    if (n.dirty) return 'Do zlewu po prawej stronie baru'
+    if (n.slots.some((s) => s.m)) return 'Sprawdź blat przy soku'
+    if (n.dirty) return 'Zlew po prawej'
     return n.empties.length
       ? 'Zbierz puste kufle ze stołów'
       : n.shards.length
-        ? 'Pozamiataj szkło, żeby dostać zapasowy kufel'
+        ? 'Zamieć szkło · +1 kufel'
         : 'Czekaj na puste kufle'
   }
   if (aim?.type === 'tap') {
@@ -441,20 +442,20 @@ function hint(aim) {
       !n.hands.some((m) => m?.kind === aim.obj.id && m.fill < 0.66)
     )
       return use + (aim.obj.id === 'milk' ? '  ·  Wstrząśnij mlekiem' : '  ·  Otwórz butelkę')
-    if (n.hands.every((m) => m && m.fill >= 0.66)) return 'Masz już dwa kufle. Wróć na salę.'
+    if (n.hands.every((m) => m && m.fill >= 0.66)) return 'Masz już dwa pełne'
     if (!n.clean && full) return 'Wróć na salę'
     if (full && n.served === 0) return 'Wróć do wąsacza przy zielonym stole'
     return hold + '  ·  ' + aim.obj.label
   }
-  if (!full && n.dirty && p.z > 7.1) return 'Przytrzymaj przy zlewie, żeby umyć kufle'
-  if (p.z < -6.7 && n.waiting.length) return 'Wróć przez drzwi do sali komerszowej'
+  if (!full && n.dirty && p.z > 7.1) return 'Umyj kufle przy zlewie'
+  if (p.z < -6.7 && n.waiting.length) return 'Wróć na salę'
   if (!full && n.waiting.length && (n.intro || p.z > 4)) {
     if (p.z > 6.56) return 'Podejdź do baru'
     if (n.intro && p.z < 0)
       return touch()
         ? 'Ruch po lewej  ·  Kuchnia ↓'
         : Math.abs(p.orbit) < 0.08
-          ? 'WASD  ·  Trzymaj S, żeby iść do kuchni ↓'
+          ? 'Trzymaj S  ·  Do kuchni ↓'
           : 'WASD  ·  Idź za strzałkami'
     return touch() ? 'Do kuchni' : 'Shift  ·  Bieg      Spacja  ·  Zryw'
   }
@@ -465,10 +466,27 @@ function hint(aim) {
     !aim.obj.order.revealed &&
     !aim.obj.order.level
   )
-    return use + ' · Przypomnij zamówienie'
+    return use + ' · Zapytaj, co zamawiał'
   if (aim?.type === 'person' && full && n.served < 2) return hold + '  ·  Puść na zielonym'
-  if (n.shards.length && !full && !n.dirty && n.clean < 3) return 'Szkło na podłodze! Przytrzymaj, żeby zamieść.'
+  if (n.shards.length && !full && !n.dirty && n.clean < 3) return 'Zamieć szkło · +1 kufel'
   return ''
+}
+// Keep both desktop controls visible without repeating the full instruction.
+let lastHint
+function showHint(tip) {
+  if (tip === lastHint) return
+  lastHint = tip
+  const panel = $('hint')
+  const key = /^(Przytrzymaj )?E +· +/.exec(tip)
+  if (!key) {
+    panel.textContent = tip
+    return
+  }
+  const action = document.createElement('kbd')
+  action.className = 'actionKey'
+  action.setAttribute('aria-label', 'E lub lewy przycisk myszy')
+  action.innerHTML = 'E' + icon('leftClick')
+  panel.replaceChildren(key[1] || '', action, ' · ' + tip.slice(key[0].length))
 }
 const time = document.querySelector('time')
 let lastRun
@@ -558,7 +576,7 @@ function hud(aim = night.aim) {
             ? '★ Puść!'
             : 'Puść!'
           : head
-            ? 'Puść na ★ lub zielonym'
+            ? 'Puść na zielonym · ★ premia'
             : 'Puść na zielonym'
     const cue = shot.split ? (shot.half ? 'Pół na pół · ' : 'Jasne · ') + label : label
     textIfChanged('prompt', cue)
@@ -566,7 +584,7 @@ function hud(aim = night.aim) {
     if (meter.dataset.ready !== ready) meter.dataset.ready = ready
   }
   const tip = hint(aim)
-  if ($('hint').textContent !== tip) $('hint').textContent = tip
+  showHint(tip)
   const notice = n.notice
   $('notice').hidden = !notice
   if (notice && $('notice').textContent !== notice.text) {
@@ -595,23 +613,25 @@ function announce() {
   rush.reset()
   alertScreen.dataset.repeat = String(!!e?.repeat)
   alertScreen.dataset.kind = e ? 'eks' : 'pagina'
-  $('eventName').textContent = e ? (e.repeat ? 'Drugi eks!' : 'Eks!') : 'Pagina!'
+  $('eventName').textContent = e ? (e.repeat ? 'Jeszcze raz!' : 'Eks!') : 'Fuks, pagina!'
   $('eventSubject').textContent = e ? e.reason : q.title
   $('pageTime').hidden = !!e
   if (!e) showPageTime(q)
-  $('eventHelp').textContent = e
-    ? (e.repeat ? 'Zostań pod rapierami. ' : 'Podejdź pod rapiery. ') +
+  const grip = touch() ? 'przycisk' : 'E'
+  if (e?.repeat) {
+    $('eventHelp').textContent = e.last ? 'Jeszcze jeden eks i po knajpie.' : 'Drugi eks. Tym razem do dna, fuksie.'
+  } else if (e) {
+    $('eventHelp').textContent =
       'Trzymaj ' +
-      (touch() ? 'przycisk' : 'E') +
-      ', by unieść kufel. Puść, by go opuścić. ' +
-      (e.last
-        ? 'To ostatni kufel!'
-        : e.repeat
-          ? 'Celuj w zielone pole.'
-          : 'Trzy zakrztuszenia albo ponad 15 s i pijesz drugi!')
-    : (q.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik jest w sali klubowej.') +
-      ' Na sali podaj stronę i dokończ wers.'
-  $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Jeszcze raz' : 'Do ściany') : 'Ruszam'
+      grip +
+      ', żeby unieść kufel. Puść, żeby go opuścić.\nUtrzymaj kreskę na zielonym.\n' +
+      (e.last ? 'Piąty kufel kończy knajpę.' : `Masz ${eksLimit} s. Jeśli nie zdążysz albo zakrztusisz się ${coughLimit} razy, pijesz drugi raz.`)
+  } else {
+    $('eventHelp').textContent =
+      (q.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik znajdziesz w sali klubowej.') +
+      '\nWróć na salę, podaj stronę i dokończ pieśń.'
+  }
+  $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Do dna' : 'Pod rapiery') : 'Ruszam'
   alertScreen.hidden = false
   $('acknowledge').focus({ preventScroll: true })
 }

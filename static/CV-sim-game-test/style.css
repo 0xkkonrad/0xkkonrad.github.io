@@ -529,6 +529,19 @@ time {
 #way {
   bottom: 4vh;
 }
+.actionKey {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  color: var(--gold);
+  font: inherit;
+  font-weight: 700;
+  vertical-align: bottom;
+}
+.actionKey svg {
+  height: 1.15em;
+  width: 1em;
+}
 #notice {
   color: var(--mint);
 }
