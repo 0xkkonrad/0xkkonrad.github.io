@@ -1,0 +1,316 @@
+#guestbook {
+  --leather: #12443c;
+  --paper: #ffefce;
+  --sepia: #973b24;
+  --inked: #113d3c;
+  font-size: clamp(17px, min(2.24vw, 3.22dvh), 28px);
+  width: min(96vw, 149dvh, 49em);
+  height: min(92dvh, 31em);
+  max-width: none;
+  padding: 0.36em;
+  color: var(--cream);
+  background: var(--leather);
+  border: 0.11em solid var(--gold);
+}
+#guestbook[open] {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  grid-template-rows: minmax(0, 1fr);
+}
+#guestbook button {
+  min-height: 2em;
+  padding: 0.34em 0.48em;
+  white-space: nowrap;
+}
+#guestbook button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -2px;
+}
+#guestbook button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+#guestbook .bindingLeft {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  justify-items: center;
+  text-align: center;
+  align-items: center;
+  padding: 1.15em 0.9em 0.45em;
+  border: 1px solid var(--gold);
+  border-right-width: 0.22em;
+}
+#guestTitle {
+  font-size: 1.74em;
+  max-width: 8em;
+  color: var(--gold);
+  text-wrap: balance;
+}
+#guestbook .keeper {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  grid-template: minmax(0, 1fr) / 1fr;
+  padding-block: 0.6em;
+}
+#guestbook .elder {
+  width: 65%;
+  max-height: 100%;
+}
+#guestbook figure {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  font-size: 0.86em;
+  display: grid;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.32em;
+  color: var(--gold);
+  justify-items: center;
+}
+#guestbook figure canvas {
+  background: var(--paper);
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  align-self: center;
+}
+#guestbook .subject {
+  width: 100%;
+}
+#guestbook .subject strong {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font: 400 0.82em var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--gold);
+}
+#guestbook .subject strong::before,
+#guestbook .subject strong::after {
+  content: '';
+  border-block: 1px solid;
+  flex: 1;
+  height: 0.22em;
+}
+#guestDare {
+  font-size: 1.05em;
+  margin-top: 0.5em;
+  text-wrap: balance;
+}
+#guestbook nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--gold);
+  font-size: 0.87em;
+  width: 100%;
+  margin-top: 0.93em;
+}
+#guestbook nav button {
+  width: 2.45em;
+  height: 2.45em;
+}
+#prevDare svg {
+  transform: rotate(180deg);
+}
+#guestbook nav button:hover {
+  color: var(--ink);
+  background: var(--gold);
+}
+#guestbook .bindingRight {
+  background: var(--paper);
+  color: var(--inked);
+  padding: 0.56em 1.05em 0.93em;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  min-width: 0;
+  min-height: 0;
+}
+#guestbook .inkHead {
+  display: flex;
+  align-items: center;
+  padding-bottom: 0.43em;
+  gap: 0.86em;
+  border-bottom: 3px double var(--sepia);
+  color: var(--sepia);
+}
+#guestMood {
+  text-transform: uppercase;
+  font: 400 1.13em var(--display);
+}
+#guestbook time {
+  border: 2px solid currentColor;
+  font-size: 0.95em;
+  letter-spacing: 0.04em;
+  padding: 0.08em 0.44em;
+  transform: rotate(-4deg);
+  font-variant-numeric: tabular-nums;
+}
+#closeGuestbook {
+  margin-left: auto;
+  margin-right: -0.5em;
+}
+#guestbook .inkWell {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding-block: 0.4em;
+  container-type: size;
+}
+#guestbook .inkSheet {
+  position: relative;
+  width: min(100cqw, 133.333cqh);
+  aspect-ratio: 4 / 3;
+}
+#guestInk {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#guestNib {
+  position: absolute;
+  width: 1.7em;
+  height: auto;
+  transform: translate(-17.5%, -84%);
+  pointer-events: none;
+}
+#guestHint {
+  font-size: 0.92em;
+  min-height: 1.4em;
+  color: var(--sepia);
+  text-align: center;
+  text-wrap: balance;
+}
+#guestbook .inkActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-top: 0.46em;
+  border-top: 1px solid var(--sepia);
+  margin-top: 0.4em;
+}
+#guestbook #signPage,
+#guestbook #viewEntry {
+  margin-left: auto;
+  background: var(--inked);
+  color: var(--paper);
+  padding-inline: 0.85em;
+}
+#guestbook .bindingRight button:enabled:hover {
+  background: var(--gold);
+  color: var(--inked);
+}
+#guestbook .inkActions svg {
+  width: 1em;
+}
+@media (max-aspect-ratio: 6/5) {
+  #guestbook {
+    width: min(95vw, 67dvh);
+    height: min(114vw + 11em, 94dvh);
+    font-size: clamp(16px, min(4.5vw, 2.68dvh), 26px);
+  }
+  #guestbook[open] {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #guestbook .bindingLeft {
+    grid-template-columns: 31% 1fr;
+    grid-template-rows: auto auto auto;
+    border-width: 1px 1px 0.16em;
+    padding: 0.65em 0.51em 0.16em;
+    column-gap: 0.58em;
+  }
+  #guestTitle {
+    font-size: 1.39em;
+    max-width: unset;
+    grid-column: 1/-1;
+  }
+  #guestbook .keeper {
+    grid-area: 2 / 1 / 4;
+    height: 6.65em;
+  }
+  #guestbook .elder {
+    width: 94%;
+  }
+  #guestbook .keeper figcaption {
+    font-size: 0.84em;
+    text-wrap: balance;
+  }
+  #guestbook .subject strong {
+    display: none;
+  }
+  #guestDare {
+    font-size: 1em;
+    min-height: 3.4em;
+    display: grid;
+    align-content: center;
+  }
+  #guestbook nav {
+    margin-top: 0;
+  }
+  #guestbook .bindingRight {
+    padding: 0.32em 0.57em 0.67em;
+  }
+  #guestbook .inkActions {
+    gap: 0.29em;
+  }
+  #guestbook .inkActions button {
+    min-height: 2.5em;
+    padding-inline: 0.42em;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
+  #guestbook {
+    width: min(96vw, 161dvh);
+    height: 96dvh;
+    max-height: 96dvh;
+    font-size: clamp(14px, min(2.62vw, 4.25dvh), 20px);
+    padding: 0.21em;
+  }
+  #guestbook .bindingLeft,
+  #guestbook .bindingRight {
+    padding: 0.22em 0.58em 0.32em;
+  }
+  #guestTitle {
+    font-size: 1.27em;
+  }
+  #guestbook .subject strong {
+    display: none;
+  }
+  #guestbook nav,
+  #guestDare {
+    margin: 0;
+  }
+  #guestbook .inkActions {
+    margin-top: 0.06em;
+    padding-top: 0.18em;
+  }
+  #guestbook .inkHead {
+    padding-bottom: 0.14em;
+  }
+}
+@media (max-height: 610px) and (max-aspect-ratio: 6/5) {
+  #guestbook {
+    width: min(96vw, 87dvh);
+    font-size: clamp(14px, 3.9vw, 17px);
+  }
+  #guestbook .bindingLeft {
+    padding-block: 0.08em;
+  }
+  #guestTitle {
+    font-size: 1.17em;
+  }
+  #guestbook .keeper {
+    height: 5.45em;
+  }
+}

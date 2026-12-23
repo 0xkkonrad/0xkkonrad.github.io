@@ -80,8 +80,8 @@ const lines = {
   ],
 }
 
-export function nextVerse(id) {
+export function nextVerse(id, n = { seed: 0, asked: 0 }) {
   const [prompt, ...options] = lines[id]
-  const choices = shuffle(options)
+  const choices = shuffle(options, n, 'verse', n.asked)
   return { prompt, choices, correct: choices.indexOf(options[0]), active: true }
 }

@@ -1,4 +1,5 @@
-import { newNight, track, closeNight, takePhoto, points, decimal } from './moments.mjs'
+import { challenge } from './challenge.js'
+import { newNight, track, closeNight, takePhoto, signPage, recordSubjects, points, decimal } from './moments.mjs'
 import { printCard, asFile, canSend, download } from './print.js'
 
 const arrow = '<svg aria-hidden="true"><use href="#nextIcon"/></svg>'
@@ -39,7 +40,10 @@ function details(n) {
     box.querySelector('article').append(group)
   }
   column('Przy stołach', [
-    ['Podane kufle', n.served],
+    ['Podane razem', n.served],
+    ['Twoje podania', n.served - n.delegated],
+    ['Z pamięci', n.remembered],
+    ['Idealne z rzędu', n.bestPerfect],
     ['Najdłuższa seria', n.bestChain],
     ['Szybkie podania z rzędu', n.bestRun],
     ['Pełne stoły', n.rounds],
@@ -50,6 +54,8 @@ function details(n) {
   column('Na sali', [
     ['Złapane kufle', n.catches],
     ['Podania drugiego fuksa', n.delegated],
+    ['Umyte przez drugiego fuksa', n.helper.washed],
+    ['Jego chwyty', n.helper.catches],
     ['Rozlane napoje', decimal(n.spilled, 2) + ' l'],
     ['Oblani goście', n.soaked, 'splashed'],
     ['Stłuczone kufle', n.broken],
@@ -68,6 +74,8 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
         <div class="resultScore">${points(n.score)}</div>
         <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : 'Koniec knajpy'}</div>
         <dl>${[['Podano', n.served], ['Seria', n.bestChain], last].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
+        <div class="duet">Podania &nbsp; Ty <b>${n.served - n.delegated}</b> · Drugi fuks <b>${n.delegated}</b></div>
+        <div id="rematch"></div>
         <div class="finalActions">
           <button id="again" class="gold">Jeszcze raz ${arrow}</button><button id="toMenu">Menu</button>
         </div>
@@ -77,6 +85,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
     </div>`
   const $ = (s) => ending.querySelector(s)
   $('#again').onclick = play
+  challenge.ending($('#rematch'), n)
   $('#toMenu').onclick = menu
   $('#details').onclick = () => details(n)
   $('#openPrints').onclick = gallery
@@ -105,6 +114,7 @@ function archive(onError) {
     return [...rolls.values()].sort((a, b) => b.id - a.id)
   }
   const ready = new Promise((resolve, reject) => {
+    // Preserve postcards already saved under the playtest storage key.
     const req = indexedDB.open('charny-convent', 1)
     req.onupgradeneeded = () => req.result.createObjectStore('nights', { keyPath: 'id' })
     req.onerror = req.onblocked = reject
@@ -168,7 +178,7 @@ function browse(box, rolls, requested, retake, remember) {
     const choices = $('#ownFrames')
     choices.replaceChildren()
     const shots = roll.cards.filter((c) => c.category === 'Zdjęcie')
-    choices.hidden = manual || !shots.length
+    choices.hidden = manual || card.category === 'Księga gości' || !shots.length
     if (!choices.hidden) {
       choices.append(el('span', 'Zdjęcie'))
       for (const [i, shot] of [card, ...shots].entries()) {
@@ -192,6 +202,7 @@ function browse(box, rolls, requested, retake, remember) {
     stage.replaceChildren()
     status.textContent = ''
     file = null
+    challenge.offer($('#dareButton'), card, () => file)
     send.disabled = save.disabled = true
     printCard(card, roll.frames[frame], original)
       .then((canvas) => {
@@ -227,7 +238,12 @@ function browse(box, rolls, requested, retake, remember) {
     select(Math.max(0, roll.cards.indexOf(requested)))
   }
   for (const [i, r] of rolls.entries()) {
-    const date = new Date(r.id).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    const date = new Date(r.id).toLocaleString('pl-PL', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
     const label = r.finished ? ' · ' + points(r.cards[0].score) : ''
     nightMenu.add(new Option(date + label, String(i)))
   }
@@ -255,7 +271,7 @@ function browse(box, rolls, requested, retake, remember) {
     try {
       await navigator.share({
         files: [file],
-        title: 'Charny Convent',
+        title: 'Czarny Konwent',
         text: ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
           ? card.dare
           : card.dare + ' ' + location.origin + location.pathname,
@@ -286,7 +302,14 @@ export function postcards(onChange) {
   let until = 0
   async function show(mode, requested, retake) {
     if (box?.open) return
-    const closeLabel = retake ? 'Wróć do gry' : mode === 'menu' ? 'Menu' : mode === 'play' ? 'Pauza' : 'Wynik'
+    const closeLabel =
+      retake || requested?.category === 'Księga gości'
+        ? 'Wróć do gry'
+        : mode === 'menu'
+          ? 'Menu'
+          : mode === 'play'
+            ? 'Pauza'
+            : 'Wynik'
     const sheet = panel(
       'postcards',
       'Pocztówki z knajpy',
@@ -303,6 +326,7 @@ export function postcards(onChange) {
           <nav id="cardList" aria-label="Wybierz pocztówkę"></nav>
           <div id="ownFrames"></div>
           <div class="photoSwitch"><button id="typePrint"></button><button id="another">Kolejne zdjęcie</button></div>
+          <div id="dareButton"></div>
           <div id="printButtons"><button id="savePrint" class="gold" disabled>Pobierz PNG</button><button id="sharePrint" hidden disabled>Udostępnij</button></div>
           <p id="exportStatus" role="status"></p>
         </section>
@@ -350,8 +374,21 @@ export function postcards(onChange) {
       const hidden = n.t >= until || !!n.eks || !!n.cantus || n.phase !== 'play' || !!n.charge || n.pouring >= 0
       if (tag.hidden !== hidden) tag.hidden = hidden
     },
-    photo(n, image, again) {
+    reply(card) {
+      const frame = snapshot()
+      if (frame) card.frame = roll.frames.push(frame) - 1
+      roll.cards.push(card)
+      store.save(roll)
+    },
+    guestbook(n, entry) {
+      const page = signPage(roll, n, entry)
+      if (!observe(n, entry.image)) store.save(roll)
+      return page
+    },
+    photo(n, image, again, subjects) {
       const card = takePhoto(roll, n, image)
+      recordSubjects(n, subjects)
+      observe(n, image)
       store.save(roll)
       show('play', card, again)
     },

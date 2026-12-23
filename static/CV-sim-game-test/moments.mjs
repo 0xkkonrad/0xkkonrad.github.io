@@ -1,3 +1,5 @@
+import { stampDare } from './challenge.mjs'
+
 // The score on an earned card belongs to that moment. Only the closing
 // cards use the final score, which can go down during the evening.
 const numerals = new Intl.NumberFormat('pl-PL', { useGrouping: 'always' })
@@ -8,7 +10,23 @@ const plural = (n, one, few, many) =>
 const mugs = (n) => plural(n, 'kufel', 'kufle', 'kufli')
 const passes = (n) => plural(n, 'podanie', 'podania', 'podań')
 const medals = {
-  'Podwójnie w punkt': ['Podwójnie w punkt', 'Idealne nalanie i podanie tego samego kufla.', 'Trafisz w złote pole dwa razy?'],
+  Mleczarz: ['Mleczarz', 'Pięć kufli mleka. Ani jednej krowy na sali.', 'Kto zamówi szóste?'],
+  Abstynent: ['Abstynent', 'Północ, a Ty wciąż bez eksa.', 'Dotrwasz tak do pierwszej?'],
+  Fotoreporter: ['Fotoreporter', 'Trzech filistrów przysnęło. Każdy ma zdjęcie.', 'Kto zaśnie czwarty?'],
+  'Za moich czasów': ['Za moich czasów', 'Wszystkie opowieści filistrów, do ostatniego słowa.', 'Która była najlepsza?'],
+  'Lis w kadrze': ['Lis w kadrze', 'Przecież przed chwilą do mnie mrugnął.', 'Złap go z otwartym okiem.'],
+  'Ostatni do zdjęcia': [
+    'Ostatni do zdjęcia',
+    'W kadrze miał być tylko lis. Kto wpuścił fuksa?',
+    'Złap obu na jednym zdjęciu.',
+  ],
+  'Podwójny podpis': ['Podwójny podpis', 'Ta sama ręka. Dwa zupełnie różne podpisy.', 'Spróbuj po eksie.'],
+  'Jak zwykle': ['Jak zwykle', '„To samo, fuksie!” I już wiedziałeś, co przynieść.', 'Ile twarzy zapamiętasz?'],
+  'Podwójnie w punkt': [
+    'Podwójnie w punkt',
+    'Idealne nalanie i podanie tego samego kufla.',
+    'Trafisz w złote pole dwa razy?',
+  ],
   'Piana na życzenie': ['Piana na życzenie', 'Dokładnie tyle piany, ile chciał gość.', 'Trafisz w gwiazdkę?'],
   'Do rana': ['Już północ!', 'Na sali wciąż wołają o piwo.', 'Wytrzymasz do pierwszej?'],
   'Cały stół!': ['Cały stół!', 'Trzy kufle przed ostatnim dzwonkiem.', 'Obsłuż dwa stoły w jeden wieczór.'],
@@ -23,7 +41,10 @@ function result(n) {
   if (n.sung >= 2 && n.sung === n.asked)
     return ['Żywy śpiewnik', plural(n.sung, 'pieśń', 'pieśni', 'pieśni') + ' bez pomyłki w stronie ani w tekście.']
   if (n.rounds > 0)
-    return ['Kolejka dla wszystkich', 'Na czas obsłużono ' + plural(n.rounds, 'cały stół', 'całe stoły', 'całych stołów') + '.']
+    return [
+      'Kolejka dla wszystkich',
+      'Na czas obsłużono ' + plural(n.rounds, 'cały stół', 'całe stoły', 'całych stołów') + '.',
+    ]
   if (n.saves >= 2) return ['W ostatniej chwili', passes(n.saves) + ' w ostatnich dwóch sekundach.']
   if (n.longSlide > 0) return ['Po całym stole', 'Najdłuższe podanie na ' + decimal(n.longSlide) + ' m.']
   if (n.catches > 1) return ['Pewny chwyt', 'W biegu złapano ' + mugs(n.catches) + '.']
@@ -38,7 +59,7 @@ export function newNight() {
 
 function card(n, key, copy, frame, category) {
   const [title, line, dare] = copy
-  return { key, title, line, dare, category, frame, score: n.score, clock: n.clock }
+  return stampDare(n, { key, title, line, dare, category, frame, score: n.score, clock: n.clock })
 }
 function expose(roll, image) {
   if (!image) return -1
@@ -56,9 +77,37 @@ export function takePhoto(roll, n, image) {
     for (const c of roll.cards) if (c.choice === frame) delete c.choice
     roll.frames[frame] = image
   } else frame = expose(roll, image)
-  const shot = card(n, 'photo-' + number, ['Z knajpy', 'Zdjęcie nr ' + number, 'Wpadniesz na następną knajpę?'], frame, 'Zdjęcie')
+  const shot = card(
+    n,
+    'photo-' + number,
+    ['Z knajpy', 'Zdjęcie nr ' + number, 'Wpadniesz na następną knajpę?'],
+    frame,
+    'Zdjęcie',
+  )
   roll.cards.push(shot)
   return shot
+}
+
+// Each subject has one sheet per evening. A later signature replaces it,
+// leaving both attempts in the same picture. Never stamp image data in links.
+export function signPage(roll, n, entry) {
+  const { prompt, title, line, dare, double, image } = entry
+  const key = 'guestbook-' + prompt
+  let page = roll.cards.find((c) => c.key === key)
+  if (!page) {
+    page = { key, category: 'Księga gości', prompt, frame: expose(roll, image) }
+    roll.cards.push(page)
+  } else roll.frames[page.frame] = image
+  if (double) n.medals.add('Podwójny podpis')
+  return stampDare(n, Object.assign(page, { title, line, dare, score: n.score, clock: n.clock }))
+}
+
+export function recordSubjects(n, subjects) {
+  if (!subjects) return
+  if (subjects.fox) n.medals.add('Lis w kadrze')
+  if (subjects.fox && subjects.photobomb) n.medals.add('Ostatni do zdjęcia')
+  for (const id of subjects.sleepingFilistrzy || []) n.photographed.add(id)
+  if (n.photographed.size >= 3) n.medals.add('Fotoreporter')
 }
 
 export function track(roll, snapshot, save) {
@@ -67,7 +116,7 @@ export function track(roll, snapshot, save) {
     speed = 1,
     medalCount = 0
   const seen = new Set()
-  return (n) => {
+  return (n, exposure) => {
     if (roll.finished) return
     // Avoid allocating captions or formatting scores on ordinary animation frames.
     const count = n.served + n.saves + n.longSlide + n.catches + n.sung + n.bestRun + n.bestChain + n.medals.size
@@ -78,7 +127,7 @@ export function track(roll, snapshot, save) {
       if (seen.has(key)) return
       seen.add(key)
       // Several achievements can land on the same pass.
-      if (frame === undefined) frame = expose(roll, snapshot())
+      if (frame === undefined) frame = expose(roll, exposure || snapshot())
       newest = card(n, key, copy, frame, category)
       roll.cards.push(newest)
     }
@@ -86,8 +135,30 @@ export function track(roll, snapshot, save) {
       add('first', ['Pierwszy kufel', 'Wreszcie można wznieść toast.', 'Zdążysz z drugim w dziewięć sekund?'], 'Podanie')
     if (n.saves)
       add('save', ['O włos', 'Kufel na stole mniej niż dwie sekundy przed czasem.', 'Zdążysz przed ostatnim dzwonkiem?'])
+    if (n.finishMargin != null)
+      add('finish', [
+        'Na styk!',
+        'Zostało ' + decimal(n.finishMargin, 3) + ' s. Jeszcze krok i byłoby po piwie.',
+        'Zdążysz bliżej dzwonka?',
+      ])
+    for (const count of [2, 4, 8]) {
+      if (n.bestPerfect >= count)
+        add(
+          'gold-' + count,
+          [
+            count === 2 ? 'Biją brawo!' : count === 4 ? 'Drugi stół dołącza!' : 'Cała sala klaszcze!',
+            'Idealne nalanie i podanie. ' + count + ' razy z rzędu.',
+            'Ile razy trafisz w złote pole?',
+          ],
+          'Seria',
+        )
+    }
     if (n.longSlide)
-      add('slide', ['Z końca stołu', 'Kufel przejechał ' + decimal(n.longSlide) + ' m.', 'Dasz radę posłać go dalej?'], 'Podanie')
+      add(
+        'slide',
+        ['Z końca stołu', 'Kufel przejechał ' + decimal(n.longSlide) + ' m.', 'Dasz radę posłać go dalej?'],
+        'Podanie',
+      )
     if (n.catches) add('catch', ['Mam go!', 'Pierwszy pusty kufel złapany w biegu.', 'Złap trzy w jeden wieczór.'], 'Chwyt')
     if (n.eks?.perfect) add('eks', ['Do dna!', 'Eks bez zakrztuszenia.', 'Wypijesz do dna w osiem sekund?'], 'Eks')
     if (n.sung)
@@ -146,7 +217,11 @@ export function closeNight(roll, n, best, snapshot) {
       card(
         n,
         'record',
-        ['Nowy rekord!', best ? 'Poprzedni wynik pobity o ' + points(n.score - best) + '.' : 'Pierwszy wynik do pobicia.', dare],
+        [
+          'Nowy rekord!',
+          best ? 'Poprzedni wynik pobity o ' + points(n.score - best) + '.' : 'Pierwszy wynik do pobicia.',
+          dare,
+        ],
         cover,
         'Rekord',
       ),

@@ -1,5 +1,5 @@
 import { angle, aisleClear, clamp, distance } from './map.mjs'
-import { pick } from './service.mjs'
+import { choose, nextOpportunity } from './rules.mjs'
 
 // A guest leaves a long table to visit a neighbour. Choose the aisle while the
 // fuks can still change course at one of its ends. The other route stays clear.
@@ -44,7 +44,7 @@ function invite(n) {
       Math.abs(n.p.z - g.z) > 3,
   )
   if (!candidates.length) return
-  const g = pick(candidates)
+  const g = choose(n, 'visit', nextOpportunity(n, 'visit'), candidates)
   const tempo = d.tempo(n)
   n.nextStroll = n.t + 33 - 17 * tempo
   g.walkYaw = g.look

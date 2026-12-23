@@ -92,6 +92,30 @@ const tips = [
     'Na kolejne podanie masz dziewięć sekund. Drugie daje 75 punktów premii, trzecie 150, a od czwartego każde kolejne daje 300 punktów.',
     'Podaj dwa pod rząd, a usłyszysz brawa. Podaj cztery i usłyszą je na ulicy.',
   ],
+  [
+    'To samo',
+    'Pamiętasz, co pił?',
+    'Przy znaku zapytania podaj ostatni napój tego gościa. Trafisz z pamięci, dostaniesz 100 punktów premii. Z pustymi rękami możesz go zapytać. Na bilecie też pojawi się odpowiedź.',
+    'Pamiętaj wąsy. Ja poznaję po wąsach.',
+  ],
+  [
+    'Brawa',
+    'Utrzymaj rytm',
+    'Traf w złote pole przy nalaniu i podaniu tego samego kufla. Po dwóch takich kuflach klaszcze stół, po czterech dołącza następny.',
+    'Raz cała sala klaskała. Potem wyszło, że to pożegnanie filistra.',
+  ],
+  [
+    'Księga gości',
+    'Podpisz się dwa razy',
+    'Szukaj pióra przy regale w sali klubowej. Po eksie pióro ucieka w przeciwną stronę. Zachowaj oba podpisy na jednej pocztówce.',
+    'Za moich czasów dało się to przeczytać.',
+  ],
+  [
+    'Wyzwania',
+    'Zagrajcie ten sam wieczór',
+    'Otwórz pocztówkę i wybierz „Rzuć wyzwanie”. Link niesie wynik do pobicia. Sam kod odtwarza wieczór. W menu czeka też knajpa dnia.',
+    'Zobaczymy, kto przed północą dostanie puchar.',
+  ],
 ]
 
 function controls(touch) {

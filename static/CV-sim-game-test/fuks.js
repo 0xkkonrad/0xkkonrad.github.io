@@ -166,6 +166,7 @@ export function fuks(scene, stein, helper = false) {
     const amount = m.reduced ? 0.32 : 1
     const { tip, flourish } = m
     const fidget = Math.sin(t * 3.79)
+    const posing = n.photoPose || 0
     const carryingTray = !!n.tray
     const setAside = smooth(sweep / 0.62)
     carrying += ((carryingTray ? 1 : 0) - carrying) * ease(18, dt)
@@ -269,7 +270,7 @@ export function fuks(scene, stein, helper = false) {
     head.position.y =
       1.61 + amount * (0.024 * Math.cos(2 * phase - 0.69) * stride + 0.017 * fidget + 0.038 * brake + 0.048 * gulp - 0.05 * cough)
     hat.rotation.x =
-      0.088 + amount * (0.079 * stride * Math.cos(phase * 2 - 0.99) + 0.111 * brake + 0.087 * land - 0.129 * gulp + 0.135 * cough)
+      -0.01 + amount * (0.079 * stride * Math.cos(phase * 2 - 0.99) + 0.111 * brake + 0.087 * land - 0.129 * gulp + 0.135 * cough)
     hat.rotation.z = -0.101 + amount * (0.11 * roll - 0.043 * swing + 0.16 * stumble)
     mouth.scale.y = 0.74 + run * 0.85 + gulp * 1.8 + cough * 2.35 + hiccup * 1.25 + 0.8 * teeter
     blush.visible = n.impairment > 0 || (drinkTime >= 0 && m.progress > 0.3)
@@ -297,6 +298,15 @@ export function fuks(scene, stein, helper = false) {
       bodyTurn.worldToLocal(sweepTarget)
       sweepTarget.x += scrubStroke * 0.329
       sweepGrip.set(0.137 + 0.147 * scrubStroke, 1.003 + 0.053 * Math.cos(t * 15), -0.417)
+    }
+    if (posing) {
+      head.rotation.z += 0.276 * posing
+      head.rotation.x += 0.12
+      mouth.scale.y = 2.31
+      eyes.scale.y = 1.27
+      hip.rotation.z += 0.073 * posing
+      delivery.tray.position.y += 0.045
+      carrying = 1
     }
     hip.updateMatrix()
     body.updateMatrix()
@@ -540,7 +550,7 @@ export function fuks(scene, stein, helper = false) {
 export function helper(scene, stein) {
   const rig = fuks(scene, stein, true),
     update = motion()
-  let previousState
+  let previousState, standIn
   const actor = {
     p: { pitch: 0, spin: 0 },
     impairment: 0,
@@ -549,7 +559,27 @@ export function helper(scene, stein) {
     pouring: -1,
     lostAt: Infinity,
   }
+  // Keep the helper's real route and job frozen. Only create a second
+  // skeleton when he steps into a group portrait for the first time.
+  const poseState = { ...actor, p: { ...actor.p }, tray: 4, gestures: [null, null], hands: [null, null] }
+  const poseMotion = motion()
   return (state, visible, dt, reduced) => {
+    const extra = state?.finder?.extra
+    if (standIn) standIn.root.visible = !!extra
+    if (extra) {
+      rig.root.visible = false
+      standIn ??= fuks(scene, stein, true)
+      poseState.p.x = extra.x
+      poseState.p.z = extra.z
+      poseState.p.yaw = PI - extra.yaw
+      poseState.p.speed = (1 - extra.amount) * 2.12
+      poseState.p.vx = poseState.p.vz = 0
+      poseState.t = state.finder.time
+      poseState.photoPose = extra.side
+      const step = Math.max(0, poseState.t - state.finder.last)
+      standIn.animate(poseState, poseMotion(step, poseState, reduced), step)
+      return
+    }
     rig.root.visible = visible
     if (!state) return
     const f = state.helper,

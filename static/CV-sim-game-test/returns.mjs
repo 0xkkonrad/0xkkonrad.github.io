@@ -1,5 +1,5 @@
 import { saveReturn } from './runner.mjs'
-import { distance, clamp, acrossWall } from './map.mjs'
+import { distance, clamp, acrossWall, inServiceView } from './map.mjs'
 
 export const returnLimit = 4
 
@@ -94,7 +94,7 @@ export function inviteCatch(n) {
       e.guest.sleepUntil <= n.t &&
       !e.guest.blocking &&
       distance(n.p, e) < 5.35 &&
-      n.visible?.has(e.guest.id),
+      inServiceView(n.p, e.guest),
   )
   if (!candidates.length) return false
   const e = candidates.sort((a, b) => distance(a, n.p) - distance(b, n.p))[0]

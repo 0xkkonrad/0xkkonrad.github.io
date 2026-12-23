@@ -21,7 +21,7 @@
 }
 .poster {
   container-type: inline-size;
-  width: min(81%, 62dvh, 770px);
+  width: min(81%, 56dvh, 770px);
   text-align: center;
 }
 .crown,
@@ -367,8 +367,8 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
     margin: 2.4cqw 0;
   }
   #home nav {
-    grid-template-columns: repeat(3, 1fr);
-    font-size: clamp(14px, 4.35cqw, 26px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: clamp(11px, 4cqw, 26px);
     margin-inline: 0;
   }
   #home #play {
@@ -394,7 +394,7 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
     width: min(88%, 70dvh);
   }
   #home nav button {
-    font-size: clamp(13px, min(3.8vh, 5.2cqw), 19px);
+    font-size: clamp(10px, min(3.8vh, 4cqw), 19px);
   }
   .seal {
     display: none;

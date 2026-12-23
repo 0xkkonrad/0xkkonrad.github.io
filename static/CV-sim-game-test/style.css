@@ -1403,3 +1403,22 @@ kbd {
     display: none;
   }
 }
+.ticket.memory .cup {
+  display: none;
+}
+.ticket.memory strong::before {
+  content: '?';
+  display: inline-block;
+  margin-right: .25em;
+  width: 1.15em;
+  border-radius: 50%;
+  color: var(--cream);
+  background: var(--ink);
+  line-height: 1.15;
+}
+.ticket.memory small {
+  color: #075637;
+}
+.badge > strong {
+  color: var(--ink);
+}

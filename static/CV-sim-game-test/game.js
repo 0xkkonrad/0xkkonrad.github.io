@@ -1,3 +1,6 @@
+import { crowd, quietRoom } from './applause.js'
+import { challenge } from './challenge.js'
+import { createGuestbook } from './guestbook.js'
 import { createCamera } from './camera.js'
 import { postcards, renderEnding } from './postcards.js'
 import { mentor } from './olderman.js'
@@ -37,13 +40,20 @@ let lastFrame = 0,
 const touch = () => document.body.classList.contains('touch')
 document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches)
 
-const album = postcards(() => {
+function overlayChanged() {
   resetInput()
   lastFrame = performance.now()
   mix()
+}
+const album = postcards(overlayChanged)
+const guestbook = createGuestbook({
+  onChange: overlayChanged,
+  save: (n, entry) => album.guestbook(n, entry),
+  view: (card) => album.show('play', card),
+  prompt: (n) => n.challenge?.prompt,
 })
 const gallery = () => album.show(mode)
-const paused = () => modal.open || album.open
+const paused = () => modal.open || album.open || guestbook.open || challenge.open
 
 function problem(text) {
   $('problem').hidden = false
@@ -183,6 +193,7 @@ function fx(key, volume = 1, who) {
     key = 'stuk'
     volume = 0.85
   }
+  if (['gasp', 'almost', 'applause'].includes(key)) return crowd(audioContext, key, volume)
   if (key === 'step') return footfall(volume, who)
   if (key === 'ready' || key === 'perfect') return chime(key)
   const reaction = ['laugh', 'chuckle', 'cheer'].includes(key)
@@ -207,6 +218,7 @@ function fx(key, volume = 1, who) {
 function mix() {
   if (muted || document.hidden || paused() || camera?.active || mode !== 'play' || eventCard) {
     mentor(null)
+    quietRoom()
     rush.reset()
   }
   $('audio').innerHTML = icon(muted ? 'mute' : 'sound')
@@ -231,7 +243,6 @@ function ambience() {
   const singing = busy && night.t < choirUntil
   if (!singing && !chorus.paused) chorus.pause()
   const level = (out ? 0.36 : 1) * (backgroundChoir ? 0.55 : 0.88) * (night?.eks?.active ? 0.35 : 1)
-  if (singing && chorus.volume !== level) chorus.volume = level
   const music = night?.eks?.active
     ? 0.045
     : singing
@@ -252,8 +263,10 @@ function ambience() {
         : piano
           ? 0.19
           : 0.43 + rowdy * 0.38 + (night?.director.state === 'Młyn' ? 0.06 : 0)
-  if (sound.walc.volume !== music) sound.walc.volume = music
-  if (sound.sala.volume !== chatter) sound.sala.volume = chatter
+  const hush = busy && night.t - night.finishAt < 0.36 ? 0.09 : 1
+  if (singing && chorus.volume !== level * hush) chorus.volume = level * hush
+  if (sound.walc.volume !== music * hush) sound.walc.volume = music * hush
+  if (sound.sala.volume !== chatter * hush) sound.sala.volume = chatter * hush
 }
 $('audio').onclick = () => {
   started = true
@@ -297,14 +310,22 @@ function show(next) {
 }
 function menu() {
   night = null
+  challenge.menu()
   canvas.style.filter = ''
   show('menu')
 }
-function play() {
+let accumulated = 0
+let replyCard
+function play(dare) {
+  // Menu click handlers can pass a DOM event.
+  if (!Number.isInteger(dare?.seed)) dare = undefined
+  accumulated = 0
+  replyCard = null
   started = true
   spatialSound()
   choirUntil = 0
-  night = new Night(fx)
+  night = new Night(fx, dare?.seed)
+  challenge.start(night, dare)
   album.start(() => room.snapshot(850))
   lastReaction = -Infinity
   show('play')
@@ -357,6 +378,7 @@ function hint(aim) {
   const use = touch() ? 'Użyj' : 'Klik lub E'
   const hold = touch() ? 'Przytrzymaj „Użyj”' : 'Przytrzymaj klik lub E'
   if (n.drinking || n.phase !== 'play' || n.pouring >= 0 || n.charge) return ''
+  if (aim?.type === 'guestbook') return use + ' · Wpisz się do księgi'
   if (aim?.type === 'camera') return use + ' · Weź aparat'
   if (n.recovery) {
     const r = n.recovery
@@ -429,6 +451,14 @@ function hint(aim) {
           : 'WASD  ·  Idź za strzałkami'
     return touch() ? 'Do kuchni' : 'Shift  ·  Bieg      Spacja  ·  Zryw'
   }
+  if (
+    aim?.type === 'person' &&
+    !n.hands.some(Boolean) &&
+    aim.obj.order?.repeat &&
+    !aim.obj.order.revealed &&
+    !aim.obj.order.level
+  )
+    return use + ' · Przypomnij zamówienie'
   if (aim?.type === 'person' && full && n.served < 2) return hold + '  ·  Puść na zielonym'
   if (n.shards.length && !full && !n.dirty && n.clean < 3) return 'Szkło na podłodze! Przytrzymaj, żeby zamieść.'
   return ''
@@ -473,7 +503,11 @@ function hud(aim = night.aim) {
     marker.style.left = point.x + '%'
     marker.style.top = clamp(point.y, 5, 96) + '%'
   }
-  const cursorStyle = n.charge ? 'grabbing' : aim?.type === 'person' || (n.hover && aim?.obj === n.hover) ? 'pointer' : 'default'
+  const cursorStyle = n.charge
+    ? 'grabbing'
+    : aim?.type === 'person' || (n.hover && aim?.obj === n.hover)
+      ? 'pointer'
+      : 'default'
   if (canvas.style.cursor !== cursorStyle) canvas.style.cursor = cursorStyle
   const meter = $('meter'),
     shot = n.shot || n.activePour
@@ -535,7 +569,8 @@ function hud(aim = night.aim) {
 }
 
 const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
-const active = () => mode === 'play' && !paused() && !camera?.active && !choosingVerse() && !eventCard && night.phase === 'play'
+const active = () =>
+  mode === 'play' && !paused() && !camera?.active && !choosingVerse() && !eventCard && night.phase === 'play'
 const seenEvents = new WeakSet()
 function announce() {
   const e = night.eks
@@ -595,6 +630,10 @@ function press(source, point, fixture) {
       night.note('Podejdź bliżej.', 0.8)
       return
     }
+  }
+  if ((chosen || night.aim)?.type === 'guestbook') {
+    guestbook.enter(night)
+    return
   }
   if ((chosen || night.aim)?.type === 'camera') {
     aimCamera()
@@ -778,6 +817,20 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) blurGame()
   else mix()
 })
+// The continuous clock and every challenge use 90 simulation ticks per
+// second. A slower display can batch ticks without redrawing an event.
+function simulate(dt, input) {
+  const step = 1 / 90
+  accumulated += dt
+  while (accumulated + 1e-10 >= step) {
+    night.tick(step, input)
+    accumulated -= step
+    if (input) dash = input.dash = false
+    const reply = challenge.tick(night)
+    if (reply) replyCard = reply
+  }
+}
+
 function advance(dt) {
   const held = (a, b) => keys.has(a) || keys.has(b)
   const input = {
@@ -789,11 +842,7 @@ function advance(dt) {
     run: held('ShiftLeft', 'ShiftRight') || (!!joystick && Math.hypot(joystick.dx, joystick.dy) > 0.98),
     dash,
   }
-  const steps = Math.ceil(dt * 90)
-  for (let i = 0; i < steps; i++) {
-    night.tick(dt / steps, input)
-    dash = input.dash = false
-  }
+  simulate(dt, input)
 }
 function frame(now) {
   requestAnimationFrame(frame)
@@ -808,8 +857,7 @@ function frame(now) {
     // Pagina uses game time even behind the opaque announcement and book.
     // Skip scene rendering there, but let the deadline close either screen.
     if (eventCard || (night.cantus?.open && !night.eks) || choosingVerse()) {
-      const steps = Math.ceil(dt * 90)
-      for (let i = 0; i < steps; i++) night.tick(dt / steps)
+      simulate(dt)
       lastFrame = now
       if (eventCard) {
         if (!night.eks && eventCard === night.cantus && eventCard.answer === null) {
@@ -824,9 +872,13 @@ function frame(now) {
       }
     } else {
       if (action !== null && !night.charge && !night.recovery && night.pouring < 0) action = null
-      advance(!reduced && night.t < night.slowUntil && !night.cantus ? dt * 0.52 : dt)
+      advance((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus ? dt * 0.52 : dt)
     }
     const aim = room.frame(dt, night, cursor)
+    if (replyCard) {
+      album.reply(replyCard)
+      replyCard = null
+    }
     album.observe(night)
     const blur = reduced ? 0 : [0, 0.5, 1.35, 2.4, 4.2][night.impairment]
     const filter = night.t > night.lostAt ? 'grayscale(1) contrast(1.25) brightness(.78)' : blur ? 'blur(' + blur + 'px)' : ''
@@ -845,8 +897,8 @@ function frame(now) {
 try {
   room = createScene(canvas)
   camera = createCamera(room, canvas, {
-    onShot(image) {
-      album.photo(night, image, aimCamera)
+    onShot(image, subjects) {
+      album.photo(night, image, aimCamera, subjects)
     },
     onExit() {
       resetInput()
@@ -871,4 +923,5 @@ try {
   problem('Gra wymaga przeglądarki z obsługą WebGL 2.')
 }
 menu()
+if (room) challenge.setup(play)
 requestAnimationFrame(frame)

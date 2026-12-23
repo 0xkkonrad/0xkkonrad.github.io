@@ -1,0 +1,198 @@
+#challengePanel {
+  width: min(94vw, 30em);
+  padding: 1.15em 1.35em;
+  font-size: clamp(17px, min(2vw, 3.3dvh), 34px);
+}
+.dareHead,
+.dareActions,
+.dareFooter,
+#seedForm > div,
+#rematch {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.dareHead {
+  border-bottom: 1px solid #ae8d56;
+  padding-bottom: 0.72em;
+  margin-bottom: 1em;
+  color: var(--gold);
+}
+.dareHead img {
+  width: 2.55em;
+}
+.dareHead span {
+  flex: 1;
+}
+#leaveDare {
+  font-size: 1.4em;
+  min-height: 36px;
+  min-width: 36px;
+}
+#challengePanel h2 {
+  color: var(--cream);
+  font-size: 1.7em;
+  line-height: 1.11;
+  text-wrap: balance;
+}
+#challengePanel p {
+  margin: 0.75em 0 1.13em;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+#challengePanel input {
+  font: inherit;
+  min-width: 0;
+  background: var(--green);
+  color: var(--cream);
+  padding: 0.55em;
+  border: 1px solid #6c8882;
+  outline-offset: 3px;
+  user-select: text;
+}
+#challengePanel input::placeholder {
+  color: #b4d7c6;
+}
+#challengePanel button:where(:not(#leaveDare)),
+#offerDare {
+  min-height: 2.65em;
+  padding: 0.5em 0.7em;
+  background: var(--green);
+  color: var(--cream);
+  font-weight: 700;
+}
+#challengePanel button.brass {
+  background: var(--gold);
+  color: var(--ink);
+  width: 100%;
+}
+#challengePanel button:hover:not(#leaveDare),
+#postcards #offerDare:hover,
+#rematch button:hover {
+  background: var(--cream);
+  color: var(--ink);
+}
+#challengePanel button:focus-visible {
+  outline-color: var(--aqua);
+}
+#challengePanel #dailyDare {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  justify-items: start;
+  row-gap: 0.12em;
+  padding: 0.85em;
+}
+#dailyDare i {
+  grid-area: 1/2/3/3;
+  font: 700 2em/1 jost;
+}
+#dailyDare span {
+  font-size: 0.91em;
+  font-weight: 500;
+}
+#seedForm {
+  margin-top: 1.2em;
+}
+#seedForm label {
+  display: block;
+  margin-bottom: 0.42em;
+}
+#seedCode {
+  flex: 1;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+#challengePanel #seedForm p,
+#challengePanel small {
+  display: block;
+  margin: 0.62em 0 0;
+  font-size: 0.84em;
+  color: #b4d7c6;
+}
+#dareLink {
+  width: 100%;
+  margin-top: 0.62em;
+}
+.dareActions button {
+  flex: 1;
+}
+.dareFooter {
+  margin-top: 0.85em;
+  color: var(--gold);
+  justify-content: space-between;
+}
+.dareFooter strong {
+  letter-spacing: 0.1em;
+}
+#offerDare {
+  width: 100%;
+  margin-top: 0.44em;
+  color: var(--gold);
+}
+#rematch {
+  margin-block: 0.65em;
+  font-size: 0.92em;
+  flex-wrap: wrap;
+  gap: 0.38em 0.7em;
+}
+#rematch strong {
+  color: var(--gold);
+}
+#rematch button {
+  background: var(--green);
+  padding: 0.41em 0.55em;
+}
+#darePace {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.26em;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  #darePace {
+    position: fixed;
+    left: 0.45em;
+    bottom: 0.55em;
+    padding: 0.3em 0.55em;
+    background: var(--ink);
+  }
+  #challengePanel {
+    padding: 1em;
+  }
+  #challengePanel h2 {
+    font-size: 1.49em;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #challengePanel {
+    padding: 0.72em 1.1em;
+    font-size: clamp(15px, 4.4vh, 23px);
+    width: min(94vw, 35em);
+  }
+  .dareHead {
+    padding-bottom: 0.3em;
+    margin-bottom: 0.6em;
+  }
+  .dareHead img {
+    width: 2em;
+  }
+  #challengePanel h2 {
+    font-size: 1.35em;
+  }
+  #challengePanel p {
+    margin: 0.45em 0 0.76em;
+  }
+  #dareLink {
+    padding: 0.3em;
+  }
+  #rematch {
+    margin-block: 0.42em;
+    font-size: 0.88em;
+  }
+  #seedForm {
+    margin-top: 0.55em;
+  }
+  #challengePanel #dailyDare {
+    padding: 0.47em 0.7em;
+  }
+}

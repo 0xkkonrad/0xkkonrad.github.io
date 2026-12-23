@@ -87,8 +87,8 @@ export async function printCard(card, src, original = false) {
   type(points(card.score), 48, 1127, 59, rust, 800, 404)
   type(card.dare, 1033, 1124, 41, ink, 600, 545, 'right')
   ctx.drawImage(cap, 39, 1159, 106, 73)
-  type('Charny Convent', 161, 1211, 42, ink, 'deco', 560)
-  type('POCZTÓWKI Z KNAJPY', 1031, 1209, 29, ink, 800, 425, 'right')
+  type('Czarny Konwent', 161, 1211, 42, ink, 'deco', 560)
+  type(card.code ? 'WIECZÓR  ' + card.code : 'POCZTÓWKI Z KNAJPY', 1031, 1209, 32, ink, 800, 425, 'right')
   return canvas
 }
 
@@ -100,7 +100,7 @@ export function asFile(canvas, card, original) {
         return
       }
       const filename =
-        'charny-convent-' +
+        'czarny-konwent-' +
         (original ? 'zdjecie-' : '') +
         card.key
           .toLowerCase()

@@ -1,4 +1,4 @@
-import { shuffle } from './rules.mjs'
+import { shuffle, draw } from './rules.mjs'
 import { nextVerse } from './verses.mjs'
 import { distance } from './map.mjs'
 // First printed page of each recorded song, Śpiewnik welecki (Warszawa, 2010).
@@ -27,10 +27,24 @@ export function requestPage(n) {
   if (n.eks || n.cantus) return
   if (!n.deck.length) {
     const first = [54, 93, 35, 79, 56, 51]
-    n.deck = [...shuffle(index.filter((s) => !first.includes(s.page))), ...shuffle(index.filter((s) => first.includes(s.page)))]
+    const deck = Math.floor(n.asked / index.length)
+    n.deck = [
+      ...shuffle(
+        index.filter((s) => !first.includes(s.page)),
+        n,
+        'songs',
+        deck,
+      ),
+      ...shuffle(
+        index.filter((s) => first.includes(s.page)),
+        n,
+        'refrains',
+        deck,
+      ),
+    ]
   }
   const song = n.deck.pop()
-  const misplaced = n.asked > 0 && Math.random() < 0.2
+  const misplaced = n.asked > 0 && draw(n, 'misplaced', n.asked) < 0.2
   n.cantus = { ...song, answer: null, typed: '', until: n.t + pageSeconds, misplaced, consulted: false, open: false, spread: 0 }
   n.asked++
   n.say(n.people[0], 'Fuks! Pagina! ' + song.title + '!', 3.15)
@@ -71,7 +85,7 @@ export function answerPage(n, page) {
     // The page and the verse have separate clocks. A last-second page still
     // earns the full singing window. Score each action exactly once.
     n.release()
-    q.verse = nextVerse(q.id)
+    q.verse = nextVerse(q.id, n)
     q.until = n.t + verseSeconds
     q.points = q.consulted ? 150 : 300
     n.score += q.points

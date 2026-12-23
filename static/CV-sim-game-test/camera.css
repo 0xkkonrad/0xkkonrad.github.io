@@ -148,6 +148,20 @@
   width: 63%;
   height: 63%;
 }
+#finderQuote {
+  position: absolute;
+  bottom: max(19%, 120px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(78vw, 36em);
+  width: max-content;
+  margin: 0;
+  background: var(--finderInk);
+  padding: 0.35em 0.7em;
+  color: var(--cream);
+  text-align: center;
+  pointer-events: none;
+}
 #cameraError {
   top: 60%;
   left: 50%;

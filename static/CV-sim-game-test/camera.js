@@ -13,7 +13,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
   panel.setAttribute('aria-label', 'Aparat fotograficzny')
   panel.innerHTML = `
     <div class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
-    <div class="finderBrand">Charny Convent</div>
+    <div class="finderBrand">Czarny Konwent</div>
     <button id="leaveCamera" type="button" aria-label="Odłóż aparat">Odłóż <kbd>Esc</kbd></button>
     <div id="finderStick" aria-hidden="true"><i></i></div>
     <div class="finderHelp">WASD · Ruch<br>Przeciągnij · Kadr</div>
@@ -25,6 +25,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
       <output id="magnification"></output>
       <button id="zoomIn" type="button" aria-label="Przybliż">+</button>
     </div>
+    <p id="finderQuote" hidden></p>
     <p id="cameraError" role="alert" hidden>Nie udało się zrobić zdjęcia. Spróbuj ponownie.</p>
   `
   document.body.append(panel)
@@ -39,9 +40,15 @@ export function createCamera(room, canvas, { onShot, onExit }) {
     dirty = true
   }
   function draw() {
-    // Composing a postcard freezes time. Render only after a framing change.
+    // Let a short portrait pose play out. Keep the actual service clock paused.
     if (!night || !dirty) return
     room.frame(0, world, null, lens)
+    world.finder.last = world.finder.time
+    const quote = $('finderQuote')
+    if (quote.textContent !== world.finder.caption) {
+      quote.textContent = world.finder.caption
+      quote.hidden = !world.finder.caption
+    }
     dirty = false
   }
   function reset() {
@@ -58,6 +65,14 @@ export function createCamera(room, canvas, { onShot, onExit }) {
     // Scene visibility and hover are frame-local. Never let a photographic
     // walk change which customers, glasses or prompts the player can reach.
     world = Object.assign(Object.create(n), { p: lens, visible: new Set(), hover: null, dirty: 0, photographing: true })
+    world.finder = {
+      time: 0,
+      last: 0,
+      until: 0,
+      since: 0,
+      caption: '',
+      info: { fox: false, photobomb: false, sleepingFilistrzy: [] },
+    }
     originalFilter = canvas.style.filter
     panel.hidden = false
     $('cameraError').hidden = true
@@ -93,8 +108,9 @@ export function createCamera(room, canvas, { onShot, onExit }) {
       return
     }
     night.effect('page', 1)
+    const info = world.finder.info
     exit()
-    onShot(image)
+    onShot(image, info)
   }
   $('leaveCamera').onclick = exit
   $('shutter').onclick = expose
@@ -182,6 +198,9 @@ export function createCamera(room, canvas, { onShot, onExit }) {
   const held = (...codes) => Number(codes.some((key) => keys.has(key)))
   function frame(dt) {
     if (!night) return
+    const f = world.finder
+    f.time += clamp(dt, 0, 0.24)
+    if (f.last < f.until && f.time - f.last >= 1 / 24) dirty = true
     if (keys.size || walk) {
       const seconds = clamp(dt, 0, 0.12)
       const right = held('KeyD') - held('KeyA') + (walk?.dx || 0)

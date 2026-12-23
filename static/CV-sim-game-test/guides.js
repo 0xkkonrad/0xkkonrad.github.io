@@ -4,6 +4,7 @@ import * as T from './vendor/three.module.min.js'
 import {
   stations,
   canPhotograph,
+  canSign,
   distance,
   clamp,
   slidePoint,
@@ -102,6 +103,9 @@ export function guides(scene, reduced) {
     if (canPhotograph(n) && distance(n.p, stations.camera) < 3.65 && aim?.type !== 'camera') {
       mark(ping, stations.camera.x, 0.06, stations.camera.z, 0, 1.28 + 0.085 * Math.sin(t * 5))
     }
+    if (p.z < -6.75 && canSign(n) && aim?.type !== 'guestbook') {
+      mark(ping, stations.guestbook.x, 0.06, stations.guestbook.z + 0.95, 0, 1.28 + 0.085 * Math.sin(t * 5))
+    }
     if (ping.count) ping.instanceMatrix.needsUpdate = true
     if (n.cantus?.answer === null && p.z < -6.7) return
     // Do not point towards the hall after just the base of a mixed drink.
@@ -145,7 +149,7 @@ export function guides(scene, reduced) {
           : ['loose', 'empty', 'catch', 'slot'].includes(type)
             ? obj.y + 0.02
             : 0.08,
-      obj.z,
+      obj.z + (type === 'guestbook' ? 0.95 : 0),
     )
     ring.scale.setScalar((type === 'slot' ? 0.342 : type === 'tap' ? 0.446 : person ? 0.615 : 0.53) + 0.027 * Math.sin(t * 6))
     if (n.charge) {

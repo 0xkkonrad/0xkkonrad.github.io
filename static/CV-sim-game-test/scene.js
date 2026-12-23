@@ -3,6 +3,7 @@ import { PI, screenPass, candlelight, group, bake, ball, cyl, rod, line, put, si
 import { hall } from './hall.js'
 import { motion, smooth, view } from './motion.mjs'
 import { fuks, helper } from './fuks.js'
+import { reactions } from './reactions.js'
 import { guest, celebrate, accents } from './party.js'
 import { guests, clamp, stations } from './map.mjs'
 import { guides } from './guides.js'
@@ -127,6 +128,7 @@ export function createScene(canvas) {
   scene.fog = new T.FogExp2(0x29242a, 0.049)
   const { halos, taps, clockwork, cutaway, props } = hall(scene)
   const players = guests.map((g) => guest(scene, g))
+  const comedy = reactions(scene, players)
   const runner = helper(scene, stein)
   const bursts = accents(scene)
   const markers = new T.Group()
@@ -214,6 +216,13 @@ export function createScene(canvas) {
       camera.rotation.set(v.pitch, v.yaw, v.bank, 'YXZ')
       camera.fov = v.fov
       camera.near = v.near
+      // The service lock already spans the final flourish. Use its last
+      // beat for the toast, leaving the final collapse and reduced motion alone.
+      if (!reduced && state.eks?.active && state.eks.perfect && !state.eks.last && t - state.perfectEksAt > 0.57) {
+        camera.position.set(0.16, 1.81, -3.13)
+        camera.lookAt(0.298, 1.687, -5.58)
+        camera.fov = portrait ? 65 : 44
+      }
     } else {
       camera.near = 0.038
       camera.position.set(...(portrait ? [1.73, 1.91, -1.77] : [2.85, 1.996, -3.07]))
@@ -236,6 +245,7 @@ export function createScene(canvas) {
       state.visible ??= new Set()
       state.visible.clear()
     }
+    comedy.prepare(state, camera, sway)
     for (let i = 0; i < players.length; i++) {
       const g = state?.people[i] || guests[i]
       const visible = p ? g.present && shown(g) && (lens || p.z < 9 || camera.position.z < p.z) : i === 2
@@ -243,7 +253,16 @@ export function createScene(canvas) {
         const actor = players[i]
         // Keep priority faces detailed and avoid swapping meshes as guests
         // sway across the distance threshold. Both meshes use the same pose.
-        const near = lens || g.order || g.blocking || g.applaudUntil > t || g.toastAt + 2 > t || g.buzz > 1
+        const near =
+          lens ||
+          actor.beat.cup ||
+          actor.beat.wipe ||
+          actor.beat.sing ||
+          g.order ||
+          g.blocking ||
+          g.applaudUntil > t ||
+          g.toastAt + 2 > t ||
+          g.buzz > 1
         const reach = (budget < 410000 ? 1.6 : 2.38) + (actor.distant ? 0 : 0.45)
         actor.distant = !!p && !near && (g.x - p.x) ** 2 + (g.z - p.z) ** 2 > reach ** 2
         actor.setDistant(actor.distant)
@@ -251,6 +270,7 @@ export function createScene(canvas) {
       celebrate(players[i], g, i, state, time, dt, portrait, sway, visible)
       if (state && visible && project(g, 1.5)) state.visible.add(i)
     }
+    comedy.finish(state, camera, frustum, sway)
     runner(state, !!p && shown(state.helper), dt, reduced)
     if (state) state.hover = cursor ? pick(state, cursor) : null
     const aim = lens ? null : state?.aim

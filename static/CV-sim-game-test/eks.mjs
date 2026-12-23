@@ -1,4 +1,5 @@
 import { clamp, distance } from './map.mjs'
+import { forgetStreak } from './service-beats.mjs'
 import { pick } from './service.mjs'
 export const wall = { x: -5.4, z: -3.4, y: 0.1, reach: 1.04 }
 
@@ -8,6 +9,7 @@ export function callEks(n, reason) {
   if (n.cantus) n.cantus.open = false
   n.steady = 0
   n.combo = n.streak = 0
+  forgetStreak(n)
   n.eks = {
     reason,
     active: false,
@@ -139,8 +141,10 @@ export function tickEks(n, dt) {
   if (e.hits === 5) {
     e.held = false
     e.perfect = !e.misses && elapsed <= 8
-    if (e.perfect) n.ovationUntil = n.t + 2.15
-    else n.cheerUntil = n.t + 1.6
+    if (e.perfect) {
+      n.ovationUntil = n.t + 2.15
+      n.perfectEksAt = n.t
+    } else n.cheerUntil = n.t + 1.6
     n.effect('cheer', e.perfect ? 1 : 0.65)
     n.say(n.people[0], e.perfect ? 'Brawo, fuksie!' : 'Do dna, fuksie!', 1.8)
   }

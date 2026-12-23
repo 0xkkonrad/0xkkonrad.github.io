@@ -10,6 +10,7 @@ export const stations = {
   tap: drinks[0],
   sink: { x: 3.86, z: 9.57, y: 1.24, reach: 2.25 },
   sofa: { x: -4.7, z: -10.51, y: 0.85, reach: 1.75 },
+  guestbook: { x: -2.03, z: -10.23, y: 1.26, reach: 1.75 },
   piano: { x: 6.04, z: -3.24, y: 1.19, reach: 2.3 },
   camera: { x: 6.22, z: -1.82, y: 1.42, reach: 1.65 },
   rapier: { x: -6.29, z: -3.35, y: 2, reach: 2.15 },
@@ -53,6 +54,7 @@ export const solids = [
   [-6.23, 0.7, 0.63, 4.6],
   [2.12, -10.51, 3.55, 1.16],
   [-4.7, -10.51, 2.95, 1.16],
+  [stations.guestbook.x, stations.guestbook.z, 1.41, 0.8],
   [-0.26, -9.27, 1.16, 2.6],
   [5.49, -9.66, 1.17, 2.07],
   [-4.84, 10.05, 3, 1.24],
@@ -107,6 +109,18 @@ export function acrossWall(p, g) {
   }
   return false
 }
+// The same floor footprint for every aspect ratio and graphics budget.
+// Nearby faces stay available behind the shoulder. The hall walls block
+// sight even when the renderer has cut one away to reveal the fuks.
+export function inServiceView(p, g) {
+  const x = g.x - p.x,
+    z = g.z - p.z
+  const orbit = p.orbit || 0
+  const along = x * Math.sin(orbit) + z * Math.cos(orbit)
+  const across = x * Math.cos(orbit) - z * Math.sin(orbit)
+  return along >= -6.1 && along <= 3.65 && Math.abs(across) < 5.85 && !acrossWall(p, g)
+}
+
 export function collide(p, people, helper) {
   let guest = null
   function push(x, z, r, person) {
@@ -153,18 +167,11 @@ export function slidePoint(from, guest, end, u, long) {
   }
   return { x, z }
 }
+export function canSign(n) {
+  return n.phase === 'play' && !n.eks && !n.pendingEks && !n.cantus && !n.charge && !n.prep && n.pouring < 0 && !n.recovery
+}
 export function canPhotograph(n) {
-  return (
-    n.phase === 'play' &&
-    !n.hands.some(Boolean) &&
-    !n.eks &&
-    !n.pendingEks &&
-    !n.cantus &&
-    !n.charge &&
-    !n.prep &&
-    n.pouring < 0 &&
-    !n.recovery
-  )
+  return canSign(n) && !n.hands.some(Boolean)
 }
 export function offers(state) {
   const { p, people, helper, loose, hands } = state
@@ -199,6 +206,7 @@ export function offers(state) {
   for (const [name, item] of Object.entries(stations)) {
     if (name === 'tap') continue
     if (name === 'camera' && !canPhotograph(state)) continue
+    if (name === 'guestbook' && !canSign(state)) continue
     if ((name === 'piano' && state.pianoUsed) || (name === 'rapier' && state.rapierUsed)) continue
     add(item, name, item.reach, name === 'sink' && state.dirty && p.x > 3 ? -1 : 0)
   }
@@ -207,13 +215,14 @@ export function offers(state) {
     const warning = carrying && drinkHand(hands, person.order, true) < 0
     if (warning && riskyHand(hands, person.order) < 0) continue
     // A close neighbour stays eligible when the camera clips his head.
-    if (state.visible && !state.visible.has(person.id) && distance(p, person) > 2.6) continue
+    if (distance(p, person) > 2.6 && !inServiceView(p, person)) continue
     if (warning) {
       if (distance(p, person) < 2.65 && !acrossWall(p, person))
         list.push({ obj: person, type: 'person', d: distance(p, person), rank: 6, warning: true })
     } else add(person, 'person', carrying ? reachFor(p, person) : 1.55, carrying ? 0 : 0.75)
   }
-  if ((carrying || state.dirty) && !helper.job && !helper.eks) add(helper, 'helper', 1.85, state.dirty && !carrying ? -0.5 : 0.78)
+  if ((carrying || state.dirty) && !helper.job && !helper.eks)
+    add(helper, 'helper', 1.85, state.dirty && !carrying ? -0.5 : 0.78)
   if (hands.includes(null)) for (const item of loose) add(item, 'loose', 1.94, -0.44)
   return list
 }

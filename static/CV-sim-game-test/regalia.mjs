@@ -3,7 +3,7 @@ export const colours = {
   welecja: [0x086447, 0xebeff2, 0x78bff4],
   polonia: [0xc12052, 0x6bb8f4, 0xfffcf4],
   arkonia: [0x192f65, 0xfffcf4, 0x159453],
-  fuks: [0x14151d, 0x262633, 0x10121a],
+  fuks: [0x23252e, 0x15161e, 0x191b24],
 }
 // A fuks wears a black dekiel and a single, plain green banda.
 export const bandColours = { ...colours, fuks: [colours.welecja[0]] }

@@ -1,3 +1,4 @@
+import { shield } from './shield.js'
 import { rows, guests, clamp, coasters, stations } from './map.mjs'
 import { drinks } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
@@ -121,16 +122,53 @@ function book(p, x, y, z, open = true, onTable = true) {
     for (const z of [-0.137, 0.137]) box(b, gold, 0, 0.064, z, 0.21, 0.001, 0.009)
   }
 }
-function frame(p, x, y, z, w, h, map) {
+// A carved version of the armorial bearings between the flags.
+function hallBadge(parent, x, y, z, w, h) {
+  const g = group(parent, x, y, z)
+  g.scale.setScalar(Math.min(w / 0.84, h))
+  const ink = 0x11232a,
+    steel = 0x819aaa
+  const [, white, blue] = welecja
+  const plate = (colour, depth, ...points) => panel(g, colour, ...points.map(([u, v]) => [u, v, depth]))
+  box(g, ink, 0, 0, 0, 0.795, 0.95, 0.01)
+
+  // Folded mantling, a three-feather crest and a barred helm.
+  for (const s of sides) {
+    const leaf = (colour, depth, ...points) => plate(colour, depth, ...points.map(([u, v]) => [s * u, v]))
+    leaf(0xd38c32, 0.01, [0.03, 0.09], [0.21, 0.23], [0.33, 0.225], [0.37, 0.145], [0.27, 0.16], [0.18, 0.07])
+    leaf(0xffda73, 0.015, [0.11, 0.13], [0.21, 0.23], [0.33, 0.225], [0.245, 0.197])
+    leaf(0xcc842d, 0.01, [0.18, 0.04], [0.295, 0.118], [0.37, 0.01], [0.332, -0.09])
+    leaf(0xffda73, 0.013, [0.251, 0.053], [0.295, 0.118], [0.332, -0.09])
+    leaf(gold, 0.011, [0.243, -0.045], [0.333, -0.127], [0.218, -0.257], [0.264, -0.14])
+    leaf(0xd38c32, 0.011, [0.136, -0.272], [0.256, -0.244], [0.188, -0.355])
+    leaf(s < 0 ? 0x269261 : blue, 0.021, [0.015, 0.246], [0.078, 0.391], [0.168, 0.425], [0.204, 0.385], [0.12, 0.355])
+    leaf(s < 0 ? 0x086447 : 0x457ba9, 0.023, [0.015, 0.246], [0.106, 0.379], [0.187, 0.398], [0.12, 0.349])
+    leaf(gold, 0.055, [0, 0.211], [0.086, 0.272], [0.07, 0.2], [0, 0.189])
+  }
+  plate(white, 0.024, [0, 0.24], [-0.038, 0.399], [0, 0.456], [0.038, 0.399])
+  plate(steel, 0.026, [0, 0.24], [0, 0.456], [0.038, 0.399])
+  ball(g, silver, 0, 0.144, 0.035, 0.102, 0.112, 0.048, true)
+  plate(ink, 0.085, [-0.088, 0.177], [0.088, 0.177], [0.059, 0.115], [-0.059, 0.115])
+  for (const i of [-1, 0, 1]) box(g, white, i * 0.04, 0.145, 0.089, 0.013, 0.066, 0.005)
+  plate(gold, 0.058, [0, 0.296], [0.05, 0.209], [0, 0.19], [-0.05, 0.209])
+
+  // Bevel the shield with a narrow brass rim. Keep the diagonal fields
+  // broad enough to read behind the guests at the head table.
+  const rim = [
+    [-0.27, 0.09], [0.27, 0.09], [0.239, -0.112], [0.16, -0.293],
+    [0, -0.444], [-0.16, -0.293], [-0.239, -0.112],
+  ]
+  plate(gold, 0.034, ...rim)
+  plate(ink, 0.039, ...rim.map(([u, v]) => [u * 0.965, v * 0.965 - 0.005]))
+  shield(g)
+}
+function frame(p, x, y, z, w, h, badge = false) {
   box(p, walnut, x, y, z, w + 0.14, h + 0.14, 0.087)
   box(p, gold, x, y, z + 0.046, w + 0.085, h + 0.085, 0.03)
   box(p, wood, x, y, z + 0.068, w + 0.039, h + 0.039, 0.025)
   box(p, 0xe4c99c, x, y, z + 0.081, w, h, 0.008)
-  if (map) {
-    const tex = new T.TextureLoader().load('./assets/' + map)
-    tex.colorSpace = T.SRGBColorSpace
-    const pic = put(p, new T.Mesh(square, new T.MeshBasicMaterial({ map: tex, transparent: true })), x, y, z + 0.09)
-    pic.scale.set(w * 0.96, h * 0.97, 1)
+  if (badge) {
+    hallBadge(p, x, y, z + 0.093, w, h)
   } else {
     box(p, 0x193533, x, y, z + 0.092, w * 0.84, h * 0.88, 0.013)
     ball(p, wood, x, y + 0.05, z + 0.102, w * 0.185, h * 0.26, 0.012)
@@ -360,6 +398,41 @@ function couch(p, x, z, rotation, length) {
   }
   shade(g, 0, 0.021, 0.083, length * 1.53, 1.83)
 }
+// The open ledger and feather face the entrance. The songbook stays on
+// its own coffee table on the other side of the green room.
+function writingStand(p) {
+  const { x, z } = stations.guestbook
+  const desk = group(p, x, 0, z)
+  shade(desk, 0, 0.03, 0, 1.93, 1.1)
+  for (const s of sides) {
+    box(desk, walnut, 0.49 * s, 0.09, 0, 0.25, 0.15, 0.65)
+    box(desk, oak, 0.49 * s, 0.54, 0, 0.141, 0.87, 0.15)
+    for (const y of [0.2, 0.85]) box(desk, gold, 0.49 * s, y, 0, 0.17, 0.046, 0.18)
+  }
+  box(desk, wood, 0, 0.64, -0.035, 0.94, 0.53, 0.06)
+  box(desk, gold, 0, 0.64, 0, 0.27, 0.27, 0.027).rotation.z = PI / 4
+  box(desk, 0x124b3e, 0, 0.64, 0.02, 0.22, 0.22, 0.027).rotation.z = PI / 4
+  const top = group(desk, 0, 1.04, 0)
+  top.rotation.x = 0.34
+  box(top, walnut, 0, 0, 0, 1.41, 0.104, 0.8)
+  box(top, oak, 0, 0.057, 0, 1.36, 0.02, 0.76)
+  box(top, gold, 0, 0.075, 0.363, 1.4, 0.069, 0.036)
+  const ledger = group(top, -0.116, 0.07, 0)
+  ledger.rotation.y = -0.23
+  ledger.scale.setScalar(1.62)
+  book(ledger, 0, 0, 0, true, false)
+  box(top, 0xaa2628, -0.116, 0.155, 0.05, 0.052, 0.009, 0.5)
+  const ink = group(desk, 0.526, 1.106, -0.078)
+  cyl(ink, 0x1d2742, 0, 0.08, 0, 0.068, 0.11, 0.145)
+  cyl(ink, gold, 0, 0.163, 0, 0.071, 0.065, 0.044)
+  // Split the vanes with a gold shaft and leave two nicks in the long edge.
+  const plume = group(ink, 0, 0.16, 0)
+  plume.rotation.z = -0.46
+  panel(plume, linen, [0, 0.17, 0], [-0.104, 0.41, 0], [-0.076, 0.67, 0], [0.032, 0.83, 0])
+  panel(plume, 0xfff8d7, [0, 0.17, 0], [0.118, 0.4, 0], [0, 0.473, 0])
+  panel(plume, 0xfff8d7, [0, 0.31, 0], [0.12, 0.47, 0], [0.086, 0.668, 0], [0.032, 0.83, 0])
+  rod(plume, gold, [0, 0, 0.01], [0.025, 0.747, 0.01], 0.018, 0.004)
+}
 const clubGreen = 0x39603e
 function lounge(p, lights, back) {
   roomWall(back, 0, -11.33, 13.3, 0, clubGreen)
@@ -369,6 +442,7 @@ function lounge(p, lights, back) {
   ])
     box(p, wood, x, 0.37, -6.76, w, 0.74, 0.15)
   // A separate nap corner on the quiet side of the lounge.
+  writingStand(p)
   couch(p, -4.7, -10.51, 0, 2.95)
   box(p, 0x184137, -4.7, 0.027, -9.68, 3.53, 0.009, 2.23)
   for (const z of [-8.71, -8.81]) box(p, gold, -4.7, 0.034, z, 3.3, 0.007, 0.027)
@@ -391,7 +465,7 @@ function lounge(p, lights, back) {
   candle(p, 2.1, 0.526, -8.87, 0.256, lights)
   bottle(p, 2.56, 0.524, -8.84, walnut)
   for (const x of [-4.6, 2.14]) {
-    frame(back, x, 2.2, -11.217, 0.815, 1.047, x > 0 ? 'herb.png' : null)
+    frame(back, x, 2.2, -11.217, 0.815, 1.047, x > 0)
     for (const s of sides) lamp(back, x + s * 1.19, -11.21)
   }
   for (let i = 0; i < 5; i++) {
@@ -798,7 +872,7 @@ export function hall(scene) {
   portal(north, 4.269, -6.7, 2.235, 'SALA KLUBOWA')
   for (const s of sides) box(hall, gold, s * 1.72, 0.52, 6.7, 0.15, 1.04, 0.26)
   const crest = group(north, 0, 0, -2.33)
-  frame(crest, 0, 2.28, -4.198, 1.13, 1.33, 'herb.png')
+  frame(crest, 0, 2.28, -4.198, 1.13, 1.33, true)
   for (const s of sides) for (let i = 0; i < 4; i++) flag(crest, s * (0.743 + 0.466 * i), 3.037 - 0.114 * i, s)
   for (const x of [-5.33, -3.49]) frame(crest, x, 2.11, -4.164, 0.764, 0.914)
   lamp(crest, -2.86, -4.183)

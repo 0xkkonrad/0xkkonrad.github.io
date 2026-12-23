@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 170">
   <title>Czarny dekiel</title>
   <circle cx="124" cy="85" r="79" fill="#ffca70"/>
-  <g transform="rotate(-9 124 90)">
-    <!-- A flat wool crown with a short, polished peak. -->
-    <path d="M8 60C10 31 69 18 124 18s113 12 116 40l-6 28-12 8-3 15-10 5 9 10q5 9-5 13c-39 17-120 12-155-22l-27-12-5-17-12-8z" fill="#070e15" stroke="#ffe0a2" stroke-width="2.8" stroke-linejoin="round"/>
-    <path d="M12 61C14 35 71 21 124 21s110 14 112 37c-8 22-65 33-112 33S22 83 12 61" fill="#222b38"/>
-    <path d="M13 57q3-14 40-25c32-9 62-10 87-9L43 62l-16 7z" fill="#313c4b"/>
-    <path d="M55 76 189 29l25 9L90 86z" fill="#2b3544"/>
-    <path d="M14 66c19 29 191 40 222-3l-5 20c-27 30-178 31-212-4z" fill="#111922"/>
-    <path d="M16 65c17 28 178 40 218-1" fill="none" stroke="#536170" stroke-width="2"/>
-    <path d="M20 49c26-20 87-28 126-24M162 26l12 2" fill="none" stroke="#667181" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M30 90c33 22 157 27 190 6l-4 12c-29 17-143 22-181-7z" fill="#060b10"/>
-    <path d="M33 95c31 19 146 25 183 4m-179 1c35 20 141 24 178 4" fill="none" stroke="#465161" stroke-width="2"/>
-    <path d="M61 114c32 33 120 34 150 20q9-4-7-19c-20 9-100 11-143-1" fill="#1e2835"/>
-    <path d="M74 119q24 24 95 22l-50-19z" fill="#394554"/>
-    <path d="M126 124c23 13 61 19 84 9l-10-12q-37 5-74 3" fill="#0b1017"/>
-    <path d="M96 131q25 12 81 10l21-3" fill="none" stroke="#818896" stroke-width="2.5" stroke-linecap="round"/>
-    <circle cx="55" cy="105" r="5.6" fill="#0a1119" stroke="#646e7d" stroke-width="2"/>
-    <path d="M53 103l2-1" stroke="#ddd3bf" stroke-linecap="round" stroke-width="2"/>
+  <g transform="rotate(-7 123 90)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- The soft black crown rolls straight into the fitted otok. -->
+    <path d="M20 88Q12 69 22 52C32 32 59 32 78 28Q116 18 153 26C195 27 221 45 222 64Q225 70 219 82L216 105Q230 116 235 129C230 141 201 147 161 142Q118 137 73 121C42 116 22 107 20 88Z" fill="#0b1017" stroke="#ffe0a2" stroke-width="3"/>
+    <path d="M21 86Q14 65 24 52C33 35 58 35 79 30Q119 20 153 28C193 29 221 45 220 65L217 78C158 67 114 99 54 95Q30 94 21 86Z" fill="#1a212d"/>
+    <path d="M24 55Q36 36 73 34L88 29Q118 24 145 29L163 31C193 34 212 44 211 54L196 64Q159 63 126 71Q104 77 84 73C64 76 41 73 28 64Z" fill="#2b3441"/>
+    <path d="M26 56Q38 38 74 34L89 29Q113 23 147 30L113 31L89 35L114 42L66 38L39 49Z" fill="#404b56"/>
+    <path d="M29 60L59 52L34 65L23 73ZM93 74L132 60L118 72L101 90ZM162 64L176 55L173 65L165 75Z" fill="#222b37"/>
+    <path d="M30 55C47 30 88 38 97 31Q121 25 153 31C185 33 203 44 207 49M207 56C194 66 155 61 128 70Q93 78 75 74C52 75 35 70 28 62" fill="none" stroke="#596372" stroke-width="2"/>
+    <path d="M20 82C49 114 157 61 218 75L216 83C159 72 56 121 23 92Z" fill="#303744"/>
+    <path d="M25 94C69 121 154 73 216 85L214 103C163 90 114 125 70 118Q34 113 25 94Z" fill="#11161e"/>
+    <path d="M37 106Q59 118 105 109" stroke="#424751" stroke-width="2" fill="none"/>
+    <!-- Short, arched patent-leather visor without a strap or buttons. -->
+    <path d="M82 119Q108 115 147 104Q191 92 214 105Q227 116 233 129C217 145 167 144 129 133Z" fill="#252c38"/>
+    <path d="M90 119L128 110L171 138Q126 134 90 119Z" fill="#444d59"/>
+    <path d="M155 103Q193 95 212 105L230 128Q206 138 194 136Z" fill="#10141c"/>
+    <path d="M122 114L150 131L139 129Z" fill="#9ba0a2"/>
+    <path d="M111 126Q160 142 201 138L219 135" fill="none" stroke="#77808b" stroke-width="2"/>
   </g>
 </svg>

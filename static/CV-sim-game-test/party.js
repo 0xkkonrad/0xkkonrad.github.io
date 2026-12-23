@@ -1,3 +1,4 @@
+import { cues } from './reactions.js'
 import { liquidColor } from './glassware.js'
 import { recipes } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
@@ -21,6 +22,7 @@ export function guest(scene, g) {
   actor.beer = tankard(scene, 0, 0, 0)
   actor.liquid = bake(actor.beer)
   actor.lift = actor.height = actor.cheer = actor.fury = 0
+  actor.beat = cues()
   actor.lookAtFuks = false
   actor.entering = true
   return actor
@@ -116,7 +118,37 @@ function wetJacket(a, g, age, wipe) {
   a.stain.scale.set(spread, spread * (1 + 0.26 * smooth(age / 0.8) - 0.16 * wipe), 1)
 }
 
+// Preserve the interpolated live pose, including any airborne delivery.
+// The finder is free to move and animate without nudging that pose forward.
+function keepPose(a) {
+  const transforms = [a.body, a.head, a.arm, a.elbow, a.hand, a.other, a.eyes, a.mouth, a.beer, ...a.legs].map((o) => [
+    o,
+    o.position.clone(),
+    o.quaternion.clone(),
+    o.scale.clone(),
+  ])
+  const flags = {}
+  for (const key of ['entering', 'posed', 'inGame', 'height', 'lift', 'fury', 'cheer', 'lookAtFuks', 'nod']) flags[key] = a[key]
+  return () => {
+    Object.assign(a, flags)
+    for (const [object, pos, q, scale] of transforms) {
+      object.position.copy(pos)
+      object.quaternion.copy(q)
+      object.scale.copy(scale)
+    }
+  }
+}
+
 export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
+  const b = a.beat
+  const photo = !!state?.photographing
+  if (photo && !a.restore) {
+    a.frozenBeer = a.beer.visible
+    a.restore = keepPose(a)
+  } else if (a.restore) {
+    a.restore()
+    a.restore = null
+  }
   const p = state?.p,
     t = state?.t ?? 0
   a.body.visible = visible
@@ -126,7 +158,6 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     return
   }
   if (a.beer.visible) liquidColor(a.liquid, g.kind)
-  const photo = !!state?.photographing
   const snap = a.entering || a.inGame !== !!p || photo || a.posed
   a.posed = photo
   a.entering = false
@@ -139,7 +170,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     reserved = g.corporation === 'arkonia'
   const story = state?.story?.g === g
   const talking = p && g.until > t
-  const sleeping = g.sleepUntil > t && !g.dropped
+  const sleeping = g.sleepUntil > t && !g.dropped && !b.cup
   const singing = state?.singingUntil > t && !sleeping
   const ovation = state?.ovationUntil > t && !sleeping
   const applause = g.applaudUntil > t && !sleeping && !o && !g.blocking
@@ -149,8 +180,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const sendAge = p ? t - (g.slideAt ?? -10) : Infinity
   const send = pulse(sendAge, -0.36, 0.27, 0.12, 0.43)
   const flick = pulse(sendAge, -0.09, 0.16, 0.03, 0.24)
-  const shock = pulse(wetAge, 0, 0.1, 0.24, 0.63)
-  const wipe = pulse(wetAge, 0.73, 0.23, 0.74, 0.36)
+  const shock = b.innocent ? 0 : pulse(wetAge, 0, 0.1, 0.24, 0.63)
+  const wipe = b.innocent ? 0 : pulse(wetAge, 0.73, 0.23, 0.74, 0.36)
   const clink = toastAge - (g.toastFrom?.duration || 0.29)
   const toastPose = pulse(clink, -0.055, 0.23, 0.34, 0.49)
   const breath = Math.sin(time * 1.93 + i * 3)
@@ -181,12 +212,12 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const songSway = singing && !o && !g.blocking ? Math.sin(cadence) * energy * (0.89 + 0.44 * evening) : 0
   const downbeat = singing && !o ? Math.max(0, Math.cos(cadence * 2)) ** 4 : 0
   const knock = applause ? Math.max(0, Math.cos((g.applaudUntil - t) * 13.6 - (i % 4) * 0.13)) ** 5 : 0
-  const cheer = (singing || celebrating || (eks && i % 2)) && g.glass > t && !o ? 0.88 : 0
+  const cheer = Math.max(b.clear * 0.79, b.guard, (singing || celebrating || (eks && i % 2)) && g.glass > t && !o ? 0.88 : 0)
   a.cheer = lerp(a.cheer, cheer, glide)
 
   // At-rest conversation faces the table. Only someone who has ordered
   // tracks the player, with a little hysteresis at the edge of the aisle.
-  a.lookAtFuks = !!(eks || (p && o && distance(p, g) < (a.lookAtFuks ? 3.3 : 2.85)))
+  a.lookAtFuks = !b.cup && !!(eks || (p && o && distance(p, g) < (a.lookAtFuks ? 3.3 : 2.85)))
   const look = g.roaming
     ? g.walkYaw
     : g.blocking
@@ -203,9 +234,9 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const flourish =
     social && !shock && !wipe && !g.glass && !g.buzz ? (posing ? 1 : pulse((t + i * 3.1) % 12, 1, 0.38, 0.84, 0.42) * sway) : 0
   const wait = !!o && !eks
-  const stand = g.stand || ovation
+  const stand = g.stand || (ovation && !b.cup)
   a.height = lerp(a.height, stand ? 0.307 : wait ? 0.095 : 0, glide)
-  a.lift = lerp(a.lift, wait || ovation || shock > 0.25 ? 1 : 0, quick)
+  a.lift = lerp(a.lift, !b.cup && (wait || ovation || shock > 0.25) ? 1 : 0, quick)
   a.fury = lerp(a.fury, wait && o.level === 2 ? 1 : 0, glide)
   const lift = a.lift
   const wave = Math.sin(time * (elder ? 4.1 : reserved ? 5.3 : 7.2) + i * 2.39)
@@ -223,9 +254,18 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   a.body.position.set(g.x, seat + a.height + bounce * sway + 0.043 * step * step, g.z)
   a.body.rotation.set(
     (-0.29 * shock + 0.12 * wipe + 0.07 * shout + 0.09 * (strike + jab + knock) + 0.08 * gesture + 0.145 * send - 0.14 * laugh) *
+      sway -
+      (0.26 * b.startle + 0.16 * b.gasp + 0.18 * b.clear + 0.19 * b.guard) * sway,
+    yaw + 0.1 * step + b.away * (i % 2 ? 0.54 : -0.54),
+    (songSway * 0.105 +
+      shock * 0.105 * wave +
+      0.046 * scold +
+      0.06 * lift * wave -
+      0.065 * send +
+      0.245 * b.lean +
+      0.14 * b.guard +
+      0.068 * b.angle * b.wave) *
       sway,
-    yaw + 0.1 * step,
-    (songSway * 0.105 + shock * 0.105 * wave + 0.046 * scold + 0.06 * lift * wave - 0.065 * send) * sway,
     'YXZ',
   )
   for (let j = 0; j < a.legs.length; j++) {
@@ -272,6 +312,11 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
         ? 1.94 + voice * 1.09
         : 0.805
   if (posing && !talking && !singing && !sleeping) a.mouth.scale.y = pose === 'swagger' ? 1.65 : 1
+  a.head.rotation.y += b.away * (i % 2 ? 0.55 : -0.55) - b.lean * 0.32 + b.innocent * 0.37
+  a.head.rotation.x += 0.21 * b.primp - 0.22 * b.startle - 0.135 * b.gasp - 0.12 * b.wave + 0.13 * b.wipe
+  a.head.rotation.z += 0.17 * b.lean + 0.105 * b.wring * beat
+  a.eyes.scale.y += 0.62 * b.gasp + 1.12 * b.startle + 0.43 * b.innocent
+  a.mouth.scale.y += 2.06 * b.gasp + 3.1 * b.startle + 1.13 * b.wave
   if (!p) {
     // Leave the opening portrait arranged around the raised hand.
     const flail = proud ? 0.095 * wave * sway : 0
@@ -349,15 +394,38 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
       const throwX = -0.05 + (a.slideX ?? 1) * (0.31 * flick - 0.094)
       target.lerp(hand.set(throwX, -0.2, 0.613 + 0.106 * flick), send)
     }
+    // Express the beats in the shoulder's local coordinates so wrists
+    // follow the sleeve and keep their original delivery and catch IK.
+    const extra = Math.max(b.primp, b.wave, b.wring, b.wipe, b.cup, b.innocent)
+    if (b.primp) target.lerp(hand.set(-0.176 + 0.064 * b.angle, 0.114, 0.302), b.primp)
+    if (b.wave) target.lerp(hand.set(0.132 + 0.163 * b.angle, 0.527, 0.249), b.wave)
+    if (b.innocent) target.lerp(hand.set(-0.149, -0.111, 0.317), b.innocent)
+    if (b.cup) target.lerp(hand.set(0.117, 0.044 + 0.2 * b.startle, 0.533), b.cup)
+    if (b.clear) target.lerp(hand.set(0.23, 0.193, 0.235), b.clear)
+    if (b.clap) target.lerp(hand.set(-0.249, 0.108, 0.484), b.clap)
+    if (b.wring) target.lerp(hand.set(-0.468 + 0.045 * swipe, -0.16, 0.464), b.wring)
+    if (b.offer) target.lerp(hand.set(0.184, 0.088, 0.554), b.offer)
+    if (b.wipe) {
+      const age = clink
+      const dab = smooth((age - 1.77) / 0.57)
+      target.lerp(hand.set(lerp(0.308, -0.191, dab) + 0.05 * wave, lerp(-0.22, 0.096, dab), lerp(0.625, 0.408, dab)), b.wipe)
+    }
+    const pitch = lerp(lerp(1.48, wristPitch, flourish), -0.41, lift) - 0.81 * wipe
     rightArm(
       a,
       target.x,
       target.y,
       target.z,
-      lerp(lerp(1.48, wristPitch, flourish), -0.41, lift) - 0.81 * wipe,
-      -0.46 * lift * wave * sway + 0.98 * wipe + wristRoll * flourish,
+      lerp(pitch, -0.195, extra),
+      -0.46 * lift * wave * sway +
+        0.98 * wipe +
+        wristRoll * flourish +
+        0.695 * b.primp +
+        0.51 * b.wipe -
+        0.39 * b.wave * b.angle +
+        0.47 * b.wring * swipe,
       quick,
-      wristYaw * flourish,
+      wristYaw * flourish + 1.33 * b.primp + 1.04 * b.wipe + 1.38 * b.cup,
     )
   }
   // Hands start high, whip down onto the table and rebound on the next beat.
@@ -366,8 +434,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const liftOther = lerp(-salute * (1.09 + (0.085 * beat + 0.14 * songSway) * sway), -1.96 + 2.54 * jab * sway, hammer)
   const rotationX = g.roaming ? 0.78 + 0.48 * step : liftOther - 0.126 * scold * sway + 0.15 * send
   a.other.rotation.set(
-    lerp(a.other.rotation.x, rotationX, quick),
-    lerp(a.other.rotation.y, -0.23 * toastPose + 0.39 * wipe, quick),
+    lerp(a.other.rotation.x, rotationX - 0.26 * b.wring - 0.49 * b.clap, quick),
+    lerp(a.other.rotation.y, -0.23 * toastPose + 0.39 * wipe - 0.57 * b.guard - 0.42 * b.wring + 0.28 * b.clap, quick),
     lerp(a.other.rotation.z, -0.81 * shock - 0.36 * toastPose - 0.71 * hammer * (1 - jab * sway) + 0.24 * wipe, quick),
   )
   // The head lags the shoulder sway. After a drop the guest folds towards the table.
@@ -382,15 +450,16 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     a.head.rotation.x += 0.21 * dip
   }
   if (a.nod > 0.005) {
-    const down = a.nod
+    const down = a.nod * (1 - 0.98 * b.sing)
     a.body.rotation.x += 0.52 * down
     a.body.position.y -= down * (0.18 + 0.017 * breath * sway)
     a.head.rotation.x += down * 0.74
     a.head.rotation.z += down * 0.26
     a.eyes.scale.y = 1 - 0.96 * down
-    a.mouth.scale.y = 0.7 + 0.3 * breath
+    a.mouth.scale.y = 0.7 + 0.3 * breath + 4.3 * b.sing
+    a.head.rotation.x -= 0.33 * b.sing
   }
-  toast(a, g, toastAge, a.cheer, time, sway)
+  if (!photo || !g.toastFrom || toastAge >= g.toastFrom.duration || !a.frozenBeer) toast(a, g, toastAge, a.cheer, time, sway)
 }
 
 // Small foam bursts on impact and glints at the rim on a clean hand-off.

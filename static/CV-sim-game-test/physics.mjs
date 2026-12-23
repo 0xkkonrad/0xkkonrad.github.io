@@ -1,3 +1,4 @@
+import { draw, nextOpportunity } from './rules.mjs'
 import { clamp, angle, collide, acrossWall, tables, floorMark, stopRadius } from './map.mjs'
 
 export function mug(water = false, fill = 0, kind = 'light') {
@@ -190,8 +191,12 @@ export function spray(state, i, amount, nx, nz, speed, thrown) {
   const count = thrown ? 24 : 7
   const batch = thrown ? { hit: false } : state.splash
   const water = state.hands[i].water
+  // Fixed collision samples belong to the simulation. A renderer may show
+  // any subset of the spray without affecting landing points or wet suits.
+  const sprayId = nextOpportunity(state, 'spray')
+  let sample = 0
+  const random = () => draw(state, 'spray', sprayId, sample++) - 0.5
   for (let k = 0; k < count; k++) {
-    const random = () => Math.random() - 0.5
     state.drops.push({
       x,
       y: 1.43,

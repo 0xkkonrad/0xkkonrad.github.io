@@ -1,6 +1,8 @@
+import { wantsRepeat } from './service-beats.mjs'
 import { ServicePace, excitement } from './pace.mjs'
 import { clamp } from './map.mjs'
 import { inviteCatch } from './returns.mjs'
+import { choose } from './rules.mjs'
 import { pick } from './service.mjs'
 import { index as songs } from './pagina.mjs'
 
@@ -74,9 +76,9 @@ export class Director {
     const simple = known.filter((id) => !complex.has(id))
     const active = n.waiting
     if (this.state === 'Spokojnie' || active.some((g) => complex.has(g.order.kind)) || n.clean <= 1)
-      return pick(simple) || 'light'
+      return choose(n, 'recipe', n.spawned, simple) || 'light'
     const varied = known.filter((id) => !active.some((g) => g.order.kind === id))
-    return pick(varied.length ? varied : known) || 'light'
+    return choose(n, 'recipe', n.spawned, varied.length ? varied : known) || 'light'
   }
 
   foam(n, kind) {
@@ -149,7 +151,8 @@ export class Director {
     if (
       left &&
       !this.draining &&
-      (this.wave >= 3 + Math.floor(3 * this.tempo(n)) || (this.wave >= 2 && (this.heat > 0.8 || n.clean <= 1 || n.patience < 35)))
+      (this.wave >= 3 + Math.floor(3 * this.tempo(n)) ||
+        (this.wave >= 2 && (this.heat > 0.8 || n.clean <= 1 || n.patience < 35)))
     ) {
       this.draining = true
       this.mark(n, 'Oddech', 'Domknij serię')
@@ -314,7 +317,11 @@ export class Director {
       if (this.heat > 0.49 && n.clean > 1) {
         this.helperAt = n.t
         n.helper.rushUntil = n.t + 6
-        n.helper.words = pick(['Dawaj kufel, ja zaniosę!', 'Masz dwie ręce? Ze mną cztery!', 'Fuksie, podaj! Nogi mam szybkie!'])
+        n.helper.words = pick([
+          'Dawaj kufel, ja zaniosę!',
+          'Masz dwie ręce? Ze mną cztery!',
+          'Fuksie, podaj! Nogi mam szybkie!',
+        ])
         n.helper.until = n.t + 3.2
       } else if (n.t - this.roundAt < 15 && n.rounds && !queue.length && n.t > 125) {
         this.helperAt = n.t
@@ -371,24 +378,27 @@ export class Director {
     // can follow while at the sink, even if the player is still out of stock.
     if (!queue.length && !n.clean && n.t - this.deliveredAt < 6.5) return
     const calm = !queue.length && !resting && !n.block && !n.roamer && !sliding(n)
-    let g = pick(available)
+    const guest = (pool) => choose(n, 'caller', n.spawned, pool)
+    let g = guest(available)
     // Once the first bubbly guest has taught 0,0%, reserve the scarce
     // quiet openings for combinations the player hasn't tried yet.
     const newDrink = calm && this.eligible(n).some(([id]) => !n.introduced.has(id))
     const inviteTipsy = !resting && (this.hasServedZero ? !newDrink : calm && n.introduced.has('zero'))
     const returning = available.filter((a) => a.buzz > 0 && (a.buzz < 2 || inviteTipsy))
     if (!n.spawned) g = n.people[2]
-    else if (n.spawned === 1) g = pick(available.filter((a) => a.corporation !== 'welecja' && a.rank === 'barwiarz')) || g
+    else if (n.spawned === 1) g = guest(available.filter((a) => a.corporation !== 'welecja' && a.rank === 'barwiarz')) || g
     else if (n.spawned === 3 && !resting) g = available.find((a) => a.rank === 'filister') || g
     else if (!resting && n.served >= this.returnAt && returning.length) {
-      g = pick(returning.filter((a) => a.buzz >= 2)) || pick(returning)
+      g = guest(returning.filter((a) => a.buzz >= 2)) || guest(returning)
       this.returnAt = n.served + 3
     } else if (queue.length === 1 && n.served > 1)
-      g = pick(available.filter((a) => table(a) === table(queue[0]) && a.rank !== 'filister')) || g
+      g = guest(available.filter((a) => table(a) === table(queue[0]) && a.rank !== 'filister')) || g
     // Reserve the first tipsy encounter for a quiet moment. Recovery
     // should leave just an ordinary glass of light beer to deal with.
     if (g.buzz >= 2 && !inviteTipsy) g = available.find((a) => a.buzz < 2) || g
-    const kind = resting ? 'light' : this.recipe(n, calm && g.buzz < 2)
+    let kind = resting ? 'light' : this.recipe(n, calm && g.buzz < 2)
+    const repeat = !resting && !newDrink && g.rank !== 'filister' && wantsRepeat(n, g, queue, kind)
+    if (repeat) kind = g.kind
     const lesson = g.buzz >= 2 ? !this.hasServedZero : !n.introduced.has(kind)
     if (g.buzz >= 2) this.hasServedZero = true
     const story = g.rank === 'filister' && !resting && !lesson && g.buzz < 2 && n.t - this.lastStory > 45
@@ -397,13 +407,19 @@ export class Director {
     this.mark(
       n,
       state,
-      lesson ? 'Nowość · ' + (g.buzz >= 2 ? '0,0%' : kind) : story ? 'Wspomnienia filistra' : 'Zamówienie · ' + kind,
+      lesson
+        ? 'Nowość · ' + (g.buzz >= 2 ? '0,0%' : kind)
+        : story
+          ? 'Wspomnienia filistra'
+          : repeat
+            ? 'To samo, fuksie!'
+            : 'Zamówienie · ' + kind,
     )
     if (story) {
       this.lastStory = n.t
       n.request(g, kind)
     } else {
-      n.order(g, kind)
+      n.order(g, kind, repeat)
       g.order.lesson = lesson || (!!g.order.head && this.foams === 1)
     }
     n.spawned++

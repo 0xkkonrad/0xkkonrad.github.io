@@ -1,6 +1,7 @@
 import {
   aisleClear,
   floorMark,
+  inServiceView,
   coasters,
   acrossWall,
   clamp,
@@ -12,6 +13,8 @@ import {
   passReach,
   reachFor,
 } from './map.mjs'
+import { newSeed, choose, nextOpportunity } from './rules.mjs'
+import { celebratePass, forgetStreak, soundCues } from './service-beats.mjs'
 import { updateRoaming } from './traffic.mjs'
 import { runHelper, startWash } from './runner.mjs'
 import { walk, spray, droplets } from './physics.mjs'
@@ -44,7 +47,9 @@ export function clockText(t) {
   return [Math.floor(mins / 60) % 24, mins % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
 export class Night {
-  constructor(effect = () => {}) {
+  constructor(effect = () => {}, seed = newSeed()) {
+    this.seed = seed >>> 0
+    this.opportunities = Object.create(null)
     this.effect = effect
     this.p = {
       x: 1.88,
@@ -143,7 +148,13 @@ export class Night {
     this.streak = 0
     this.longest = 0
     this.medals = new Set()
-    this.delegated = 0
+    this.helper.catches = this.helper.washed = 0
+    this.delegated = this.leader = this.remembered = this.milkCount = 0
+    this.perfectRun = this.bestPerfect = 0
+    this.finishAt = this.lostPerfectAt = this.perfectEksAt = this.lastRepeat = -Infinity
+    this.landAt = Infinity
+    this.photographed = new Set()
+    this.storiesHeard = new Set()
     this.spawned = 0
     this.lastCall = -1
     this.intro = true
@@ -193,25 +204,33 @@ export class Night {
   }
   request(g, kind) {
     if (g.rank === 'filister') {
-      const story = pick(complaints)
+      const unheard = complaints.filter((s) => !this.storiesHeard.has(s))
+      const story = choose(this, 'story', nextOpportunity(this, 'story'), unheard.length ? unheard : complaints)
       this.story = { story, g, kind, at: this.t, part: 0, near: false, interrupted: false }
       this.say(g, story[0], 3.7)
     } else this.order(g, kind)
   }
-  order(g, kind) {
+  order(g, kind, repeat = false) {
     if (g.sleepUntil > this.t || g.dropped) return
     let limit = 58 - this.pace * 23
     kind ||= this.director.recipe(this)
     const soberOnly = g.buzz >= 2
     if (soberOnly) this.needZero = true
+    repeat = !!repeat && !soberOnly && kind === g.kind
     const requested = soberOnly ? (kind === 'dark' ? 'dark' : 'light') : kind
     if (soberOnly) kind = 'zero'
     if (recipes[kind].base) limit += kind === 'milkBerry' ? 12 : 8
     if (kind === 'blend') limit += 9
-    const head = (kind === 'light' || kind === 'dark') && this.director.foam(this, kind) ? pick(['tall', 'flat']) : null
+    const head =
+      !repeat && (kind === 'light' || kind === 'dark') && this.director.foam(this, kind)
+        ? choose(this, 'foam', this.spawned, ['tall', 'flat'])
+        : null
     this.introduced.add(kind)
-    g.order = { at: this.t, end: this.t + limit, limit, level: 0, seen: 0, kind, requested, soberOnly, head }
-    if (soberOnly) {
+    g.order = { at: this.t, end: this.t + limit, limit, level: 0, seen: 0, kind, requested, soberOnly, head, repeat }
+    if (repeat) {
+      this.lastRepeat = this.t
+      this.say(g, 'To samo, fuksie!', 3.25)
+    } else if (soberOnly) {
       this.say(g, 'Fuksie, jeszcze jedno ' + recipes[requested].label.toLowerCase() + ' piwo, proszę… Czk!', 3.25)
     } else this.say(g, requestLine(g, kind, this.spawned === 0 && g.id === 2 && kind === 'light'), 3.25)
     this.effect('stuk', 0.43, g)
@@ -231,6 +250,7 @@ export class Night {
       this.cheerUntil = this.t + 1.55
       this.effect('perfect')
       this.medals.add('Do rana')
+      if (!this.penalties) this.medals.add('Abstynent')
       this.say(this.people[0], 'Północ! Kto powiedział, że kończymy?', 3.1)
       this.patienceChange(25)
       this.note('Północ!  +25 cierpliwości', 2, 1)
@@ -250,12 +270,17 @@ export class Night {
     const last = this.story
     if (last && !busy) {
       if (distance(this.p, last.g) < 3) last.near = true
+      if (last.near && distance(this.p, last.g) <= 4) last.heard = (last.heard || 0) + dt
       if (last.near && !last.interrupted && distance(this.p, last.g) > 4) {
         last.interrupted = true
         this.say(last.g, 'Jeszcze nie skończyłem, fuksie!', 2.6)
         last.at += 1.75
       }
       if (this.t - last.at > 7.5) {
+        if (last.near && !last.interrupted && last.part && distance(this.p, last.g) <= 4 && last.heard >= 5.5) {
+          this.storiesHeard.add(last.story)
+          if (this.storiesHeard.size === complaints.length) this.medals.add('Za moich czasów')
+        }
         this.story = null
         this.order(last.g, last.kind)
       } else if (!last.part && this.t - last.at > 3.74) {
@@ -269,13 +294,7 @@ export class Night {
       if (!o) continue
       // A caller keeps waving if the player was facing the tap. Once spotted,
       // the face must be remembered until the first impatient reminder.
-      if (
-        o.seen < 1.4 &&
-        (this.visible ? this.visible.has(g.id) : distance(this.p, g) < 5) &&
-        Math.abs(this.p.z) < 6.7 &&
-        !acrossWall(this.p, g)
-      )
-        o.seen += dt
+      if (o.seen < 1.4 && inServiceView(this.p, g) && Math.abs(this.p.z) < 6.7 && !acrossWall(this.p, g)) o.seen += dt
       const urgency = (this.t - o.at) / o.limit
       if (urgency > 0.7) this.patienceChange(-(busy ? dt * 0.2 : dt) * (0.6 + this.pace))
       if (this.phase !== 'play') return
@@ -285,6 +304,7 @@ export class Night {
         this.clear(g)
         this.say(g, remind(g, 3), 2.6)
         this.combo = this.streak = 0
+        forgetStreak(this)
         this.director.recover(this, 5, 'Przepadło zamówienie')
         this.score = Math.max(0, this.score - 30)
         this.patienceChange(-32)
@@ -296,7 +316,7 @@ export class Night {
         o.knock = this.t + 1.9
       } else if (urgency > 0.45 && o.level < 1) {
         o.level = 1
-        this.say(g, remind(g, 1), 3)
+        this.say(g, o.repeat ? recipes[o.kind].label + ', fuksie. Tak jak poprzednio!' : remind(g, 1), 3)
       } else if (!busy && o.level === 2 && this.t > o.knock) {
         this.effect('stuk', 0.8, g)
         o.knock = this.t + 2.35
@@ -340,11 +360,11 @@ export class Night {
     if (!groups.length) return false
     // Serve the table that just raised a toast, or its closest neighbours.
     if (host) groups.sort((a, b) => distance(a[0], host) - distance(b[0], host))
-    const party = (host ? groups[0] : pick(groups)).slice(0, 3)
+    const party = (host ? groups[0] : choose(this, 'table', this.spawned, groups)).slice(0, 3)
     const limit = 57 - 13 * this.pace
     const round = { left: party.length, failed: false }
     for (const g of party) {
-      this.order(g, pick(['light', 'dark', 'light', 'zero']))
+      this.order(g, choose(this, 'round', this.spawned, ['light', 'dark', 'light', 'zero'], g.id))
       Object.assign(g.order, { round, end: this.t + limit, limit })
     }
     this.say(party[0], host ? 'A dla reszty stołu, fuksie?' : 'Fuksie! Dla całego stołu!', 3)
@@ -354,6 +374,7 @@ export class Night {
   }
   soak(g, deliberate = false) {
     this.soaked++
+    forgetStreak(this)
     g.wetAt = this.t
     this.say(g, pick(['Motyla noga! Mój garnitur!', 'Fuksie! To był jedwab!', 'A kto to wypierze?!']), 3.1)
     this.effect('laugh', 0.9)
@@ -384,6 +405,7 @@ export class Night {
       g.cool = g.sleepUntil = g.glass + 27
       g.buzz = 0
       this.combo = this.streak = 0
+      forgetStreak(this)
       this.say(g, 'Chyba się na chwilę… zdrzemnę…', 2.4)
       this.director.recover(this, 5, 'Rozbity kufel')
       this.note('Zasnął! Następnym razem podaj 0,0%.', 2.8, 2)
@@ -405,6 +427,11 @@ export class Night {
       return false
     }
     const quick = g.order.level === 0
+    const memory = o.repeat && quick && !o.revealed && !byHelper
+    if (memory) {
+      this.remembered++
+      this.medals.add('Jak zwykle')
+    }
     const long = !byHelper && distance(this.p, g) > passReach
     if (long) this.longSlide = Math.max(this.longSlide, distance(this.p, g))
     const foamBonus = o.head && m.head === o.head ? (perfect ? 50 : 25) : 0
@@ -440,11 +467,13 @@ export class Night {
     g.glass = this.t + 6.6
     g.cool = Math.max(g.cool, g.glass + 0.4)
     this.served++
+    celebratePass(this, g, byHelper, perfect && m.perfect, o)
     this.director.delivered(this, g, byHelper, bonus, o, perfect, m)
     this.chain(1 + (long || rescue ? 1 : 0))
     this.streak++
     const points =
       (100 +
+        (memory ? 100 : 0) +
         (bonus ? 400 : 0) +
         (rescue ? 150 : 0) +
         (recipes[o.kind].base ? 100 : 0) +
@@ -461,12 +490,12 @@ export class Night {
     if (perfect && m.perfect) this.medals.add('Podwójnie w punkt')
     if (foamBonus) this.medals.add('Piana na życzenie')
     if (this.streak >= 8) this.medals.add('Suum cuique')
-    if (byHelper && ++this.delegated >= 5) this.medals.add('Zgrany duet')
     const praise = o.head === 'tall' ? 'Piana jak marzenie!' : 'Ani śladu piany! Dziękuję!'
     this.say(g, o.soberOnly ? 'Dziękuję za zerówkę, fuksie!' : foamBonus ? praise : cheers(g, g.kind, perfect), 1.85)
     this.note(
       '+' +
         points +
+        (memory ? '  ·  Z pamięci!' : '') +
         (foamBonus ? '  ·  ★ Piana' : '') +
         (bonus
           ? '  ·  Cały stół!'
@@ -481,7 +510,8 @@ export class Night {
                   : ''),
       1.18,
     )
-    this.effect('toast', 0.7, g)
+    if (this.t === this.finishAt) this.landAt = this.t + g.toastFrom.duration
+    else this.effect('toast', 0.7, g)
     if (perfect) this.effect('perfect')
     return true
   }
@@ -546,7 +576,7 @@ export class Night {
     if (!choices.length) return false
     // Prefer the two filistrzy who remember a different version of the verse.
     const seniors = choices.filter(([, a, b]) => this.people[a].rank === 'filister' && this.people[b].rank === 'filister')
-    const [x, i, j] = pick(seniors.length ? seniors : choices),
+    const [x, i, j] = choose(this, 'block', nextOpportunity(this, 'block'), seniors.length ? seniors : choices),
       pair = [this.people[i], this.people[j]]
     this.block = { at: this.t, until: this.t + 7 + 3 * this.pace, pair, x }
     for (const g of pair) g.blocking = true
@@ -719,8 +749,10 @@ export class Night {
         }
         this.charge = { ...aim, hand: i, at: this.t }
         this.notice = null
-      } else if (g.order) this.say(g, recipes[g.order.requested].label + ' poproszę!', 1.65)
-      else this.say(g, 'Nie, dziękuję.', 1.4)
+      } else if (g.order) {
+        g.order.revealed = true
+        this.say(g, recipes[g.order.requested].label + ' poproszę!', 1.65)
+      } else this.say(g, 'Nie, dziękuję.', 1.4)
     } else if (type === 'helper' && m) {
       if (this.helper.job || !customer) {
         this.note('Teraz nie mogę!', 1.4)
@@ -802,7 +834,8 @@ export class Night {
       return
     }
     if (this.phase !== 'play') return
-    this.t += dt
+    this.t = dt === 1 / 90 ? (Math.round(this.t * 90) + 1) / 90 : this.t + dt
+    soundCues(this, dt)
     if (this.notice?.until <= this.t) this.notice = null
     if (this.t >= this.splash.until || !this.splash.until) this.splash = { hit: false, until: this.t + 1.28 }
     this.ambience = clamp(this.t / 305)

@@ -161,6 +161,13 @@ export function orders(n, room, aim) {
       }
       tickets.set(g, item)
     }
+    const remember = o.repeat && o.level === 0 && !o.revealed
+    if (item.remember !== remember) {
+      item.remember = remember
+      item.ticket.classList.toggle('memory', remember)
+      item.ticket.querySelector('strong').textContent = remember ? 'To samo' : d.label
+      item.badge.innerHTML = remember ? '<strong>?</strong>' : cup(d)
+    }
     // The camera is free to orbit the fuks. Positive screen angles turn clockwise.
     const bearing = Math.atan2(g.x - n.p.x, n.p.z - g.z) + n.p.orbit
     const heading = Math.round((bearing * 36) / Math.PI) * 5
@@ -171,8 +178,11 @@ export function orders(n, room, aim) {
     const step = plan[index]
     const shelf = step.ready ? -1 : stored.findIndex((s) => s.m.kind === o.kind)
     if (shelf >= 0) stored.splice(shelf, 1)
-    words(item.steps, shelf >= 0 && !o.soberOnly ? 'Na blacie' : recipeHint(n, step) || (o.round ? 'Runda' : ''))
-    item.ticket.classList.toggle('needs-juice', shelf < 0 && !!d.base && !step.ready && step.hand >= 0)
+    words(
+      item.steps,
+      remember ? '+100 pkt' : shelf >= 0 && !o.soberOnly ? 'Na blacie' : recipeHint(n, step) || (o.round ? 'Runda' : ''),
+    )
+    item.ticket.classList.toggle('needs-juice', !remember && shelf < 0 && !!d.base && !step.ready && step.hand >= 0)
     item.ticket.classList.toggle('wants-foam', !!o.head)
     const selected = aim?.obj === g
     const { badge, ticket, line } = item
@@ -237,6 +247,9 @@ export function call(n, room) {
       el.animate([{ scale: '.78' }, { scale: '1.06', offset: 0.65 }, { scale: '1' }], { duration: 185 })
   }
   if (point)
-    el.style.setProperty('--tail', clamp(((point.x - center) * innerWidth) / 100, -bubbleWidth * 0.4, bubbleWidth * 0.4) + 'px')
+    el.style.setProperty(
+      '--tail',
+      clamp(((point.x - center) * innerWidth) / 100, -bubbleWidth * 0.4, bubbleWidth * 0.4) + 'px',
+    )
   at(el, { x: center, y: Math.min(y, n.cantus ? 48 : 75) })
 }

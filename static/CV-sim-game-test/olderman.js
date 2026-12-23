@@ -39,12 +39,13 @@ export const portrait = `<svg class="elder" viewBox="0 0 124 136" preserveAspect
     <path d="m63 59 9 14-7 6-9-5z" fill="#e07c54"/>
     <path d="m63 59 3 13-9 2z" fill="#ffaf7c"/>
     <g transform="rotate(-7 63 29)">
-      <path d="m16 24 93-1-5 20-42 5-40-7z" fill="#7dc7f8"/>
-      <path d="m16 22 93-1-4 16-43 5-41-6z" fill="#fff"/>
-      <path d="M15 16 34 8l26-4 32 5 18 9-4 13-42 6-45-7z" fill="#075439"/>
-      <path d="M15 16 34 8l26-4 32 5 18 9-9 5-40 5-36-5z" fill="#0b7650"/>
-      <image href="./assets/rozeta.svg" width="56" height="56" x="33" y="12" transform="translate(0 1) scale(1 .37)"/>
-      <path d="M26 42q34 4 76 1L92 49Q57 54 36 48z" fill="#131925"/>
+      <path d="M20 30Q62 17 104 30L102 45Q61 34 22 45Z" fill="#81bdef"/>
+      <path d="M20 28Q62 14 104 28L104 37Q64 25 20 37Z" fill="#dce8f1"/>
+      <path d="M20 34Q14 14 29 11L52 7L79 8Q110 11 104 34Q63 23 20 34" fill="#075439"/>
+      <path d="M22 22Q20 11 49 9L62 8L78 9Q105 12 101 21L72 25L54 24Z" fill="#0b7650" stroke="#dce8f1" stroke-width="1.1"/>
+      <image href="./assets/rozeta.svg" width="48" height="48" x="38" y="12" transform="translate(0 3) scale(1 .37)"/>
+      <path d="M23 45Q61 33 101 45L93 50Q64 44 32 50Z" fill="#101520"/>
+      <path d="M35 42L42 41L48 48L42 49Z" fill="#464b56"/>
     </g>
   </g>
 </svg>`

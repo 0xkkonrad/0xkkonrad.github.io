@@ -149,63 +149,117 @@ function stitch(p, c, points, width, segments) {
       )
     last = { left, right }
   }
+  facets(p, c, data)
+}
+
+// The otok follows the temples. The cloth above it has a rolled seam and
+// shallow folds, with a flat centre for the embroidery. All parts bake into
+// the existing head mesh (or the moving hat joint on a fuks).
+function capCloth(cap, kind, distant) {
+  const [colour, middle, bottom] = colours[kind]
+  const fuks = kind === 'fuks'
+  const n = distant ? 10 : 20
+  const rim = (width, depth, y, lift, folds = 0) =>
+    Array.from({ length: n }, (_, i) => {
+      const t = (i * 2 * PI) / n
+      const front = Math.max(0, Math.cos(t))
+      const crease = folds * (0.006 * Math.sin(5 * t + 0.6) + 0.004 * Math.cos(7 * t))
+      return [
+        (width + crease) * Math.sin(t),
+        y + lift * front ** 2 + crease * 0.66,
+        (depth + crease) * Math.cos(t),
+      ]
+    })
+  let last = rim(0.252, 0.258, -0.035, 0.053)
+  const lining = []
+  for (let i = 0; i < n; i++) lining.push(...last[(i + 1) % n], ...last[i], 0, 0.012, 0)
+  facets(cap, 0x101018, lining)
+  const band = (c, next) => {
+    const data = []
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n
+      data.push(...last[i], ...last[j], ...next[i], ...next[i], ...last[j], ...next[j])
+    }
+    facets(cap, c, data)
+    last = next
+  }
+  band(bottom, rim(0.255, 0.262, 0.017, 0.047))
+  band(middle, rim(0.256, 0.263, 0.037, 0.045))
+  if (!distant) {
+    band(colour, rim(0.263, 0.27, 0.049, 0.042, 0.3))
+    band(colour, rim(0.261, 0.267, 0.096, 0.019, 0.8))
+    band(colour, rim(0.242, 0.249, 0.122, 0.009, 1))
+    band(fuks ? 0x393941 : 0xd7e2e8, rim(0.235, 0.242, 0.126, 0.008, 1))
+  }
+  band(colour, rim(0.206, 0.211, 0.138, 0))
+  const top = []
+  for (let i = 0; i < n; i++) top.push(...last[i], ...last[(i + 1) % n], 0, 0.138, 0)
+  facets(cap, colour, top)
+}
+
+function facets(p, colour, data) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(data, 3))
-  shape(p, geo, c, 0, 0, 0)
+  shape(p, geo, colour, 0, 0, 0)
 }
+
+// A crescent of patent leather, bent down over the forehead. The ends
+// disappear into the cloth instead of leaving a disc across the eyebrows.
+function capPeak(cap, distant) {
+  const n = distant ? 6 : 14
+  const leather = [],
+    edge = [],
+    shine = []
+  let previous
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n - 0.5) * 2.4
+    const x = Math.sin(t),
+      z = Math.cos(t)
+    const drop = Math.max(0, Math.cos(t * 1.31))
+    const y = -0.035 + 0.053 * z * z
+    const a = [0.24 * x, y, 0.246 * z]
+    const b = [0.256 * x, y - 0.055 * drop, 0.258 * z + 0.082 * drop]
+    const c = [b[0], b[1] - 0.009, b[2]]
+    if (previous) {
+      const [u, v, w] = previous
+      const material = !distant && i === 4 ? shine : leather
+      material.push(...u, ...v, ...a, ...a, ...v, ...b)
+      edge.push(...v, ...w, ...b, ...b, ...w, ...c, ...u, ...a, ...w, ...a, ...c, ...w)
+    }
+    previous = [a, b, c]
+  }
+  facets(cap, 0x1b1b24, leather)
+  facets(cap, 0x080a12, edge)
+  if (shine.length) facets(cap, 0x464958, shine)
+}
+
+function rosette(parent, colour, distant = false) {
+  const loop = [
+    [0, 0, -0.011],
+    [0.026, 0, 0.093],
+    [0.026, 0, 0.134],
+    [0, 0, 0.151],
+    [-0.026, 0, 0.134],
+    [-0.026, 0, 0.093],
+    [0, 0, -0.011],
+  ]
+  for (let i = 0; i < 6; i++) {
+    const petal = group(parent)
+    petal.rotation.y = (i * PI) / 3
+    stitch(petal, colour, loop, distant ? 0.009 : 0.006, distant ? 6 : 12)
+  }
+}
+
 export function dekiel(p, kind, x, y, z, distant = false) {
   const cap = group(p, x, y, z)
-  const [c, middle, bottom] = colours[kind]
-  // Short lacquered peak, cord, tricolour otok and a flat cloth crown.
-  const peak = group(cap, 0, -0.013, 0.216)
-  peak.rotation.x = 0.21
-  if (distant) {
-    // At 30-60 pixels across, the otok is three continuous strips.
-    // Keep the rosette visible even from the far side of the table.
-    cyl(peak, 0x12141d, 0, 0, 0, 0.212, 0.21, 0.021, 13).scale.z = 0.59
-    for (const [colour, y, r, h] of [
-      [bottom, 0.008, 0.26, 0.06],
-      [middle, 0.054, 0.264, 0.036],
-    ]) {
-      shape(cap, new T.CylinderGeometry(r, r, h, 10, 1, true), colour, 0, y, 0)
-    }
-    cyl(cap, c, 0, 0.125, -0.004, 0.276, 0.285, 0.118, 15)
-  } else {
-    cyl(peak, 0x090b14, 0, 0, 0, 0.212, 0.21, 0.019, 20).scale.z = 0.59
-    cyl(peak, 0x282833, 0, 0.01, 0, 0.204, 0.212, 0.009, 20).scale.z = 0.59
-    cyl(cap, bottom, 0, 0.008, 0, 0.262, 0.256, 0.052, 24)
-    cyl(cap, middle, 0, 0.049, 0, 0.269, 0.268, 0.03, 24)
-    cyl(cap, c, 0, 0.104, -0.004, 0.289, 0.268, 0.081, 24)
-    cyl(cap, c, 0, 0.156, -0.004, 0.256, 0.289, 0.032, 24)
-    cyl(cap, c, 0, 0.177, -0.004, 0.185, 0.257, 0.012, 24)
-    if (kind !== 'fuks') cyl(cap, silver, 0, 0.171, -0.004, 0.258, 0.262, 0.006, 24)
-  }
-  if (kind === 'welecja') {
-    for (let i = 0; i < 6; i++) {
-      const petal = group(cap, 0, 0.186, -0.004)
-      petal.rotation.y = (i * PI) / 3
-      stitch(
-        petal,
-        0xfff9db,
-        [
-          [0, 0, 0.008],
-          [0.033, 0, 0.088],
-          [0.029, 0, 0.145],
-          [0, 0, 0.163],
-          [-0.029, 0, 0.145],
-          [-0.033, 0, 0.088],
-          [0, 0, 0.008],
-        ],
-        distant ? 0.01 : 0.008,
-        distant ? 6 : 12,
-      )
-    }
-  }
+  capCloth(cap, kind, distant)
+  capPeak(cap, distant)
+  if (kind === 'welecja') rosette(group(cap, 0, 0.141, 0), 0xe1eaf2, distant)
   if (kind === 'polonia' || kind === 'arkonia') {
     // Polonia's two six-point stars share their tips. Arkonia uses a heptagram.
     const count = kind === 'polonia' ? 6 : 7
     const tip = (i) => [0.197 * Math.sin((2 * PI * i) / count), 0, 0.197 * Math.cos((2 * PI * i) / count)]
-    const crown = group(cap, 0, 0.187, -0.004)
+    const crown = group(cap, 0, 0.141, 0)
     for (let i = 0; i < count; i++) {
       const a = tip(i),
         b = tip(i + 2)
@@ -539,7 +593,7 @@ export function person(p, id, player = false) {
   head.scale.set(f.width / f.build, (f.jaw === 'long' ? 1.09 : f.jaw === 'round' ? 0.95 : 1) / f.height, 1)
   const face = group(head, 0, 0.06, 0)
   skull(face, skin, f.jaw)
-  ball(face, hair, 0, 0.079, -0.078, 0.257, player ? 0.213 : 0.26, 0.192, true)
+  ball(face, hair, 0, 0.079, -0.078, 0.257, 0.207, 0.192, true)
   const eyes = group(face, 0, 0.012, 0.223)
   const mouth = group(face, 0, -0.145, 0.235)
   grin(mouth, f.smile, shirt)
@@ -558,12 +612,12 @@ export function person(p, id, player = false) {
   const forelock = f.pose === 'swagger' || id === 3 || id === 8
   if (!elder)
     for (let i = -1; i <= 1; i++) {
-      ball(face, hair, 0.071 * i, 0.162 + (forelock ? 0.025 * i : 0), 0.175, 0.087, 0.051, 0.047).rotation.z = forelock
+      ball(face, hair, 0.071 * i, 0.162 + (forelock ? 0.025 * i : 0), 0.175, 0.087, 0.047, 0.04).rotation.z = forelock
         ? 0.62
         : 0.28
     }
   const hat = dekiel(face, kind, 0, 0.171, -0.015)
-  hat.rotation.set(0.055, 0, f.tilt)
+  hat.rotation.set(-0.035, 0, f.tilt)
   if (player) {
     // The player is seen mostly from the back. Keep the cap black and give
     // the collar, jacket seam and curls a silhouette of their own.
@@ -581,9 +635,6 @@ export function person(p, id, player = false) {
       )
       curl.rotation.y = -a
     }
-    hat.position.y = 0.17
-    cyl(hat, 0x353239, 0, 0.135, -0.004, 0.29, 0.287, 0.009, 24)
-    cyl(hat, 0x2d2b37, 0, 0.018, -0.004, 0.266, 0.266, 0.008, 24)
     cyl(body, shirt, 0, 1.38, 0, 0.238, 0.253, 0.088).scale.z = 0.88
     box(body, 0x151723, 0, 0.96, -0.201, 0.014, 0.61, 0.013)
     box(body, 0x171728, 0, 0.792, -0.208, 0.49, 0.079, 0.023)
@@ -660,7 +711,7 @@ function crowdGeometry(id, kind) {
   sash(body, id, true)
   const face = group(head, 0, 0.06, 0)
   ball(face, skin, 0, -0.016, 0, 0.269, 0.295, 0.242)
-  ball(face, hair, 0, 0.076, -0.073, 0.269, 0.26, 0.214)
+  ball(face, hair, 0, 0.076, -0.073, 0.254, 0.215, 0.198)
   for (const s of sides) {
     facet(face, skin, s * 0.241, -0.015, 0, 0.058, 0.085, 0.051)
     expression(face, eyes, hair, f, s, true)
@@ -670,7 +721,7 @@ function crowdGeometry(id, kind) {
   noseShape(face, f.nose, skin, true)
   facet(mouth, 0x552325, 0, 0, 0, 0.081, 0.028, 0.021)
   const cap = dekiel(face, kind, 0, 0.171, -0.015, true)
-  cap.rotation.set(0.055, 0, f.tilt)
+  cap.rotation.set(-0.035, 0, f.tilt)
   limb(arm, suit, [0, 0, 0], [0.195, -0.27, 0.152], 0.114, 0.101)
   limb(elbow, suit, [0, 0, 0], [0.068, 0.3, 0.2], 0.114, 0.076)
   ball(hand, skin, 0, 0.047, 0, 0.087, 0.165, 0.052)
