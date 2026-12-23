@@ -1,11 +1,21 @@
 // Positions in metres. North (negative Z) is the green room.
 import { affiliation, isFilister } from './regalia.mjs'
-import { drinks, drinkHand, riskyHand, storageHand } from './service.mjs'
+import { drinks, drinkHand, riskyHand, storageHand, prepPlan } from './service.mjs'
 const PI = Math.PI
 export const rows = [-4, 0, 4]
-// World coordinates on the table beside the syrup tap. Only the layout
-// is shared between nights. Each shift owns its actual mugs.
-export const coasters = [-5.99, -5.23, -4.47, -3.71].map((x) => ({ x, y: 1.16, z: 9.84, reach: 2.45 }))
+// The whole sideboard is one station. The lower tier faces the camera
+// from the kitchen. Number the four positions down each column.
+export const counter = { x: -4.85, z: 10.17, width: 3.26, depth: 2.06 }
+export const coasters = Array.from({ length: 4 }, (_, i) => ({
+  x: counter.x + (i < 2 ? -0.76 : 0.76),
+  z: counter.z + (i % 2 ? 0.515 : -0.515),
+  y: i % 2 ? 1.16 : 1.35,
+}))
+// Keep keyboard focus on the syrup bottle when standing at the last tap.
+// A deliberate click from alongside it can still reach the whole board.
+export const canReachCounter = (p) => p.x >= -6.64 && p.x < -2.04 && p.z > 7.3 && p.z < 11.38
+export const atCounter = (p) => p.x < -3.08 && canReachCounter(p)
+
 export const stations = {
   tap: drinks[0],
   sink: { x: 3.86, z: 9.57, y: 1.24, reach: 2.25 },
@@ -57,7 +67,7 @@ export const solids = [
   [stations.guestbook.x, stations.guestbook.z, 1.41, 0.8],
   [-0.26, -9.27, 1.16, 2.6],
   [5.49, -9.66, 1.17, 2.07],
-  [-4.84, 10.05, 3, 1.24],
+  [counter.x, counter.z, counter.width, counter.depth],
   [4.84, 10.05, 3, 1.24],
 ]
 export const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n))
@@ -173,7 +183,36 @@ export function canSign(n) {
 export function canPhotograph(n) {
   return canSign(n) && !n.hands.some(Boolean)
 }
-export function offers(state) {
+function counterSlot(n, pointed) {
+  const deposit = storageHand(n) >= 0
+  const take = n.hands.includes(null)
+  // A deliberate click picks a particular drink, even with one mug held.
+  if (pointed && (pointed.m ? take : deposit)) return pointed
+  const nearest = (occupied) => {
+    let best
+    for (const slot of n.slots) if (!!slot.m === occupied && (!best || distance(n.p, slot) < distance(n.p, best))) best = slot
+    return best
+  }
+  const empty = nearest(false)
+  const repeatPickup = take && n.storage?.taking && n.storage.until > n.t
+  if (deposit && empty && !repeatPickup) return empty
+  if (take) {
+    // Serve the next unanswered order first. A second E picks another
+    // pending drink rather than putting the first one straight back down.
+    const filled = nearest(true)
+    if (filled) {
+      const mugs = n.slots.map((slot) => slot.m)
+      for (const row of prepPlan(n)) {
+        if (row.ready) continue
+        const index = drinkHand(mugs, row.order, true)
+        if (index !== -1) return n.slots[index]
+      }
+      return filled
+    }
+  }
+  return pointed || empty || nearest(true)
+}
+export function offers(state, hover = state.hover) {
   const { p, people, helper, loose, hands } = state
   const carrying = hands.some(Boolean)
   const list = []
@@ -188,16 +227,11 @@ export function offers(state) {
   for (const o of state.puddles) add(o, 'sweep', 1.65, -0.55)
   if (state.eks) return list
   if (state.cantus?.answer === null && p.z < -6.75) add(state.book, 'book', state.book.reach, -3)
-  if (p.z > 7.3 && p.x < -1.2) {
-    const canStore = storageHand(state) >= 0
-    const canTake = hands.includes(null)
-    for (const slot of state.slots) {
-      // Keep the tap selected in front of the syrup bottle, but allow a
-      // deliberate point at any coaster within reach.
-      const useful = slot.m ? canTake : canStore
-      const side = p.x < -3.12 ? -1.3 : 1
-      const repeat = state.storage?.until > state.t && state.storage.taking === !!slot.m
-      add(slot, 'slot', slot.reach, side + (useful ? (repeat && p.x < -3.12 ? -1.65 : 0) : 1.65))
+  if (canReachCounter(p)) {
+    const pointed = state.slots.includes(hover) ? hover : null
+    if (pointed || atCounter(p)) {
+      const obj = counterSlot(state, pointed)
+      list.push({ type: 'slot', obj, d: distance(p, obj), rank: -1 })
     }
   }
   const taps = state.taps
@@ -226,12 +260,12 @@ export function offers(state) {
   if (hands.includes(null)) for (const item of loose) add(item, 'loose', 1.94, -0.44)
   return list
 }
-export function target(state) {
+export function target(state, hover = state.hover) {
   if (state.charge) return state.charge
   if (state.pouring >= 0) return { type: 'tap', obj: state.spout }
   if (state.recovery) return state.recovery
-  const options = offers(state)
-  const hovered = state.hover && options.find((a) => a.obj === state.hover)
+  const options = offers(state, hover)
+  const hovered = hover && options.find((a) => a.obj === hover || (a.type === 'slot' && state.slots.includes(hover)))
   // An explicit click or walking right up to a barrier must work even
   // with two full hands. Farther away, preserve normal guest selection.
   if (hovered?.type === 'sweep') return hovered

@@ -1,3 +1,4 @@
+import { foley, quietFoley } from './foley.mjs'
 import { crowd, quietRoom } from './applause.js'
 import { challenge } from './challenge.js'
 import { createGuestbook } from './guestbook.js'
@@ -10,7 +11,7 @@ import { rituals, ritualKey } from './rituals.js'
 import { consult } from './pagina.mjs'
 import { createScene } from './scene.js'
 import { Night } from './night.mjs'
-import { acrossWall, clamp, angle, target } from './map.mjs'
+import { acrossWall, atCounter, clamp, angle, target } from './map.mjs'
 import { screenMotion } from './motion.mjs'
 import { orders, call, stationFor } from './orders.js'
 import { recipes, slotHint, syrupHint } from './service.mjs'
@@ -130,17 +131,15 @@ function footfall(run, foot) {
 function chime(kind) {
   const ctx = audioContext
   if (ctx?.state !== 'running') return
-  const perfect = kind === 'perfect',
-    crash = kind === 'crash'
-  const pitches = crash ? [2140, 3300, 1470, 3667, 2710, 1780, 2431] : perfect ? [1174.66, 1567.98] : [783.99]
+  const perfect = kind === 'perfect'
+  const pitches = perfect ? [1174.66, 1567.98] : [783.99]
   pitches.forEach((hz, i) => {
-    const at = ctx.currentTime + (crash ? i * i * 0.006 : perfect ? 0.18 + i * 0.105 : 0)
+    const at = ctx.currentTime + (perfect ? 0.18 + i * 0.105 : 0)
     const o = ctx.createOscillator(),
       gain = ctx.createGain()
     o.frequency.value = hz
-    if (crash) o.type = 'triangle'
     gain.gain.setValueAtTime(0.0001, at)
-    gain.gain.exponentialRampToValueAtTime(crash ? 0.03 : 0.053, at + 0.006)
+    gain.gain.exponentialRampToValueAtTime(0.053, at + 0.006)
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22)
     o.connect(gain).connect(ctx.destination)
     o.start(at)
@@ -159,23 +158,16 @@ function playChorus(key, id) {
 function accent(key, level) {
   const ctx = audioContext
   if (ctx?.state !== 'running') return
-  const notes =
-    key === 'flourish'
-      ? [523, 659, 784, 1046].slice(0, level)
-      : key === 'gulp'
-        ? [148, 202]
-        : key === 'page'
-          ? [1530, 940, 530]
-          : [284]
+  const notes = key === 'flourish' ? [523, 659, 784, 1046].slice(0, level) : key === 'gulp' ? [148, 202] : [284]
   notes.forEach((hz, i) => {
-    const at = ctx.currentTime + i * (key === 'page' ? 0.024 : 0.065)
+    const at = ctx.currentTime + i * 0.065
     const tone = ctx.createOscillator(),
       gain = ctx.createGain()
-    tone.type = key === 'page' ? 'triangle' : 'sine'
+    tone.type = 'sine'
     tone.frequency.setValueAtTime(hz, at)
     tone.frequency.exponentialRampToValueAtTime(hz * (key === 'gulp' ? 1.86 : key === 'flourish' ? 1 : 0.45), at + 0.095)
     gain.gain.setValueAtTime(0.0001, at)
-    gain.gain.exponentialRampToValueAtTime(key === 'gulp' ? 0.19 : key === 'page' ? 0.026 : 0.06, at + 0.013)
+    gain.gain.exponentialRampToValueAtTime(key === 'gulp' ? 0.19 : 0.06, at + 0.013)
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.155)
     tone.connect(gain).connect(ctx.destination)
     tone.start(at)
@@ -187,12 +179,8 @@ function fx(key, volume = 1, who) {
   if (muted || paused() || document.hidden) return
   if (key === 'stuk' && night?.eks?.active && who) return
   if (key === 'choir' || key === 'wrongSong' || key === 'refrain') return playChorus(key, who)
-  if (['gulp', 'page', 'flourish', 'hiccup'].includes(key)) return accent(key, volume)
-  if (key === 'crash') {
-    chime(key)
-    key = 'stuk'
-    volume = 0.85
-  }
+  if (foley(audioContext, key, volume, who, night?.p)) return
+  if (['gulp', 'flourish', 'hiccup'].includes(key)) return accent(key, volume)
   if (['gasp', 'almost', 'applause'].includes(key)) return crowd(audioContext, key, volume)
   if (key === 'step') return footfall(volume, who)
   if (key === 'ready' || key === 'perfect') return chime(key)
@@ -200,6 +188,7 @@ function fx(key, volume = 1, who) {
   if (reaction && key !== 'cheer' && night.t - lastReaction < (night.eks?.active ? 0.8 : 2.6)) return
   if (reaction) lastReaction = night.t
   const s = sound[key]
+  if (!s) return
   if (key === 'stuk' && pan)
     pan.pan.value =
       who && night?.p
@@ -219,6 +208,7 @@ function mix() {
   if (muted || document.hidden || paused() || camera?.active || mode !== 'play' || eventCard) {
     mentor(null)
     quietRoom()
+    quietFoley()
     rush.reset()
   }
   $('audio').innerHTML = icon(muted ? 'mute' : 'sound')
@@ -622,11 +612,16 @@ function press(source, point, fixture) {
   }
   if (action !== null || night.pouring >= 0) return
   let chosen
+  if (!point && !fixture && atCounter(night.p)) {
+    cursor = night.hover = null
+    chosen = target(night, null)
+  }
   if (fixture) night.hover = fixture
   if (point || fixture) {
     if (point) night.hover = room.pick(night, point)
     chosen = target(night)
-    if (night.hover && chosen?.obj !== night.hover && chosen?.type !== 'person' && chosen?.type !== 'sweep') {
+    const counter = chosen?.type === 'slot' && night.slots.includes(night.hover)
+    if (night.hover && !counter && chosen?.obj !== night.hover && chosen?.type !== 'person' && chosen?.type !== 'sweep') {
       night.note('Podejdź bliżej.', 0.8)
       return
     }

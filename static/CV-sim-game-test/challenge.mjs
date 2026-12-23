@@ -2,7 +2,7 @@ import { draw } from './rules.mjs'
 
 // A postcard is a friendly claim. Only a fixed set of small numbers travels.
 // Refresh these versions when the envelope, scoring rules or song deck change.
-const version = '1.1.1'
+const version = '1.2.1'
 const goals = [
   'served',
   'score',
@@ -83,7 +83,9 @@ export function decodeDare(text) {
   if (!raw.startsWith(version + '.')) return null
   const fields = raw.slice(version.length + 1).split('.')
   if (fields.length < 10 || fields.length > 14 || fields.some((x) => !/^(0|[1-9a-z][0-9a-z]{0,6})$/.test(x))) return null
-  const [seed, id, ticks, best, latest, wins, day, required, delivered, prompt, ...splits] = fields.map((x) => parseInt(x, 36))
+  const [seed, id, ticks, best, latest, wins, day, required, delivered, prompt, ...splits] = fields.map((x) =>
+    parseInt(x, 36),
+  )
   const goal = goals[id]
   if (!goal || !bounded(seed, 0xffffffff) || !bounded(wins, 999) || !bounded(ticks, maxTicks)) return null
   if (day && (!validDay(day) || seed !== dailySeed(day) || goal !== 'served' || ticks !== midnight)) return null
@@ -130,7 +132,8 @@ function sample(n, ticks) {
 }
 function record(n, s, ticks) {
   if (ticks > 0 && ticks % hour === 0 && ticks <= maxTicks) s.hours[ticks / hour] = sample(n, ticks)
-  if (s.total === n.served + n.catches + n.sung + n.bestChain + n.medals.size && (!n.eks?.perfect || s.awards.has('eks'))) return
+  if (s.total === n.served + n.catches + n.sung + n.bestChain + n.medals.size && (!n.eks?.perfect || s.awards.has('eks')))
+    return
   s.total = n.served + n.catches + n.sung + n.bestChain + n.medals.size
   // Several awards can land on the same tick, before the next render.
   const snapshot = sample(n, ticks)
@@ -155,7 +158,10 @@ function record(n, s, ticks) {
 
 function goalFor(card, stats) {
   if (card.category === 'Księga gości') return 'drawing'
-  if (card.category === 'Zdjęcie' || ['medal-Lis w kadrze', 'medal-Ostatni do zdjęcia', 'medal-Fotoreporter'].includes(card.key))
+  if (
+    card.category === 'Zdjęcie' ||
+    ['medal-Lis w kadrze', 'medal-Ostatni do zdjęcia', 'medal-Fotoreporter'].includes(card.key)
+  )
     return 'photo'
   if (card.key === 'record') return 'score'
   if (card.key === 'medal-Do rana') return 'served'
@@ -205,8 +211,17 @@ export function stampDare(n, card) {
     d.splits = splitsFor(n, goal, d.ticks)
   } else if (goal === 'drawing') d.prompt = card.prompt
   card.code = seedCode(n.seed)
+  card.rulesVersion = version
   card.dareData = d
   return card
+}
+
+// The first playtest saved easier targets. Friends may still use the
+// printed evening code without comparing scores across rulesets.
+export function invitationFor(card) {
+  const d = card.dareData
+  if (!d || card.rulesVersion === version || !numeric(d.goal)) return d
+  return freeDare(d.seed)
 }
 export function startDare(n, d) {
   history.delete(n)
@@ -238,7 +253,8 @@ export function challengeProgress(n) {
   return label[d.goal] + ' ' + progress + suffix
 }
 
-const noun = (n, one, few, many) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? few : many)
+const noun = (n, one, few, many) =>
+  n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? few : many
 export const mugs = (n) => n + ' ' + noun(n, 'kufel', 'kufle', 'kufli')
 export function challengeTarget(d) {
   const count = d.best + 1
@@ -326,6 +342,7 @@ function finish(n, d, ticks) {
     frame: -1,
     code: seedCode(n.seed),
     dare: [challengeTarget(next), deadline(next)].join(' ').trim() + '!',
+    rulesVersion: version,
     dareData: next,
   }
   n.challengeResult = { won, tied, card }

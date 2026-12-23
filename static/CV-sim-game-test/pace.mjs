@@ -22,7 +22,9 @@ export class ServicePace {
     const quickPair = this.time - this.last <= 5.5
     this.last = this.time
     const efficiency = (quickPair ? 0.15 : 0) + (n.clean >= 2 || n.slots.some((s) => s.m) ? 0.06 : 0)
-    this.record(clamp((spare - 0.56) * 2.2 + timing + efficiency, -1, 1))
+    // Judge a solid delivery against the new, shorter clock. A pass at
+    // half time is still good service, even without a perfect timing bonus.
+    this.record(clamp((spare - 0.44) * 2.25 + timing + efficiency, -1, 1))
   }
 
   update(n) {
@@ -40,14 +42,17 @@ export class ServicePace {
       total += w * sample.value
       weight += w
     }
-    const target = clamp(total / Math.max(2.5, weight), -1, 1)
-    this.form += (target - this.form) * (1 - Math.exp(-elapsed / (target < this.form ? 1.8 : 4.5)))
+    const target = clamp(total / Math.max(2, weight), -1, 1)
+    this.form += (target - this.form) * (1 - Math.exp(-elapsed / (target < this.form ? 1.45 : 3.2)))
   }
 
   tempo(n) {
+    // Early success, even at ordinary timing, earns a busier room. A
+    // negative streak can still take that pressure back off immediately.
     const base = n.pace
-    const boost = this.form > 0 ? this.form * 0.46 * Math.min(1, n.served / 5) : this.form * 0.36
-    return clamp(base + boost, base * 0.62, 1)
+    const experience = (1 - base) * 0.28 * Math.min(1, n.served / 12)
+    const boost = this.form > 0 ? this.form * 0.58 * Math.min(1, n.served / 4) : this.form * 0.48
+    return clamp(base + experience + boost, base * 0.55, 1)
   }
 }
 

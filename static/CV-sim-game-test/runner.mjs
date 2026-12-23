@@ -54,6 +54,7 @@ export function saveReturn(n, landing) {
   if (f.job || f.eks || n.t < (f.nextWash || 0) || distance(f, landing) > 1.66) return false
   startWash(n, 1)
   f.catches++
+  n.effect('catch', 0.78, f)
   quip(n, ['Mam go! Ty leć dalej!', 'Ho, ho! O włos!', 'Cały! Aż sam się dziwię.'])
   return true
 }
@@ -186,6 +187,7 @@ export function runHelper(n, dt) {
       if (errand.dirty && errand.route === 3) {
         n.clean += errand.dirty
         f.washed += errand.dirty
+        n.effect('wash', 0.46, f)
         errand.dirty = 0
         quip(n, ['Szkło lśni! Lej!', 'Nawet ucho umyłem!', 'A teraz moja przerwa… Żartuję!'])
         n.note('Drugi fuks umył kufle!', 1.4)

@@ -96,8 +96,12 @@ export function storageHand(n) {
 }
 export function slotHint(n, slot, use) {
   const hand = storageHand(n)
-  if (slot.m && !n.hands.includes(null)) return 'Najpierw odłóż jeden kufel'
-  if (!slot.m && hand < 0) return n.hands.some(Boolean) ? 'Odłóż gotowy napój po nalaniu' : 'Miejsce na gotowy napój'
+  if (slot.m && !n.hands.includes(null)) return n.slots.every((s) => s.m) ? 'Blat pełny · 4/4' : 'Najpierw odłóż jeden kufel'
+  if (!slot.m && hand < 0) {
+    if (n.hands.some((m) => m?.foam > 0.19)) return 'Poczekaj, aż piana opadnie.'
+    if (n.hands.some((m) => m?.kind === 'half')) return 'Najpierw dolej ciemnego.'
+    return n.hands.some(Boolean) ? 'Dolej do zielonego pola przy kranie.' : 'Miejsce na gotowy napój'
+  }
   const m = slot.m || n.hands[hand]
   const label = recipes[m.kind].label + (m.head ? ' · ' + foamNames[m.head].toLowerCase() : '')
   return use + (slot.m ? ' · Weź ' : ' · Odłóż ') + label.toLowerCase()
@@ -106,7 +110,8 @@ export function slotHint(n, slot, use) {
 export function recipeHint(n, row) {
   const { order, ready, hand } = row
   if (order.soberOnly) return ''
-  if (order.head) return ready && n.hands[hand].head === order.head ? '✓ ' + foamNames[order.head] : '★ ' + foamNames[order.head]
+  if (order.head)
+    return ready && n.hands[hand].head === order.head ? '✓ ' + foamNames[order.head] : '★ ' + foamNames[order.head]
   const base = recipes[order.kind].base
   if (base) {
     if (ready) return '✓ Gotowe'
@@ -161,7 +166,10 @@ export function requestLine(g, kind, opening) {
   if (g.rank === 'filister' && kind === 'milkBerry')
     return 'Za moich czasów mleko było prosto od krowy. Z sokiem malinowym, proszę!'
   if (g.rank === 'filister')
-    return pick(['Za moich czasów piło się ' + name + '. Poproszę!', 'No dobrze, fuksie. Poproszę ' + name + ', jak dawniej.'])
+    return pick([
+      'Za moich czasów piło się ' + name + '. Poproszę!',
+      'No dobrze, fuksie. Poproszę ' + name + ', jak dawniej.',
+    ])
   if (g.beers >= 2 && g.corporation === 'welecja')
     return 'Jeszcze ' + name + ', luby fuksie. Tylko cicho, bo znów każą mi śpiewać solo!'
   if (g.role === 'pianist') return 'Fuksie, ' + name + ' w rytmie walca!'
@@ -179,7 +187,11 @@ export function remind(g, stage) {
   const lines = {
     welecja: ['Luby fuksie, uschło mi w gardle…', 'Zaraz refren! Zdążymy, fuksie?', 'To ja tymczasem na parkiet!'],
     polonia: ['Fuksie, polecam się pamięci.', 'Czy zdążymy przed toastem?', 'Dziękuję. Może przy następnym toaście.'],
-    arkonia: ['Hm. Mój kufel jest jeszcze w drodze?', 'Wciąż czekam. Z pewnym zaciekawieniem.', 'Zostawmy to na inną okazję.'],
+    arkonia: [
+      'Hm. Mój kufel jest jeszcze w drodze?',
+      'Wciąż czekam. Z pewnym zaciekawieniem.',
+      'Zostawmy to na inną okazję.',
+    ],
   }
   return lines[g.corporation][stage - 1]
 }

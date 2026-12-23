@@ -1,3 +1,4 @@
+import { forgetStreak } from './service-beats.mjs'
 import { shuffle, draw } from './rules.mjs'
 import { nextVerse } from './verses.mjs'
 import { distance } from './map.mjs'
@@ -45,7 +46,16 @@ export function requestPage(n) {
   }
   const song = n.deck.pop()
   const misplaced = n.asked > 0 && draw(n, 'misplaced', n.asked) < 0.2
-  n.cantus = { ...song, answer: null, typed: '', until: n.t + pageSeconds, misplaced, consulted: false, open: false, spread: 0 }
+  n.cantus = {
+    ...song,
+    answer: null,
+    typed: '',
+    until: n.t + pageSeconds,
+    misplaced,
+    consulted: false,
+    open: false,
+    spread: 0,
+  }
   n.asked++
   n.say(n.people[0], 'Fuks! Pagina! ' + song.title + '!', 3.15)
   n.effect('toast', 0.65)
@@ -97,8 +107,9 @@ export function answerPage(n, page) {
   n.director.afterSong(n)
   n.songStreak = 0
   n.combo = n.streak = 0
-  if (page < 0) n.patienceChange(-14)
-  else {
+  forgetStreak(n)
+  n.patienceChange(page < 0 ? -14 : -15)
+  if (page >= 0) {
     const wrong = index.find((song) => song.page === page) || index.find((song) => song.page !== q.page)
     n.effect('wrongSong', 0.6, wrong.id)
     n.laughAt = n.t + 1.33
@@ -117,7 +128,9 @@ export function answerVerse(n, choice) {
   q.until = n.t + 3.2
   n.director.afterSong(n)
   if (!verse.won) {
-    n.songStreak = 0
+    n.songStreak = n.combo = n.streak = 0
+    forgetStreak(n)
+    n.patienceChange(-15)
     n.effect('chuckle', 0.62)
     return
   }

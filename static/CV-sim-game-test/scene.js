@@ -5,7 +5,7 @@ import { motion, smooth, view } from './motion.mjs'
 import { fuks, helper } from './fuks.js'
 import { reactions } from './reactions.js'
 import { guest, celebrate, accents } from './party.js'
-import { guests, clamp, stations } from './map.mjs'
+import { guests, clamp, stations, counter } from './map.mjs'
 import { guides } from './guides.js'
 
 import { glassware, liquidColor } from './glassware.js'
@@ -212,7 +212,16 @@ export function createScene(canvas) {
       hero.animate(state, movement, dt)
       if (movement.step >= 0 && state.phase === 'play') state.effect('step', movement.run, movement.step)
       const v = view(p, movement, camera.aspect)
-      camera.position.set(v.x, v.y, v.z)
+      // Leave space below the lower shelf for the touch controls and the
+      // transient stock count. Ease in along the sideboard's approach and
+      // leave manual orbits, the syrup station and the pour camera alone.
+      const shelf =
+        smooth((-2.33 - p.x) / 1.04) *
+        smooth((p.z - 6.65) / 0.84) *
+        smooth((Math.cos(p.orbit || 0) - 0.4) / 0.6) *
+        (1 - movement.focus)
+      const sideShift = (counter.x - p.x) * clamp((1.32 - camera.aspect) * 1.18)
+      camera.position.set(v.x + sideShift * shelf, v.y, v.z + (9.74 - p.z) * shelf)
       camera.rotation.set(v.pitch, v.yaw, v.bank, 'YXZ')
       camera.fov = v.fov
       camera.near = v.near
@@ -301,7 +310,7 @@ export function createScene(canvas) {
     let used = 0
     if (state) {
       for (const item of state.loose) showMug(item, used++)
-      if (p.z > 1.65) for (const slot of state.slots) if (slot.m) showMug(slot, used++)
+      if (p.z > 1.65) for (const slot of state.slots) if (slot.m) showMug(slot, used++, 1.16)
     }
     for (let i = used; i < spare.length; i++) spare[i].root.visible = false
     drops.count = Math.min(180, state?.drops.length || 0)
@@ -355,12 +364,15 @@ export function createScene(canvas) {
       else renderer.render(ghost.screen, ghost.lens)
     }
   }
-  function showMug(item, i) {
+  function showMug(item, i, scale = 1) {
     const mug = (spare[i] ??= stein(scene))
     mug.root.visible = true
+    mug.root.scale.setScalar(scale)
     mug.root.position.set(item.x, item.y, item.z)
     mug.fill(item.m, 0)
   }
+  const pointerRay = new T.Raycaster(),
+    pointerNdc = new T.Vector2()
   // Map the pointer to a body. The order and reach checks live in target().
   function pick(n, cursor) {
     let best = 1,
@@ -379,11 +391,31 @@ export function createScene(canvas) {
     const r = Math.max(26, Math.min(innerHeight * 0.091, innerWidth * 0.105))
     for (const g of n.people) if (n.visible.has(g.id)) test(g, 1.29 + (g.stand ? 0.31 : 0), r)
     for (const obj of n.taps) test(obj, obj.y, r * 0.89)
-    if (n.p.z > 5.85)
+    if (n.p.z > 7.3 && n.p.x < -0.8) {
+      // Pick the actual stepped surfaces in world space. A fixed pixel
+      // radius would merge near and far cells on a narrow phone or zoom.
+      pointerNdc.set((cursor.x / innerWidth) * 2 - 1, 1 - (cursor.y / innerHeight) * 2)
+      pointerRay.setFromCamera(pointerNdc, camera)
+      const { origin, direction } = pointerRay.ray
       for (const slot of n.slots) {
-        test(slot, slot.y, r * 0.75)
-        if (slot.m) test(slot, slot.y + 0.24, r * 0.75)
+        const d = (slot.y - origin.y) / direction.y
+        if (d <= 0) continue
+        const dx = origin.x + d * direction.x - slot.x
+        const dz = origin.z + d * direction.z - slot.z
+        if (Math.abs(dx) < 0.81 && Math.abs(dz) < 0.535) {
+          const score = 0.49 * ((dx / 0.81) ** 2 + (dz / 0.535) ** 2)
+          if (score < best) {
+            best = score
+            selected = slot
+          }
+        }
+        // The rim and the aim marker project higher than the coaster.
+        if (slot.m) {
+          test(slot, slot.y + 0.21, r * 0.56)
+          test(slot, slot.y + 0.45, r * 0.46)
+        }
       }
+    }
     for (const obj of Object.values(stations)) if (obj !== stations.tap) test(obj, obj.y, r * 1.04)
     if (n.cantus?.answer === null) test(n.book, n.book.y, r * 1.4)
     for (const e of n.empties) if (!e.slide) test(e, 1.08, r * 0.55)

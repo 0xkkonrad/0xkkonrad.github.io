@@ -21,6 +21,12 @@ const tips = [
     'Zrób zdjęcie, fuksie, póki wszyscy jeszcze siedzą prosto.',
   ],
   [
+    'Cierpliwość',
+    'Najpierw pomarańczowy bilet',
+    'Pomarańczowy pasek oznacza, że sala traci cierpliwość. Gdy zrobi się czerwony, usłyszysz stukanie. Przegapione zamówienie kosztuje 42 punkty cierpliwości i do 90 punktów wyniku.',
+    'Dwa takie zamówienia i już słyszę, jak ktoś woła „Eks!”.',
+  ],
+  [
     'Bieg',
     'Hamuj przed filistrem',
     'Na prostej biegnij śmiało. Przed zakrętem zwolnij. Nagłe hamowanie rozlewa piwo, a zderzenie z gościem może skończyć się eksem.',
@@ -29,7 +35,7 @@ const tips = [
   [
     'Blat',
     'Cztery miejsca przy soku',
-    'Odłóż gotowy napój na podstawkę obok różowego kranu. Odbierz go, gdy pojawi się takie zamówienie.',
+    'Stań przy blacie obok różowego kranu. Naciśnij E lub „Użyj” raz na kufel. Z pustymi rękami odbierzesz napoje. Chcesz konkretny kufel? Kliknij go.',
     'Gdy filister zaczyna od słów «za moich czasów», zdążysz nalać coś na zapas.',
   ],
   [

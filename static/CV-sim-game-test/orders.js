@@ -94,6 +94,7 @@ export function stationFor(button) {
 let previousCombo = -1,
   lastAnnouncement
 const mood = $('mood'),
+  moodTitle = mood.querySelector('span'),
   bar = mood.querySelector('i')
 export function orders(n, room, aim) {
   showGuestStates(n, room)
@@ -103,6 +104,14 @@ export function orders(n, room, aim) {
     bar.style.transform = 'scaleX(' + level / 100 + ')'
     mood.classList.toggle('low', level < 35)
   }
+  const hit = n.patienceLoss
+  const recentlyLost = hit && n.t - hit.at < 1.65 && level < hit.before
+  mood.classList.toggle('hit', !!recentlyLost)
+  if (recentlyLost) {
+    const end = Math.ceil(hit.before) + '%'
+    if (mood.style.getPropertyValue('--before') !== end) mood.style.setProperty('--before', end)
+  }
+  words(moodTitle, recentlyLost ? '−' + hit.cost : 'Cierpliwość')
   const stock = $('stock')
   const supply =
     n.clean === 0 ? 'Brak czystych!' : n.clean === 1 ? 'Ostatni kufel!' : n.clean === 2 ? 'Ostatnie 2!' : 'Czyste ' + n.clean
@@ -187,6 +196,7 @@ export function orders(n, room, aim) {
     const selected = aim?.obj === g
     const { badge, ticket, line } = item
     ticket.classList.toggle('selected', selected)
+    ticket.classList.toggle('draining', !!o.draining && o.level < 2)
     ticket.classList.toggle('urgent', o.level === 2)
     line.style.transform = 'scaleX(' + clamp((o.end - n.t) / o.limit) + ')'
     const point = room.screenPoint(g)

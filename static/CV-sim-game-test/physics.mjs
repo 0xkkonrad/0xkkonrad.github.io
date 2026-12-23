@@ -170,6 +170,10 @@ export function walk(state, input, dt) {
       if (!m.water) state.spilled += lost * 0.5
       m.trail += lost
       if (m.trail > 0.011) {
+        if (state.t - (state.sloshAt ?? -1) > 0.42) {
+          state.sloshAt = state.t
+          state.effect('splash', Math.min(0.89, 0.32 + surge))
+        }
         const d = surge || 1
         spray(state, i, m.trail, m.sx / d, m.sz / d, 2.4, false)
         m.trail = 0
@@ -252,7 +256,9 @@ export function droplets(state, dt) {
         state.soak(hit)
       }
       drops.splice(i, 1)
-    } else if (tables.some(([x, z, w, l, y]) => height >= y && d.y < y && Math.abs(d.x - x) < w / 2 && Math.abs(d.z - z) < l / 2))
+    } else if (
+      tables.some(([x, z, w, l, y]) => height >= y && d.y < y && Math.abs(d.x - x) < w / 2 && Math.abs(d.z - z) < l / 2)
+    )
       drops.splice(i, 1)
   }
 }

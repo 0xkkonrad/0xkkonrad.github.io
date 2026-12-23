@@ -115,7 +115,7 @@ const lessons = {
     'Trzymaj „Użyj”, puść na zielonym',
   ],
   served: ['Ani kropli na kamizelce! Dobra, fuksie. Teraz spróbuj z dwoma.', 'W lewej dwa pełne, w prawej cztery puste'],
-  storage: ['Brakuje Ci trzeciej ręki? Mnie to od lat.', 'Blat obok soku mieści cztery gotowe napoje'],
+  storage: ['Brakuje Ci trzeciej ręki? Mnie to od lat.', 'Przy blacie obok soku odłożysz cztery kufle, jeden po drugim'],
   wash: [
     'Ja zawsze czekam, aż uzbiera się kilka. I do zlewu!',
     'Zbierz do czterech · Przy zlewie przytrzymaj E',

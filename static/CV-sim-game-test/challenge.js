@@ -8,6 +8,7 @@ import {
   encodeDare,
   decodeDare,
   freeDare,
+  invitationFor,
   dailyDare,
   startDare,
   stepDare,
@@ -41,7 +42,8 @@ function describe(d) {
   if (d.required) return 'Liczą się też podania drugiego fuksa. Goście pilnują szkła.'
   if (d.day && !d.best) return 'Dzisiejsza knajpa jest dla wszystkich taka sama. Puchar zdobędzie ten, kto poda najwięcej.'
   if (d.latest !== d.best) return 'Ostatnia próba przyniosła ' + d.latest + '. Do pobicia wciąż jest ' + d.best + '.'
-  if (d.goal === 'served') return 'Podano ' + mugs(d.best) + '. Filister mówi, że za jego czasów było o jeden więcej. Sprawdzisz?'
+  if (d.goal === 'served')
+    return 'Podano ' + mugs(d.best) + '. Filister mówi, że za jego czasów było o jeden więcej. Sprawdzisz?'
   if (d.goal === 'bestPerfect') return 'Nalej i podaj ten sam kufel w złotym polu. Zielone przerywa serię braw.'
   if (d.goal === 'bestRun') return 'Masz dziewięć sekund od jednego podania do następnego.'
   if (d.goal === 'sung') return 'Podaj stronę i wybierz następny wers.'
@@ -132,10 +134,11 @@ function invitation(d) {
 }
 
 function shareDare(card, getFile) {
-  const d = card.dareData
+  const d = invitationFor(card)
+  const reply = card.key === 'reply' && d === card.dareData
   const url = location.origin + location.pathname + '#w=' + encodeDare(d)
   dialog(
-    card.key === 'reply' ? card.title : title(d),
+    reply ? card.title : title(d),
     `
  <h2></h2>
  <p></p>
@@ -146,7 +149,11 @@ function shareDare(card, getFile) {
  <small id="dareStatus" role="status"></small>`,
   )
   box.querySelector('h2').textContent = target(d)
-  box.querySelector('p').textContent = card.key === 'reply' ? card.line : describe(d)
+  box.querySelector('p').textContent = reply
+    ? card.line
+    : d !== card.dareData
+      ? 'Zasady się zmieniły. Zagraj ten sam wieczór bez porównywania wyników.'
+      : describe(d)
   box.querySelector('strong').textContent = seedCode(d.seed)
   const field = $('dareLink'),
     status = $('dareStatus'),
@@ -166,7 +173,7 @@ function shareDare(card, getFile) {
   native.hidden = typeof navigator.share !== 'function'
   native.onclick = async () => {
     const file = getFile?.()
-    const text = card.key === 'reply' ? card.line : target(d)
+    const text = reply ? card.line : target(d)
     const payload = { title: 'Czarny Konwent', text: text + ' ' + url }
     try {
       if (file && navigator.canShare?.({ files: [file] })) payload.files = [file]
@@ -233,7 +240,12 @@ export const challenge = {
     if (container.hidden) return
     const btn = document.createElement('button')
     btn.id = 'offerDare'
-    btn.textContent = card.key === 'reply' ? 'Wyślij odpowiedź' : 'Rzuć wyzwanie'
+    btn.textContent =
+      invitationFor(card) !== card.dareData
+        ? 'Udostępnij wieczór'
+        : card.key === 'reply'
+          ? 'Wyślij odpowiedź'
+          : 'Rzuć wyzwanie'
     btn.onclick = () => shareDare(card, getFile)
     container.append(btn)
   },
@@ -245,7 +257,8 @@ export const challenge = {
     const again = $('again')
     again.textContent = 'Rewanż'
     again.onclick = () => launch(next)
-    container.innerHTML = '<strong></strong><button id="replyDare">Odpowiedz</button><button id="freshDare">Inny wieczór</button>'
+    container.innerHTML =
+      '<strong></strong><button id="replyDare">Odpowiedz</button><button id="freshDare">Inny wieczór</button>'
     container.querySelector('strong').textContent = message || result?.title || seedCode(next.seed)
     $('replyDare').hidden = !result
     $('replyDare').onclick = () => shareDare(result)

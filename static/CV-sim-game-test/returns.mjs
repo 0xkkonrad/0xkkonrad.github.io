@@ -15,7 +15,7 @@ export function collect(n, item) {
   n.empties = n.empties.filter((e) => !batch.includes(e))
   n.dirty += batch.length
   if (!caught) {
-    n.effect('stuk', 0.33)
+    n.effect('pickup', 0.72, item)
     n.note('Do zlewu ' + n.dirty + '/' + returnLimit, 1)
     return
   }
@@ -26,6 +26,7 @@ export function collect(n, item) {
   const points = (sprint ? 125 : 75) * n.multiplier
   n.score += points
   n.patienceChange(5)
+  n.effect('catch', 1)
   n.effect('perfect')
   n.note((sprint ? 'W biegu!' : 'Złapany!') + ' +' + points, 1)
 }
@@ -60,6 +61,7 @@ export function returnGlasses(n) {
       g.wetAt = n.t
       g.wetKind = g.kind
       n.spilled += g.dropped.litres
+      n.effect('splash', 0.86, g)
       n.breakGlass(g.dropped, g.kind)
       g.dropped = null
       n.note('Piwo na podłodze, kufel w kawałkach! Przytrzymaj, żeby posprzątać.', 2.6, 2)
@@ -71,6 +73,10 @@ export function returnGlasses(n) {
   for (const e of [...n.empties]) {
     const s = e.slide
     if (!s) continue
+    if (!s.moving && n.t >= s.at) {
+      s.moving = true
+      n.effect('slide', 1, e)
+    }
     const u = clamp((n.t - s.at) / s.duration)
     e.x = s.x + (s.toX - s.x) * u
     e.z = s.z + (s.toZ - s.z) * u

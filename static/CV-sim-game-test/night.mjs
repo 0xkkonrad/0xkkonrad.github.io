@@ -3,6 +3,8 @@ import {
   floorMark,
   inServiceView,
   coasters,
+  atCounter,
+  canReachCounter,
   acrossWall,
   clamp,
   distance,
@@ -210,17 +212,27 @@ export class Night {
       this.say(g, story[0], 3.7)
     } else this.order(g, kind)
   }
+  serviceLimit(round = false) {
+    if (!this.served) return 58
+    const tempo = this.director.tempo(this)
+    // Only squeeze the final seconds if the player is still ahead after
+    // learning the basics. A slip restores the margin on subsequent calls.
+    const extra = clamp((this.served - 8) / 5) * clamp((this.director.service.form - 0.18) * 2)
+    return round ? 52 - 17 * tempo - 4 * extra : 48 - 22 * tempo - 3 * extra
+  }
   order(g, kind, repeat = false) {
     if (g.sleepUntil > this.t || g.dropped) return
-    let limit = 58 - this.pace * 23
+    // Lock the deadline at the invitation. The director can turn up the
+    // next call without shortening a promise already on screen.
+    let limit = this.serviceLimit()
     kind ||= this.director.recipe(this)
     const soberOnly = g.buzz >= 2
     if (soberOnly) this.needZero = true
     repeat = !!repeat && !soberOnly && kind === g.kind
     const requested = soberOnly ? (kind === 'dark' ? 'dark' : 'light') : kind
     if (soberOnly) kind = 'zero'
-    if (recipes[kind].base) limit += kind === 'milkBerry' ? 12 : 8
-    if (kind === 'blend') limit += 9
+    if (recipes[kind].base) limit += kind === 'milkBerry' ? 7 : 5
+    if (kind === 'blend') limit += 6
     const head =
       !repeat && (kind === 'light' || kind === 'dark') && this.director.foam(this, kind)
         ? choose(this, 'foam', this.spawned, ['tall', 'flat'])
@@ -237,6 +249,12 @@ export class Night {
   }
   patienceChange(amount) {
     if (amount < 0 && (this.t < this.grace || this.eks)) return
+    if (amount <= -1) {
+      // Keep the lost section visible briefly, even if several orders expire together.
+      const last = this.patienceLoss
+      const before = last?.at > this.t - 0.3 ? last.before : this.patience
+      this.patienceLoss = { before, at: this.t, cost: Math.round(before - Math.max(0, this.patience + amount)) }
+    }
     this.patience = clamp(this.patience + amount, 0, 100)
     if (this.patience <= 0) {
       this.penalty('Koniec cierpliwości!')
@@ -296,7 +314,8 @@ export class Night {
       // the face must be remembered until the first impatient reminder.
       if (o.seen < 1.4 && inServiceView(this.p, g) && Math.abs(this.p.z) < 6.7 && !acrossWall(this.p, g)) o.seen += dt
       const urgency = (this.t - o.at) / o.limit
-      if (urgency > 0.7) this.patienceChange(-(busy ? dt * 0.2 : dt) * (0.6 + this.pace))
+      o.draining = urgency > 0.6
+      if (o.draining) this.patienceChange(-(busy ? dt * 0.2 : dt) * (1 + 1.35 * this.pace))
       if (this.phase !== 'play') return
       if (urgency >= 1) {
         if (o.round) o.round.failed = true
@@ -306,13 +325,15 @@ export class Night {
         this.combo = this.streak = 0
         forgetStreak(this)
         this.director.recover(this, 5, 'Przepadło zamówienie')
-        this.score = Math.max(0, this.score - 30)
-        this.patienceChange(-32)
-        this.note('Zamówienie przepadło  ·  −30 pkt', 1.45)
+        const cost = Math.min(this.score, 90)
+        this.score -= cost
+        this.effect('expired', 1, g)
+        this.patienceChange(-42)
+        this.note('Zamówienie przepadło' + (cost ? '  ·  −' + cost + ' pkt' : ''), 1.45, 2)
       } else if (urgency > 0.77 && o.level < 2) {
         o.level = 2
         this.say(g, remind(g, 2), 3.5)
-        this.effect('stuk', 1, g)
+        this.effect('urgent', 1, g)
         o.knock = this.t + 1.9
       } else if (urgency > 0.45 && o.level < 1) {
         o.level = 1
@@ -361,7 +382,7 @@ export class Night {
     // Serve the table that just raised a toast, or its closest neighbours.
     if (host) groups.sort((a, b) => distance(a[0], host) - distance(b[0], host))
     const party = (host ? groups[0] : choose(this, 'table', this.spawned, groups)).slice(0, 3)
-    const limit = 57 - 13 * this.pace
+    const limit = this.serviceLimit(true)
     const round = { left: party.length, failed: false }
     for (const g of party) {
       this.order(g, choose(this, 'round', this.spawned, ['light', 'dark', 'light', 'zero'], g.id))
@@ -377,12 +398,13 @@ export class Night {
     forgetStreak(this)
     g.wetAt = this.t
     this.say(g, pick(['Motyla noga! Mój garnitur!', 'Fuksie! To był jedwab!', 'A kto to wypierze?!']), 3.1)
+    this.effect('splash', 1, g)
     this.effect('laugh', 0.9)
     this.combo = this.streak = 0
     if (deliberate) this.penalty(g.rank === 'filister' ? 'Oblany filister!' : 'Oblany barwiarz!')
     else {
       this.patienceChange(-12)
-      this.note('Oblany gość!  −12 cierpliwości', 1.5)
+      this.note('Oblany gość!  −12 cierpliwości', 1.5, 2)
     }
   }
   serve(g, m, byHelper = false, hand = 0, perfect = false) {
@@ -484,7 +506,7 @@ export class Night {
         (long ? 50 : 0)) *
       this.multiplier
     this.score += points
-    this.patienceChange(perfect ? 14 : 9)
+    this.patienceChange(o.level === 2 ? 2 : perfect ? 8 : 5)
     if (!this.waiting.length && Number.isFinite(this.next)) this.next = Math.min(this.next, this.t + 2.35)
     this.longest = Math.max(this.streak, this.longest)
     if (perfect && m.perfect) this.medals.add('Podwójnie w punkt')
@@ -526,12 +548,15 @@ export class Night {
   }
   breakGlass(pos, kind) {
     this.broken++
+    this.combo = this.streak = 0
+    forgetStreak(this)
+    this.patienceChange(-10)
     // A full glass leaves one obstruction. Sweeping also clears the beer beneath it.
     const mark = floorMark(pos, this.t)
     if (kind) mark.kind = kind
     this.shards.push(mark)
-    this.note('Motyla noga! Pozamiataj szkło.', 2.1)
-    this.effect('crash')
+    this.note('Motyla noga! Pozamiataj szkło.', 2.1, 2)
+    this.effect('crash', 1, pos)
   }
   clearFloor(mark) {
     // Both fuksy may finish sweeping the same glass on the same tick.
@@ -540,7 +565,7 @@ export class Night {
     if (index < 0) return false
     marks.splice(index, 1)
     if (!mark.spill) this.clean++
-    this.effect('toast', 0.34)
+    this.effect(mark.spill ? 'wipe' : 'sweep', 0.74, mark)
     return true
   }
   collect(item) {
@@ -665,7 +690,7 @@ export class Night {
     this.gestures[hand] = { kind: 'serve', at: this.t }
   }
   useSlot(slot) {
-    if (!this.slots.includes(slot) || distance(this.p, slot) > slot.reach) return
+    if (!this.slots.includes(slot) || !canReachCounter(this.p)) return
     const taking = !!slot.m
     const hand = taking ? this.hands.indexOf(null) : storageHand(this)
     if (hand < 0) {
@@ -685,7 +710,7 @@ export class Night {
     this.storage = { taking, until: this.t + 2.2 }
     this.gestures[hand] = { kind: 'set', at: this.t }
     this.p.goal = Math.atan2(slot.x - this.p.x, this.p.z - slot.z)
-    this.effect(taking ? 'toast' : 'stuk', 0.42, slot)
+    this.effect(taking ? 'pickup' : 'setdown', 1, slot)
     this.note(
       recipes[mug.kind].label + (taking ? ' · W ręku' : ' · Na blacie') + '  ' + this.slots.filter((s) => s.m).length + '/4',
       0.87,
@@ -790,14 +815,11 @@ export class Night {
   discard(kind, i = this.hands[0] ? 0 : 1) {
     const m = this.hands[i]
     if (!m || this.phase !== 'play' || this.eks) return
-    if (kind === 'set' && this.p.x < -3.12 && this.p.z > 7.3) {
-      const nearby = this.slots.filter((slot) => distance(this.p, slot) <= slot.reach)
-      if (nearby.length) {
-        const empty = nearby.filter((slot) => !slot.m).sort((a, b) => distance(this.p, a) - distance(this.p, b))
-        if (empty.length) this.use({ type: 'slot', obj: empty.includes(this.hover) ? this.hover : empty[0] })
-        else this.note(this.slots.every((s) => s.m) ? 'Blat pełny · 4/4' : 'Podejdź do wolnej podstawki.', 1.2)
-        return
-      }
+    if (kind === 'set' && atCounter(this.p)) {
+      const empty = this.slots.filter((slot) => !slot.m).sort((a, b) => distance(this.p, a) - distance(this.p, b))
+      if (empty.length) this.useSlot(empty.includes(this.hover) ? this.hover : empty[0])
+      else this.note('Blat pełny · 4/4', 1.2)
+      return
     }
     if ((kind === 'throw' || kind === 'drink') && m.fill > 0 && !this.freeReturns) {
       this.note('Najpierw oddaj puste kufle.', 1.3)
@@ -829,7 +851,7 @@ export class Night {
   tick(dt, input = empty()) {
     if (this.phase === 'fall') {
       this.t += dt
-      if (this.t >= this.lostAt + 0.65 && this.t - dt < this.lostAt + 0.65) this.effect('stuk', 1)
+      if (this.t >= this.lostAt + 0.65 && this.t - dt < this.lostAt + 0.65) this.effect('fall')
       if (this.t >= this.lostAt + 1.2) this.phase = 'lost'
       return
     }
@@ -886,7 +908,7 @@ export class Night {
           }
           this.clean += washed
           this.note(washed ? 'Czyste kufle  +' + washed : 'Te kufle czekają na podanie!', 1.25)
-          this.effect('toast', 0.4)
+          if (washed) this.effect('wash', 1)
         } else if (rest.type === 'sofa') {
           this.drinks = Math.max(0, this.drinks - 1)
           this.rested = true

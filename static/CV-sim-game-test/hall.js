@@ -1,5 +1,5 @@
 import { shield } from './shield.js'
-import { rows, guests, clamp, coasters, stations } from './map.mjs'
+import { rows, guests, clamp, coasters, counter as sideboard, stations } from './map.mjs'
 import { drinks } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import {
@@ -532,17 +532,26 @@ function pantry(p, lights) {
   for (const s of sides) {
     box(g, walnut, 4.174 * s, 0.44, 0.21, 4.91, 0.88, 0.17)
     box(g, oak, 4.174 * s, 0.9, 0.21, 4.91, 0.06, 0.22)
-    box(g, wood, s * 4.85, 0.54, -3.1, 3.29, 1.08, 1.26)
-    box(g, oak, s * 4.85, 1.089, -3.1, 3.379, 0.066, 1.28)
   }
-  // The cut side of the kitchen is rotated pi radians to face the hall.
-  // Bake all four brass-edged felt coasters into the existing furniture.
-  box(p, 0x174138, -4.85, 1.13, 9.97, 3.19, 0.016, 1.02)
+  box(g, wood, -4.85, 0.54, -3.1, 3.29, 1.08, 1.26)
+  box(g, oak, -4.85, 1.089, -3.1, 3.379, 0.066, 1.28)
+  // Two stepped felt trays separate the glass silhouettes in the overhead
+  // view. Everything, including the brass trim, bakes with the kitchen.
+  const { x: cx, z: cz, width, depth } = sideboard
+  box(p, wood, cx, 0.54, cz, width, 1.08, depth)
+  box(p, oak, cx, 1.089, cz, width + 0.054, 0.066, depth + 0.025)
+  for (const slot of coasters.slice(0, 2)) {
+    const h = slot.y - 0.055 - 1.08
+    box(p, walnut, cx, 1.08 + h / 2, slot.z, width - 0.07, h, depth / 2 - 0.012)
+    box(p, 0x185745, cx, slot.y - 0.04, slot.z, width - 0.164, 0.028, depth / 2 - 0.089)
+    box(p, gold, cx, slot.y - 0.022, slot.z + 0.45, width - 0.159, 0.018, 0.02)
+    box(p, gold, cx, slot.y - 0.022, slot.z, 0.018, 0.018, 0.77)
+  }
   for (const { x, y, z } of coasters) {
-    cyl(p, gold, x, y - 0.016, z, 0.31, 0.315, 0.016, 20)
-    cyl(p, 0x0b282b, x, y - 0.006, z, 0.273, 0.274, 0.009, 20)
-    for (const angle of [0, PI / 2]) box(p, linen, x, y, z, 0.22, 0.006, 0.041).rotation.y = angle
-    for (const dx of [-0.22, 0.22]) box(p, gold, x + dx, y - 0.016, z + 0.39, 0.039, 0.008, 0.039).rotation.y = PI / 4
+    cyl(p, gold, x, y - 0.016, z, 0.375, 0.385, 0.021, 24)
+    cyl(p, 0x092a2d, x, y - 0.006, z, 0.327, 0.33, 0.013, 24)
+    for (const angle of [0, PI / 2]) box(p, linen, x, y + 0.002, z, 0.288, 0.007, 0.054).rotation.y = angle
+    for (const s of sides) box(p, gold, x + s * 0.53, y - 0.023, z, 0.075, 0.015, 0.075).rotation.y = PI / 4
   }
   const sink = group(g, -3.86, 1.145, -2.82)
   box(sink, silver, 0, 0.012, 0, 1.192, 0.031, 0.798)

@@ -1,3 +1,4 @@
+import { forgetStreak } from './service-beats.mjs'
 import { mug } from './physics.mjs'
 import { distance } from './map.mjs'
 import { recipes, foamNames, prepPlan, syrupHint, syrupStep } from './service.mjs'
@@ -20,7 +21,8 @@ export function startTap(n, tap) {
     n.dose = 0
   } else {
     i = kind === 'dark' ? n.hands.findIndex((m) => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < 0.66)) : -1
-    if (i < 0) i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
+    if (i < 0)
+      i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
     if (i < 0) i = n.hands.indexOf(null)
     if (i < 0) {
       n.note(
@@ -51,7 +53,7 @@ export function startTap(n, tap) {
     if ((kind === 'milk' || kind === 'zero') && n.prepared !== kind) {
       n.prep = { at: n.t, kind, total: kind === 'milk' ? 0.78 : 0.48 }
       n.p.goal = Math.PI
-      n.effect('stuk', 0.54)
+      if (kind === 'milk') n.effect('shake', 0.95, tap)
       return
     }
     if (n.prepared === kind) n.prepared = null
@@ -76,6 +78,7 @@ export function startTap(n, tap) {
   n.intro = false
   n.notice = null
   n.p.goal = Math.PI
+  n.effect('tap', 0.9, tap)
   n.effect('nalewanie', 1)
 }
 
@@ -120,6 +123,8 @@ export function finishTap(n) {
       m.foam = 0.44
       m.fill = 0.91
       n.combo = n.streak = 0
+      forgetStreak(n)
+      n.effect('splash', 0.72)
       n.note(syrup ? 'Za dużo soku!' : n.tapKind === 'milk' ? 'Mleko wykipiało!' : 'Za dużo piany! Poczekaj chwilę.', 1.55)
     } else {
       m.head = n.pourHead && Math.abs(shot.power - shot.foamTarget) <= 0.05 ? n.pourHead : null
@@ -141,7 +146,7 @@ export function filling(n, dt) {
     else if (n.t >= at + total) {
       n.prep = null
       n.prepared = kind
-      n.effect('toast', 0.5)
+      n.effect(kind === 'zero' ? 'cap' : 'toast', kind === 'zero' ? 1 : 0.45)
       n.note('Gotowe! Przytrzymaj, żeby nalać.', 1.3)
     }
   }

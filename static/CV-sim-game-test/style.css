@@ -212,6 +212,16 @@ time {
   margin: 0.17em 0 0.2em;
   height: 0.6em;
 }
+#mood.hit > div {
+  background: linear-gradient(to right, #f76450 var(--before), #425353 var(--before));
+}
+#mood.hit span {
+  color: #ff9778;
+  font-weight: 700;
+}
+#mood.hit i {
+  background: #ffda84;
+}
 #mood i,
 .ticket > b,
 #pagina i {
@@ -299,6 +309,9 @@ time {
   inset: auto 0 0;
   height: 0.38em;
   background: #098259;
+}
+.ticket.draining > b {
+  background: #d17706;
 }
 .ticket > div {
   display: flex;

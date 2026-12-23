@@ -13,7 +13,7 @@ import {
   poolCapacity,
   aisleClear,
 } from './map.mjs'
-import { inventory, drinkHand } from './service.mjs'
+import { inventory, drinkHand, recipes } from './service.mjs'
 
 // Wayfinding lives on the floor, leaving the tables and people's faces clear.
 export function guides(scene, reduced) {
@@ -45,19 +45,21 @@ export function guides(scene, reduced) {
     mesh.setMatrixAt(mesh.count++, cue.matrix)
   }
   const ping = new T.InstancedMesh(new T.RingGeometry(0.265, 0.318, 24), paint(0x9fe5fa), 36)
+  const shelf = new T.InstancedMesh(new T.RingGeometry(0.193, 0.292, 24), paint(0xffffff), 4)
+  const swatch = new T.Color()
   const hazard = new T.InstancedMesh(
     new T.RingGeometry(hazardRadius - 0.055, hazardRadius, 24),
     paint(0xff9f48),
     poolCapacity + inventory,
   )
-  for (const m of [ping, hazard]) {
+  for (const m of [ping, hazard, shelf]) {
     m.frustumCulled = false
     scene.add(m)
   }
   let lastPool, lastGlass
   return (n, aim) => {
     ring.visible = false
-    ping.count = trail.count = arrows.count = 0
+    ping.count = trail.count = arrows.count = shelf.count = 0
     hazard.visible = !!n
     if (
       n &&
@@ -73,6 +75,16 @@ export function guides(scene, reduced) {
     if (!n || n.phase !== 'play' || n.drinking || n.pouring >= 0) return
     const t = reduced ? 0 : n.t
     const { p } = n
+    // Repeat the tap colours under parked drinks, especially the blue
+    // of 0,0%. Keep a separate outer ring for the current action.
+    if (p.z > 5.85 && p.x < 0) {
+      for (const slot of n.slots) {
+        if (!slot.m) continue
+        mark(shelf, slot.x, slot.y + 0.009, slot.z)
+        shelf.setColorAt(shelf.count - 1, swatch.set(recipes[slot.m.kind].rim))
+      }
+      if (shelf.count) shelf.instanceMatrix.needsUpdate = shelf.instanceColor.needsUpdate = true
+    }
     if (aim?.type === 'sweep') {
       ring.visible = true
       ring.position.set(aim.obj.x, 0.073, aim.obj.z)
@@ -139,7 +151,7 @@ export function guides(scene, reduced) {
     const tint = shot ? (shot.error > shot.width ? 0xff5232 : shot.error >= -shot.width ? 0x71ffab : 0xffdb71) : 0xffdc78
     ring.visible = true
     // Draw the catch circle just around the chair, or directly on the counter.
-    glint.color.setHex(tint)
+    glint.color.setHex(type === 'slot' ? (obj.m ? 0x75eeff : 0xfff4c8) : tint)
     ring.position.set(
       obj.x,
       person
@@ -151,7 +163,7 @@ export function guides(scene, reduced) {
             : 0.08,
       obj.z + (type === 'guestbook' ? 0.95 : 0),
     )
-    ring.scale.setScalar((type === 'slot' ? 0.342 : type === 'tap' ? 0.446 : person ? 0.615 : 0.53) + 0.027 * Math.sin(t * 6))
+    ring.scale.setScalar((type === 'slot' ? 0.44 : type === 'tap' ? 0.446 : person ? 0.615 : 0.53) + 0.027 * Math.sin(t * 6))
     if (n.charge) {
       passOrigin(origin, p)
       const size = distance(p, obj)
