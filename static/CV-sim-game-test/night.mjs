@@ -1,0 +1,883 @@
+import {
+  aisleClear,
+  floorMark,
+  coasters,
+  acrossWall,
+  clamp,
+  distance,
+  guests,
+  restingPlace,
+  target,
+  stations,
+  passReach,
+  reachFor,
+} from './map.mjs'
+import { updateRoaming } from './traffic.mjs'
+import { runHelper, startWash } from './runner.mjs'
+import { walk, spray, droplets } from './physics.mjs'
+
+import { startTap, finishTap, pourWindow, filling } from './kitchen.mjs'
+import { collect, leaveEmpty, returnGlasses, returnLimit } from './returns.mjs'
+import { Director } from './director.mjs'
+import { requestPage, answerPage, tickPage, consult, borrowedBook, tableBook } from './pagina.mjs'
+import { tickEks, callEks, gulp } from './eks.mjs'
+import {
+  drinkHand,
+  prepPlan,
+  storageHand,
+  slotHint,
+  alcoholic,
+  riskyHand,
+  drinks,
+  ingredient,
+  recipes,
+  inventory,
+  pick,
+  complaints,
+  remind,
+  requestLine,
+  cheers,
+} from './service.mjs'
+const empty = () => ({ x: 0, forward: 0, run: false })
+export function clockText(t) {
+  const mins = 1140 + Math.floor(t)
+  return [Math.floor(mins / 60) % 24, mins % 60].map((n) => String(n).padStart(2, '0')).join(':')
+}
+export class Night {
+  constructor(effect = () => {}) {
+    this.effect = effect
+    this.p = {
+      x: 1.88,
+      z: -2.57,
+      yaw: -0.088,
+      orbit: 0,
+      elevation: 0,
+      zoom: 1,
+      goal: -0.088,
+      pitch: -0.092,
+      tilt: -0.092,
+      vx: 0,
+      vz: 0,
+      speed: 0,
+      stride: 0,
+      spin: 0,
+      dashUntil: 0,
+      nextDash: 0,
+    }
+    this.t = 0
+    this.next = 0.44
+    this.phase = 'play'
+    this.combo = 0
+    this.midnight = false
+    this.cheerUntil = 0
+    this.grace = 0
+    this.patience = 100
+    this.introduced = new Set()
+    this.clean = inventory
+    this.dirty = 0
+    this.empties = []
+    this.shards = []
+    this.catches = 0
+    this.tapKind = 'light'
+    this.director = new Director()
+    this.run = null
+    this.bestRun = 0
+    this.ambience = 0
+    this.bestChain = this.broken = this.rounds = this.longSlide = this.saves = 0
+    this.puddles = []
+    this.hiccupAt = this.wobbleAt = this.catchAt = -20
+    this.eks = this.prep = this.prepared = null
+    this.singingUntil = this.stockAlert = this.ovationUntil = 0
+    this.slowUntil = this.laughAt = 0
+    this.block = null
+    this.people = guests.map((g, id) => ({
+      ...g,
+      id,
+      present: true,
+      seatX: g.x,
+      seatZ: g.z,
+      beers: 0,
+      buzz: 0,
+      sleepUntil: 0,
+      dropped: null,
+      wetAt: -20,
+      toastAt: -20,
+      lastDrop: -20,
+      splash: 0,
+      stand: false,
+      cool: 0,
+      order: null,
+      words: '',
+      until: 0,
+      glass: 0,
+    }))
+    this.helper = { x: -2.47, z: 3.71, yaw: Math.PI, leg: 0, step: 0, job: null }
+    this.hands = [null, null]
+    this.gestures = [null, null]
+    this.loose = []
+    this.slots = coasters.map((pos) => ({ ...pos, m: null }))
+    this.drops = []
+    this.splash = { hit: false }
+    this.pouring = -1
+    this.charge = this.hover = null
+    this.drinks = 0
+    this.penalties = 0
+    this.steady = 0
+    this.rested = false
+    this.recovery = null
+    this.silence = 0
+    this.pianoUsed = false
+    this.rapierUsed = false
+    this.notice = null
+    this.deck = []
+    this.cantus = null
+    this.encore = Infinity
+    this.needZero = false
+    this.songStreak = 0
+    this.score = 0
+    this.served = 0
+    this.soaked = 0
+    this.spilled = 0
+    this.sung = 0
+    this.asked = 0
+    this.streak = 0
+    this.longest = 0
+    this.medals = new Set()
+    this.delegated = 0
+    this.spawned = 0
+    this.lastCall = -1
+    this.intro = true
+    this.lostAt = Infinity
+  }
+  get freeReturns() {
+    // Keep the last grip open for any mug already sliding down a table.
+    return Math.max(0, returnLimit - this.dirty - Number(this.empties.some((e) => e.slide)))
+  }
+  // Time raises the pace. Fast deliveries introduce new requests sooner.
+  get pace() {
+    return 1 - Math.exp(-(this.t + Math.min(120, this.served * 3)) / 340)
+  }
+  get taps() {
+    const experience = Math.max(this.served, Math.floor(this.t / 21))
+    return drinks.filter((d) => d.after <= experience || (d.id === 'zero' && this.needZero))
+  }
+  get multiplier() {
+    return 1 + Math.min(4, Math.floor(this.combo / 3))
+  }
+  get spout() {
+    return recipes[this.tapKind]
+  }
+  get impairment() {
+    return this.t < this.steady ? 0 : Math.min(4, this.drinks)
+  }
+  get drinking() {
+    return !!this.eks?.active
+  }
+  get waiting() {
+    return this.people.filter((g) => g.order).sort((a, b) => a.order.end - b.order.end)
+  }
+  get aim() {
+    return target(this)
+  }
+  get clock() {
+    return this.lastClock ?? clockText(this.t)
+  }
+  note(text, seconds = 2, priority = 0) {
+    if (this.notice?.until > this.t && this.notice.priority > priority) return
+    this.notice = { text, until: this.t + seconds, priority }
+  }
+  say(g, words, duration = 3.35) {
+    g.words = words
+    g.until = this.t + duration
+    this.lastCall = g.id
+  }
+  request(g, kind) {
+    if (g.rank === 'filister') {
+      const story = pick(complaints)
+      this.story = { story, g, kind, at: this.t, part: 0, near: false, interrupted: false }
+      this.say(g, story[0], 3.7)
+    } else this.order(g, kind)
+  }
+  order(g, kind) {
+    if (g.sleepUntil > this.t || g.dropped) return
+    let limit = 58 - this.pace * 23
+    kind ||= this.director.recipe(this)
+    const soberOnly = g.buzz >= 2
+    if (soberOnly) this.needZero = true
+    const requested = soberOnly ? (kind === 'dark' ? 'dark' : 'light') : kind
+    if (soberOnly) kind = 'zero'
+    if (recipes[kind].base) limit += kind === 'milkBerry' ? 12 : 8
+    if (kind === 'blend') limit += 9
+    const head = (kind === 'light' || kind === 'dark') && this.director.foam(this, kind) ? pick(['tall', 'flat']) : null
+    this.introduced.add(kind)
+    g.order = { at: this.t, end: this.t + limit, limit, level: 0, seen: 0, kind, requested, soberOnly, head }
+    if (soberOnly) {
+      this.say(g, 'Fuksie, jeszcze jedno ' + recipes[requested].label.toLowerCase() + ' piwo, proszę… Czk!', 3.25)
+    } else this.say(g, requestLine(g, kind, this.spawned === 0 && g.id === 2 && kind === 'light'), 3.25)
+    this.effect('stuk', 0.43, g)
+  }
+  patienceChange(amount) {
+    if (amount < 0 && (this.t < this.grace || this.eks)) return
+    this.patience = clamp(this.patience + amount, 0, 100)
+    if (this.patience <= 0) {
+      this.penalty('Koniec cierpliwości!')
+      this.patience = 100
+      this.grace = this.t + 6
+    }
+  }
+  deadlines(dt) {
+    if (this.t >= 300 && !this.midnight) {
+      this.midnight = true
+      this.cheerUntil = this.t + 1.55
+      this.effect('perfect')
+      this.medals.add('Do rana')
+      this.say(this.people[0], 'Północ! Kto powiedział, że kończymy?', 3.1)
+      this.patienceChange(25)
+      this.note('Północ!  +25 cierpliwości', 2, 1)
+    }
+    const busy = this.cantus?.answer === null || this.cantus?.verse?.active || this.eks
+    if (busy) {
+      const offset = dt * (this.eks ? (this.eks.active ? 0.74 : 0.5) : 0.8)
+      if (this.eks && this.cantus) this.cantus.until += dt
+      if (this.story) this.story.at += dt
+      for (const g of this.people)
+        if (g.order) {
+          g.order.at += offset
+          g.order.end += offset
+        }
+      this.next += dt
+    }
+    const last = this.story
+    if (last && !busy) {
+      if (distance(this.p, last.g) < 3) last.near = true
+      if (last.near && !last.interrupted && distance(this.p, last.g) > 4) {
+        last.interrupted = true
+        this.say(last.g, 'Jeszcze nie skończyłem, fuksie!', 2.6)
+        last.at += 1.75
+      }
+      if (this.t - last.at > 7.5) {
+        this.story = null
+        this.order(last.g, last.kind)
+      } else if (!last.part && this.t - last.at > 3.74) {
+        last.part = 1
+        this.say(last.g, last.story[1], 3.7)
+      }
+    }
+    if (!busy) this.director.update(this)
+    for (const g of this.people) {
+      const o = g.order
+      if (!o) continue
+      // A caller keeps waving if the player was facing the tap. Once spotted,
+      // the face must be remembered until the first impatient reminder.
+      if (
+        o.seen < 1.4 &&
+        (this.visible ? this.visible.has(g.id) : distance(this.p, g) < 5) &&
+        Math.abs(this.p.z) < 6.7 &&
+        !acrossWall(this.p, g)
+      )
+        o.seen += dt
+      const urgency = (this.t - o.at) / o.limit
+      if (urgency > 0.7) this.patienceChange(-(busy ? dt * 0.2 : dt) * (0.6 + this.pace))
+      if (this.phase !== 'play') return
+      if (urgency >= 1) {
+        if (o.round) o.round.failed = true
+        g.expired = (g.expired || 0) + 1
+        this.clear(g)
+        this.say(g, remind(g, 3), 2.6)
+        this.combo = this.streak = 0
+        this.director.recover(this, 5, 'Przepadło zamówienie')
+        this.score = Math.max(0, this.score - 30)
+        this.patienceChange(-32)
+        this.note('Zamówienie przepadło  ·  −30 pkt', 1.45)
+      } else if (urgency > 0.77 && o.level < 2) {
+        o.level = 2
+        this.say(g, remind(g, 2), 3.5)
+        this.effect('stuk', 1, g)
+        o.knock = this.t + 1.9
+      } else if (urgency > 0.45 && o.level < 1) {
+        o.level = 1
+        this.say(g, remind(g, 1), 3)
+      } else if (!busy && o.level === 2 && this.t > o.knock) {
+        this.effect('stuk', 0.8, g)
+        o.knock = this.t + 2.35
+      }
+    }
+  }
+  clear(g) {
+    g.order = null
+    g.cool = this.t + (g.role === 'thirsty' ? 5 : 15)
+    if (this.helper.job?.g === g) startWash(this, 1)
+  }
+  penalty(reason) {
+    if (this.pouring >= 0 || this.charge || this.prep) {
+      this.pendingEks ||= reason
+      return
+    }
+    callEks(this, reason)
+  }
+  gulp(held = true) {
+    gulp(this, held)
+  }
+  chain(amount = 1) {
+    const previous = this.multiplier
+    this.combo += amount
+    this.bestChain = Math.max(this.bestChain, this.combo)
+    if (this.multiplier > previous) {
+      this.cheerUntil = this.t + 1.1
+      this.effect('flourish', this.multiplier)
+    }
+  }
+  startRound(available, host) {
+    // One table shares one deadline. Reserve enough space in the ticket row.
+    const groups = [
+      [0, 1, 2],
+      [3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16],
+    ]
+      .map((ids) => ids.map((id) => this.people[id]).filter((g) => available.includes(g) && g.role !== 'filister'))
+      .filter((group) => group.length >= 3)
+    if (!groups.length) return false
+    // Serve the table that just raised a toast, or its closest neighbours.
+    if (host) groups.sort((a, b) => distance(a[0], host) - distance(b[0], host))
+    const party = (host ? groups[0] : pick(groups)).slice(0, 3)
+    const limit = 57 - 13 * this.pace
+    const round = { left: party.length, failed: false }
+    for (const g of party) {
+      this.order(g, pick(['light', 'dark', 'light', 'zero']))
+      Object.assign(g.order, { round, end: this.t + limit, limit })
+    }
+    this.say(party[0], host ? 'A dla reszty stołu, fuksie?' : 'Fuksie! Dla całego stołu!', 3)
+    this.spawned += party.length
+    this.next = this.t + 14
+    return true
+  }
+  soak(g, deliberate = false) {
+    this.soaked++
+    g.wetAt = this.t
+    this.say(g, pick(['Motyla noga! Mój garnitur!', 'Fuksie! To był jedwab!', 'A kto to wypierze?!']), 3.1)
+    this.effect('laugh', 0.9)
+    this.combo = this.streak = 0
+    if (deliberate) this.penalty(g.rank === 'filister' ? 'Oblany filister!' : 'Oblany barwiarz!')
+    else {
+      this.patienceChange(-12)
+      this.note('Oblany gość!  −12 cierpliwości', 1.5)
+    }
+  }
+  serve(g, m, byHelper = false, hand = 0, perfect = false) {
+    const o = g.order
+    if (o?.soberOnly && alcoholic(m.kind) && !m.water && m.fill >= 0.66 && m.foam <= 0.19) {
+      if (o.round) o.round.failed = true
+      this.clear(g)
+      const duration = 0.19 + distance(this.p, g) * 0.085
+      g.toastAt = this.t
+      g.toastFrom = { x: this.p.x, z: this.p.z, yaw: this.p.yaw, hand, duration }
+      g.kind = m.kind
+      g.glass = this.t + duration + 1.04
+      // The glass lands on the aisle side, within reach of the broom.
+      g.dropped = {
+        x: g.seatX - 0.81 * Math.sin(g.look) + 0.49 * Math.cos(g.look),
+        z: g.seatZ - 0.81 * Math.cos(g.look) - 0.49 * Math.sin(g.look),
+      }
+      if (g.id < 3) g.dropped = { x: g.seatX, z: -3.56 }
+      g.dropped.litres = m.fill * 0.5
+      g.cool = g.sleepUntil = g.glass + 27
+      g.buzz = 0
+      this.combo = this.streak = 0
+      this.say(g, 'Chyba się na chwilę… zdrzemnę…', 2.4)
+      this.director.recover(this, 5, 'Rozbity kufel')
+      this.note('Zasnął! Następnym razem podaj 0,0%.', 2.8, 2)
+      return true
+    }
+    if (!o || ingredient(o) !== m.kind || m.water) {
+      this.say(
+        g,
+        !g.order
+          ? pick(['To chyba do sąsiada!', 'Fuksie, ja tylko śpiewam!'])
+          : 'Fuksie! Miało być ' + recipes[ingredient(o)].label.toLowerCase() + '!',
+        2.25,
+      )
+      this.effect('stuk', 0.35, g)
+      return false
+    }
+    if (m.fill < 0.66 || m.foam > 0.19) {
+      this.say(g, m.foam > 0.19 ? 'Poczekaj, aż piana opadnie!' : 'A gdzie druga połowa?', 2)
+      return false
+    }
+    const quick = g.order.level === 0
+    const long = !byHelper && distance(this.p, g) > passReach
+    if (long) this.longSlide = Math.max(this.longSlide, distance(this.p, g))
+    const foamBonus = o.head && m.head === o.head ? (perfect ? 50 : 25) : 0
+    const rescue = o.end - this.t <= 2
+    const round = o.round
+    const bonus = round && --round.left === 0 && !round.failed
+    if (bonus) {
+      this.rounds++
+      this.cheerUntil = this.t + 2
+      this.medals.add('Cały stół!')
+    }
+    if (rescue) {
+      this.slowUntil = this.t + 0.27
+      this.saves++
+      this.effect('perfect')
+    }
+    this.clear(g)
+    g.kind = o.kind
+    const source = byHelper ? this.helper : this.p
+    g.toastFrom = {
+      x: source.x,
+      z: source.z,
+      yaw: byHelper ? Math.PI - source.yaw : source.yaw,
+      hand,
+      perfect,
+      long,
+      duration: 0.19 + distance(source, g) * 0.085,
+    }
+    g.toastAt = this.t
+    g.beers++
+    g.buzz = alcoholic(g.kind) ? Math.min(2, g.buzz + 1) : 0
+    if (g.buzz === 2) this.needZero = true
+    g.glass = this.t + 6.6
+    g.cool = Math.max(g.cool, g.glass + 0.4)
+    this.served++
+    this.director.delivered(this, g, byHelper, bonus, o, perfect, m)
+    this.chain(1 + (long || rescue ? 1 : 0))
+    this.streak++
+    const points =
+      (100 +
+        (bonus ? 400 : 0) +
+        (rescue ? 150 : 0) +
+        (recipes[o.kind].base ? 100 : 0) +
+        foamBonus +
+        (perfect ? 50 : 0) +
+        (m.perfect ? 25 : 0) +
+        (quick ? 50 : 0) +
+        (long ? 50 : 0)) *
+      this.multiplier
+    this.score += points
+    this.patienceChange(perfect ? 14 : 9)
+    if (!this.waiting.length && Number.isFinite(this.next)) this.next = Math.min(this.next, this.t + 2.35)
+    this.longest = Math.max(this.streak, this.longest)
+    if (perfect && m.perfect) this.medals.add('Podwójnie w punkt')
+    if (foamBonus) this.medals.add('Piana na życzenie')
+    if (this.streak >= 8) this.medals.add('Suum cuique')
+    if (byHelper && ++this.delegated >= 5) this.medals.add('Zgrany duet')
+    const praise = o.head === 'tall' ? 'Piana jak marzenie!' : 'Ani śladu piany! Dziękuję!'
+    this.say(g, o.soberOnly ? 'Dziękuję za zerówkę, fuksie!' : foamBonus ? praise : cheers(g, g.kind, perfect), 1.85)
+    this.note(
+      '+' +
+        points +
+        (foamBonus ? '  ·  ★ Piana' : '') +
+        (bonus
+          ? '  ·  Cały stół!'
+          : rescue
+            ? '  ·  W ostatniej chwili!'
+            : long
+              ? '  ·  Z dystansu!'
+              : perfect && m.perfect
+                ? '  ·  Podwójnie w punkt!'
+                : perfect
+                  ? '  ·  W punkt!'
+                  : ''),
+      1.18,
+    )
+    this.effect('toast', 0.7, g)
+    if (perfect) this.effect('perfect')
+    return true
+  }
+  beginSong() {
+    requestPage(this)
+  }
+  answer(page) {
+    answerPage(this, page)
+  }
+  get book() {
+    return this.cantus?.misplaced && !this.cantus.consulted ? borrowedBook : tableBook
+  }
+  breakGlass(pos, kind) {
+    this.broken++
+    // A full glass leaves one obstruction. Sweeping also clears the beer beneath it.
+    const mark = floorMark(pos, this.t)
+    if (kind) mark.kind = kind
+    this.shards.push(mark)
+    this.note('Motyla noga! Pozamiataj szkło.', 2.1)
+    this.effect('crash')
+  }
+  clearFloor(mark) {
+    // Both fuksy may finish sweeping the same glass on the same tick.
+    const marks = mark.spill ? this.puddles : this.shards
+    const index = marks.indexOf(mark)
+    if (index < 0) return false
+    marks.splice(index, 1)
+    if (!mark.spill) this.clean++
+    this.effect('toast', 0.34)
+    return true
+  }
+  collect(item) {
+    collect(this, item)
+  }
+  glassware() {
+    returnGlasses(this)
+  }
+  startBlock() {
+    if (this.block || this.roamer || this.cantus || this.eks) return false
+    // These pairs sit opposite each other across the two central aisles.
+    const options = [
+      [-2, 4, 7],
+      [2, 8, 13],
+      [-2, 6, 11],
+      [2, 12, 15],
+    ]
+    const choices = options.filter(([x, i, j]) => {
+      const a = this.people[i],
+        b = this.people[j]
+      return (
+        aisleClear(this, -x) &&
+        aisleClear(this, x) &&
+        a.sleepUntil <= this.t &&
+        b.sleepUntil <= this.t &&
+        !a.order &&
+        !b.order &&
+        !a.glass &&
+        !b.glass &&
+        distance(this.p, { x, z: a.z }) > 2.25
+      )
+    })
+    if (!choices.length) return false
+    // Prefer the two filistrzy who remember a different version of the verse.
+    const seniors = choices.filter(([, a, b]) => this.people[a].rank === 'filister' && this.people[b].rank === 'filister')
+    const [x, i, j] = pick(seniors.length ? seniors : choices),
+      pair = [this.people[i], this.people[j]]
+    this.block = { at: this.t, until: this.t + 7 + 3 * this.pace, pair, x }
+    for (const g of pair) g.blocking = true
+    this.say(
+      pair[0],
+      seniors.length
+        ? 'Dawniej śpiewało się to zupełnie inaczej!'
+        : pick(['Ależ ta zwrotka była druga!', 'Fuksie, daj mi wyjaśnić…', 'Nie tak się śpiewa basem!']),
+      2.2,
+    )
+    this.note('Przejście zajęte! Idź za strzałkami.', 2.4)
+    return true
+  }
+  traffic() {
+    if (!this.block) return
+    const { at, until, x, pair } = this.block
+    if (!aisleClear(this, -x)) this.block.until = Math.min(until, this.t + 0.6)
+    if (!this.block.replied && this.t >= at + 2.3 && !this.eks && !this.cantus) {
+      this.block.replied = true
+      if (this.lastCall === pair[0].id)
+        this.say(pair[1], pair[1].rank === 'filister' ? 'I znacznie lepiej!' : 'To może jeszcze raz od początku?', 2)
+    }
+    let u = clamp(Math.min((this.t - at - 1) / 0.62, (until - this.t) / 0.64))
+    u = u * u * (3 - 2 * u)
+    for (const [index, g] of pair.entries()) {
+      g.x = g.seatX + (x + (index ? 1 : -1) * 0.39 - g.seatX) * u
+      g.blocking = this.t < until
+      g.debate = (index ? -1 : 1) * u
+    }
+    if (this.t >= until) this.block = null
+  }
+  get activePour() {
+    return pourWindow(this)
+  }
+  finishPour() {
+    finishTap(this)
+  }
+  get shot() {
+    if (!this.charge) return null
+    const { obj, at } = this.charge
+    const d = distance(this.p, obj)
+    const power = clamp((this.t - at) / 1.08)
+    const center = 0.34 + 0.375 * clamp(d / 5.65)
+    const width = 0.235 - 0.05 * clamp(d / passReach)
+    const error = power - center
+    return {
+      power,
+      center,
+      width,
+      error,
+      gold: 0.065,
+      perfect: Math.abs(error) <= 0.065,
+      inRange: obj.present && d <= reachFor(this.p, obj) + 0.18 && !acrossWall(this.p, obj),
+    }
+  }
+  release() {
+    if (this.eks?.active) this.gulp(false)
+    this.pouring = -1
+    this.recovery = this.charge = null
+  }
+  // Release input is distinct from cancellation on blur, pause or a penalty.
+  lift() {
+    if (this.pouring >= 0) {
+      this.finishPour()
+      return
+    }
+    if (this.recovery) this.release()
+    if (!this.charge) return
+    const { obj: g, hand } = this.charge,
+      shot = this.shot
+    this.charge = null
+    if (!shot.inRange || !this.hands[hand] || this.phase !== 'play' || this.drinking) return
+    if (shot.error < -shot.width) {
+      this.note('Przytrzymaj dłużej. Puść na zielonym!', 1.15)
+      return
+    }
+    const beer = this.hands[hand]
+    if (shot.error > shot.width && ingredient(g.order) === beer.kind) {
+      this.spilled += beer.fill * 0.5
+      if (this.freeReturns) this.dirty++
+      else leaveEmpty(this, g)
+      g.wetKind = beer.kind
+      this.soak(g, true)
+    } else if (!this.serve(g, beer, false, hand, shot.perfect)) return
+    this.hands[hand] = null
+    this.gestures[hand] = { kind: 'serve', at: this.t }
+  }
+  useSlot(slot) {
+    if (!this.slots.includes(slot) || distance(this.p, slot) > slot.reach) return
+    const taking = !!slot.m
+    const hand = taking ? this.hands.indexOf(null) : storageHand(this)
+    if (hand < 0) {
+      this.note(slotHint(this, slot, ''), 1.15)
+      return
+    }
+    const mug = taking ? slot.m : this.hands[hand]
+    if (taking) {
+      this.hands[hand] = mug
+      slot.m = null
+    } else {
+      // A resting glass has no inherited slosh when picked up later.
+      mug.sx = mug.sz = mug.dx = mug.dz = mug.trail = 0
+      this.hands[hand] = null
+      slot.m = mug
+    }
+    this.storage = { taking, until: this.t + 2.2 }
+    this.gestures[hand] = { kind: 'set', at: this.t }
+    this.p.goal = Math.atan2(slot.x - this.p.x, this.p.z - slot.z)
+    this.effect(taking ? 'toast' : 'stuk', 0.42, slot)
+    this.note(
+      recipes[mug.kind].label + (taking ? ' · W ręku' : ' · Na blacie') + '  ' + this.slots.filter((s) => s.m).length + '/4',
+      0.87,
+    )
+  }
+  use(aim = this.aim) {
+    if (this.cantus?.verse?.active && !this.eks) return
+    if (this.eks && (this.eks.active || aim?.type !== 'sweep')) {
+      this.gulp()
+      return
+    }
+    if (this.prep) return
+    if (this.phase !== 'play' || this.drinking || this.charge || this.pouring !== -1 || this.recovery) return
+    if (!aim) {
+      this.note('Podejdź bliżej.', 0.9)
+      return
+    }
+    const { type, obj: g } = aim
+    if (type === 'slot') {
+      this.useSlot(g)
+      return
+    }
+    if (type === 'empty' && !g.slide) {
+      this.collect(g)
+      return
+    }
+    if (type === 'sweep') {
+      if (distance(this.p, g) > 1.65 || acrossWall(this.p, g)) return
+      this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
+      this.p.dashUntil = 0
+      this.p.intendedX = this.p.intendedZ = 0
+      this.p.vx = this.p.vz = this.p.speed = 0
+      this.notice = null
+      this.recovery = { ...aim, at: this.t, total: g.spill ? 0.68 : 0.85 }
+      return
+    }
+    if (type === 'tap') {
+      startTap(this, g)
+      return
+    }
+    if (type === 'book') {
+      consult(this)
+      return
+    }
+    if (type === 'helper' && this.dirty && !this.helper.job) {
+      startWash(this, this.dirty)
+      this.dirty = 0
+      return
+    }
+    const customer = type === 'helper' ? this.waiting.find((a) => drinkHand(this.hands, a.order, true) >= 0) : g
+    let i = drinkHand(this.hands, customer?.order)
+    if (i < 0) i = riskyHand(this.hands, customer?.order)
+    if (i < 0 && type === 'person' && this.hands.some(Boolean)) return
+    if (i < 0) i = this.hands.findIndex(Boolean)
+    const m = this.hands[i]
+    if (type === 'person') {
+      if (m) {
+        if (this.story?.g === g) {
+          this.say(g, 'Nie przerywaj! Jeszcze nie skończyłem.', 2)
+          return
+        }
+        this.charge = { ...aim, hand: i, at: this.t }
+        this.notice = null
+      } else if (g.order) this.say(g, recipes[g.order.requested].label + ' poproszę!', 1.65)
+      else this.say(g, 'Nie, dziękuję.', 1.4)
+    } else if (type === 'helper' && m) {
+      if (this.helper.job || !customer) {
+        this.note('Teraz nie mogę!', 1.4)
+        return
+      }
+      this.hands[i] = null
+      this.helper.job = { g: customer, m }
+      this.gestures[i] = { kind: 'pass', at: this.t }
+      this.note('Zaniosę za ciebie!', 1.4)
+    } else if (type === 'loose' && this.hands.includes(null)) {
+      this.hands[this.hands.indexOf(null)] = g.m
+      this.loose.splice(this.loose.indexOf(g), 1)
+    } else if (type === 'sink' || type === 'sofa') {
+      if (type === 'sofa' && (this.rested || !this.drinks)) {
+        this.note(this.rested ? 'Koniec drzemki na dziś.' : 'Jeszcze się trzymasz.', 1.5)
+        return
+      }
+      const wash = type === 'sink' && (this.dirty || this.hands.some(Boolean))
+      this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
+      this.recovery = { ...aim, at: this.t, wash, total: type === 'sofa' ? 20 : wash ? 1.05 + this.dirty * 0.14 : 8 }
+    } else if (type === 'piano' && !this.pianoUsed && !this.cantus) {
+      this.pianoUsed = true
+      this.silence = this.t + 10
+      this.encore = this.silence
+      this.note('Cantus! Chwila spokoju.', 2, 1)
+    } else if (type === 'rapier' && !this.rapierUsed) {
+      this.rapierUsed = true
+      this.silence = this.t + 4.4
+      this.freeze = this.silence
+      this.say(this.people[0], 'Fuksie… odłóż to.', 4.35)
+      this.medals.add('Magister paucandi')
+      this.effect('stuk', 1)
+    }
+  }
+  discard(kind, i = this.hands[0] ? 0 : 1) {
+    const m = this.hands[i]
+    if (!m || this.phase !== 'play' || this.eks) return
+    if (kind === 'set' && this.p.x < -3.12 && this.p.z > 7.3) {
+      const nearby = this.slots.filter((slot) => distance(this.p, slot) <= slot.reach)
+      if (nearby.length) {
+        const empty = nearby.filter((slot) => !slot.m).sort((a, b) => distance(this.p, a) - distance(this.p, b))
+        if (empty.length) this.use({ type: 'slot', obj: empty.includes(this.hover) ? this.hover : empty[0] })
+        else this.note(this.slots.every((s) => s.m) ? 'Blat pełny · 4/4' : 'Podejdź do wolnej podstawki.', 1.2)
+        return
+      }
+    }
+    if ((kind === 'throw' || kind === 'drink') && m.fill > 0 && !this.freeReturns) {
+      this.note('Najpierw oddaj puste kufle.', 1.3)
+      return
+    }
+    this.release()
+    this.gestures[i] = { kind, at: this.t }
+    if (kind === 'throw' && m.fill > 0) {
+      this.dirty++
+      spray(this, i, m.fill, Math.sin(this.p.yaw), -Math.cos(this.p.yaw), 6.55, true)
+      if (!m.water) this.spilled += m.fill * 0.5
+      this.effect('nalewanie', 0.72)
+    } else if (kind === 'drink' && m.fill > 0) {
+      this.dirty++
+      if (!m.water) this.penalty('Na zdrowie!')
+    } else {
+      const pos = restingPlace(this.p)
+      if (this.p.speed > 4.5 || this.p.pitch < -0.98) {
+        if (!m.water) this.spilled += m.fill * 0.5
+        this.breakGlass(this.p)
+      } else {
+        this.loose.push({ ...pos, m })
+        if (this.loose.length > 10) this.loose.shift()
+        this.effect('stuk', 0.37)
+      }
+    }
+    this.hands[i] = null
+  }
+  tick(dt, input = empty()) {
+    if (this.phase === 'fall') {
+      this.t += dt
+      if (this.t >= this.lostAt + 0.65 && this.t - dt < this.lostAt + 0.65) this.effect('stuk', 1)
+      if (this.t >= this.lostAt + 1.2) this.phase = 'lost'
+      return
+    }
+    if (this.phase !== 'play') return
+    this.t += dt
+    if (this.notice?.until <= this.t) this.notice = null
+    if (this.t >= this.splash.until || !this.splash.until) this.splash = { hit: false, until: this.t + 1.28 }
+    this.ambience = clamp(this.t / 305)
+    if (this.pendingEks && !this.charge && this.pouring < 0 && !this.prep) {
+      callEks(this, this.pendingEks)
+      this.pendingEks = null
+    }
+    tickEks(this, dt)
+    if (this.phase !== 'play') return
+    this.deadlines(dt)
+    if (this.phase !== 'play') return
+    runHelper(this, dt)
+    this.glassware()
+    this.traffic()
+    updateRoaming(this, dt)
+    filling(this, dt)
+    if (this.charge) {
+      const shot = this.shot
+      if (!shot.inRange) {
+        this.release()
+        this.note('Za daleko!', 0.76)
+      } else if (!this.charge.cued && shot.error >= -shot.width) {
+        this.charge.cued = true
+        this.effect('ready')
+      }
+    }
+    const rest = this.recovery
+    if (rest) {
+      // Holding the broom pins the player, even if a thumb or movement key
+      // is still pressed against the obstruction. Release to cancel.
+      if (rest.type === 'sweep') input = empty()
+      if (distance(this.p, rest.obj) > (rest.obj.reach || 1.8) || input.x || input.forward) this.release()
+      else if (this.t - rest.at >= rest.total) {
+        if (rest.type === 'sweep') {
+          if (this.clearFloor(rest.obj)) this.note(rest.obj.spill ? 'Droga wolna!' : 'Pozamiatane!  +1 zapasowy kufel', 1.45)
+        } else if (rest.wash) {
+          // A sink also lets you recover from two obsolete or partial orders.
+          let washed = this.dirty
+          this.dirty = 0
+          if (!washed) {
+            const needed = prepPlan(this)
+            for (const [i, m] of this.hands.entries()) {
+              if (!m || needed.some((r) => r.hand === i)) continue
+              this.spilled += m.fill * 0.5
+              this.hands[i] = null
+              washed++
+            }
+          }
+          this.clean += washed
+          this.note(washed ? 'Czyste kufle  +' + washed : 'Te kufle czekają na podanie!', 1.25)
+          this.effect('toast', 0.4)
+        } else if (rest.type === 'sofa') {
+          this.drinks = Math.max(0, this.drinks - 1)
+          this.rested = true
+          this.note('Jak nowy!  −1 eks', 2)
+        } else {
+          this.steady = this.t + 21
+          this.note('Ręce już nie drżą.', 2)
+        }
+        this.release()
+      }
+    }
+    walk(this, this.drinking || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input, dt)
+    droplets(this, dt)
+    if (this.phase !== 'play') return
+    if (!this.eks) tickPage(this)
+    for (const g of this.people)
+      g.stand =
+        g.sleepUntil > this.t
+          ? false
+          : !!g.blocking ||
+            this.t - g.wetAt < 2.1 ||
+            g.order?.level === 2 ||
+            (this.freeze > this.t && g.role === 'olderman') ||
+            this.t < this.ovationUntil ||
+            (this.singingUntil > this.t && g.id % 3 === 0)
+  }
+}

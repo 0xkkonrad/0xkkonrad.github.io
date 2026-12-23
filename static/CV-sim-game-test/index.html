@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#091919" />
+    <title>Charny Convent</title>
+    <link rel="icon" href="./assets/dekiel.svg" type="image/svg+xml" />
+    <link rel="preload" as="font" href="./assets/limelight.woff2" crossorigin />
+    <link rel="preload" as="font" href="./assets/jost.woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./menu.css" />
+    <link rel="stylesheet" href="./recipes.css" />
+    <link rel="stylesheet" href="./rush.css" />
+    <link rel="stylesheet" href="./verse.css" />
+    <link rel="stylesheet" href="./postcards.css" />
+  </head>
+  <body data-view="menu">
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="beer" viewBox="0 0 24 24">
+        <path
+          d="M4 10v10q0 2 2 2h9q2 0 2-2V9m0 1h3q2 0 2 2v3q0 2-2 2h-3M8 13v5m5-5v5M5 10c-4 0-4-6 0-6q1-4 6-1 4-2 5 2c5 0 4 5 1 5h-6q-1 3-3 0Z"
+        />
+      </symbol>
+      <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14" /></symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m-6 0 6-6" /></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></symbol>
+      <symbol id="bars" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="4" /></symbol>
+      <symbol id="bookIcon" viewBox="0 0 24 24">
+        <path d="M12 6C8 3 4 4 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 2v14M5 8h4m-4 4h4m6-4h4m-4 4h4" />
+      </symbol>
+      <symbol id="keysIcon" viewBox="0 0 24 24">
+        <path d="M2 5h20v14H2zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8" />
+      </symbol>
+      <symbol id="albumIcon" viewBox="0 0 24 24">
+        <path d="M4 5 2 19l16 2M7 3h15v15H7zM7 13l4-4 4 4 3-3 4 4" />
+        <circle cx="17.5" cy="7" r="1" />
+      </symbol>
+      <symbol id="nextIcon" viewBox="0 0 24 24"><path d="M2 12h19M14 5l7 7-7 7" /></symbol>
+    </svg>
+    <canvas id="world" aria-hidden="true"></canvas>
+    <main>
+      <section id="home">
+        <div class="poster">
+          <div class="crown" aria-hidden="true"><img src="./assets/dekiel.svg" alt="" /></div>
+          <h1>Charny <span>Convent</span></h1>
+          <div class="signature" aria-hidden="true"><i></i></div>
+          <nav aria-label="Menu główne">
+            <button id="play" disabled>
+              Graj<svg><use href="#nextIcon" /></svg>
+            </button>
+            <button id="tips">
+              <svg><use href="#bookIcon" /></svg>Poradnik
+            </button>
+            <button id="rules">
+              <svg><use href="#keysIcon" /></svg>Sterowanie
+            </button>
+            <button id="album">
+              <svg><use href="#albumIcon" /></svg>Pocztówki
+            </button>
+          </nav>
+        </div>
+        <div id="record" hidden></div>
+      </section>
+      <section id="hud" hidden>
+        <div id="pocket">
+          <div class="clock"><time></time><span id="drinks"></span></div>
+          <div id="mood" role="meter" aria-label="Cierpliwość sali" aria-valuemin="0" aria-valuemax="100">
+            <span>Cierpliwość</span>
+            <div><i></i></div>
+          </div>
+          <div id="stock"></div>
+        </div>
+        <div id="tickets" aria-label="Zamówienia"></div>
+        <div id="chain" hidden></div>
+        <div id="run" hidden><strong></strong><span></span></div>
+        <div id="tags"></div>
+        <div id="way" hidden><span>➤</span><strong></strong></div>
+        <div id="pagina" hidden>
+          <button id="number"><strong>Pagina!</strong><span></span><b></b></button><i></i>
+        </div>
+        <div id="digits" hidden></div>
+        <section id="volume" hidden>
+          <div class="binding">
+            <h2>Śpiewnik</h2>
+            <small>Warszawa · 2010</small>
+            <p id="query"></p>
+            <div class="leaves"></div>
+            <div class="pageTabs"></div>
+            <button id="closeBook">Zamknij i wróć na salę</button>
+          </div>
+        </section>
+        <section id="rhythm" hidden>
+          <div id="heckle" hidden></div>
+          <div class="tempo">
+            <div class="eksHeading">
+              <h2>Eks!</h2>
+              <strong id="beatCue"></strong>
+              <span id="swallows"></span>
+            </div>
+            <div id="tiltGauge" aria-hidden="true">
+              <span id="tiltTarget"></span>
+              <i id="tiltNeedle"></i>
+            </div>
+            <div class="eksGrip">
+              <span id="beatHelp"></span>
+              <button id="gulp" aria-label="Przechyl kufel"></button>
+            </div>
+          </div>
+        </section>
+        <div id="aim" hidden></div>
+        <div id="meter" hidden>
+          <div class="action"><span id="doing"></span><span id="headHint" hidden></span></div>
+          <div id="power"><i id="otherZone" hidden></i><i id="zone"></i> <i id="foamMark" hidden></i><b id="needle"></b></div>
+          <strong id="prompt"></strong>
+        </div>
+        <div id="call"></div>
+        <div id="hint"></div>
+        <div id="notice" role="status"></div>
+        <div id="touch">
+          <div id="stick" hidden><i></i></div>
+          <button id="use">Użyj</button>
+        </div>
+      </section>
+      <section
+        id="alertScreen"
+        hidden
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="eventName"
+        aria-describedby="eventHelp"
+      >
+        <div class="broadside">
+          <div class="seal" aria-hidden="true">
+            <svg viewBox="0 0 80 68" class="tankard">
+              <path d="M18 21v36l5 4h27l4-4V21m0 7h8q9 0 9 9t-6 13l-11 3M28 34v16m8-16v16m8-16v16" />
+              <path d="M18 28q-11-3-6-12t13-5q9-14 20-3 15-4 16 8t-9 12H38v6q-5 7-9 0v-6z" fill="currentColor" />
+            </svg>
+            <svg viewBox="0 0 80 68" class="songbook">
+              <path d="M39 59Q27 51 9 52V18l7 1m48 0 7-1v34q-18-1-32 7Z" />
+              <path d="M40 56Q30 46 16 44V12q14 1 24 11 10-10 24-11v32q-14 2-24 12Zm0-33v33" />
+              <path d="M24 24l8 4m-8 3 8 4m16-7 8-4m-8 11 8-4" />
+            </svg>
+          </div>
+          <h2 id="eventName"></h2>
+          <strong id="eventSubject"></strong>
+          <span id="pageTime" hidden></span>
+          <p id="eventHelp"></p>
+          <button id="acknowledge">Ruszam<kbd>Enter</kbd></button>
+        </div>
+      </section>
+      <section id="ending" hidden></section>
+      <div id="tools">
+        <button id="audio" aria-label="Wycisz" title="Dźwięk (M)" class="round">
+          <svg><use href="#sound" /></svg>
+        </button>
+        <button id="screen" aria-label="Pełny ekran" title="Pełny ekran (F)" class="round">
+          <svg><use href="#expand" /></svg>
+        </button>
+        <button id="pause" aria-label="Pauza" title="Pauza (Esc)" class="round" hidden>
+          <svg><use href="#bars" /></svg>
+        </button>
+      </div>
+      <div id="problem" role="alert" hidden></div>
+    </main>
+    <dialog id="dialog" aria-labelledby="modalHeading"></dialog>
+    <noscript>Włącz JavaScript, aby zagrać.</noscript>
+    <script type="module" src="./game.js"></script>
+  </body>
+</html>

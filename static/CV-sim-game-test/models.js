@@ -1,0 +1,800 @@
+import * as T from './vendor/three.module.min.js'
+import { affiliation, colours, bandColours, isFilister } from './regalia.mjs'
+
+export const PI = Math.PI
+export const gold = 0xe7ac53,
+  silver = 0xb9cbd2,
+  black = 0x12141d
+export const welecja = colours.welecja
+export const sides = [-1, 1]
+
+export function put(parent, obj, x = 0, y = 0, z = 0) {
+  obj.position.set(x, y, z)
+  parent.add(obj)
+  return obj
+}
+export const group = (p, ...xyz) => put(p, new T.Group(), ...xyz)
+// Flat facets share a lighting value. Compute the warm key, rim, fill and
+// distance haze at each vertex so the fragment shader only writes a colour.
+// Direct draws use the screen transfer curve. The double-vision pass needs linear colours.
+export const screenPass = { value: true }
+// Late candlelight warms skin and wood without obscuring the tricolours.
+export const candlelight = { value: new T.Vector3(1, 1, 1) }
+const matte = new T.ShaderMaterial({
+  uniforms: { screenPass, candlelight },
+  vertexColors: true,
+  vertexShader: `
+    varying vec3 lit;
+    uniform bool screenPass;
+    uniform vec3 candlelight;
+    void main() {
+      vec4 mv=modelViewMatrix*vec4(position,1.);
+      vec3 n=normalize(normalMatrix*normal);
+      vec3 key=mat3(viewMatrix)*vec3(.465,.814,.349);
+      vec3 rim=mat3(viewMatrix)*vec3(-.514,.514,-.686);
+      float sky=dot(n,viewMatrix[1].xyz)*.5+.5;
+      vec3 tone=mix(vec3(.166,.117,.15),vec3(.385,.342,.257),sky);
+      tone+=max(dot(n,key),0.)*vec3(.47,.329,.212);
+      tone+=max(dot(n,rim),0.)*vec3(.352,.2,.086);
+      tone+=max(dot(n,vec3(-.19,.25,.95)),0.)*vec3(.214,.142,.08);
+      float fog=smoothstep(6.,22.,-mv.z);
+      lit=mix(color*tone*candlelight,vec3(.022,.018,.024),fog*.74);
+      if(screenPass){
+        vec3 a=sqrt(lit);
+        lit=max(vec3(0.),a*.662+sqrt(a)*.684-sqrt(sqrt(a))*.323-.022*lit);
+      }
+      gl_Position=projectionMatrix*mv;
+    }`,
+  fragmentShader: `
+    varying vec3 lit;
+    void main(){
+      gl_FragColor=vec4(lit,1.);
+    }`,
+})
+const unitBox = new T.BoxGeometry()
+const unitBall = new T.IcosahedronGeometry(1, 0)
+const unitRound = new T.DodecahedronGeometry(1, 0)
+const fleck = new T.OctahedronGeometry(1)
+function shape(p, geometry, color, x, y, z, w = 1, h = 1, d = 1) {
+  const mesh = put(p, new T.Mesh(geometry, matte), x, y, z)
+  mesh.scale.set(w, h, d)
+  mesh.userData.tint = new T.Color(color)
+  return mesh
+}
+export const box = (p, c, x, y, z, w, h, d) => shape(p, unitBox, c, x, y, z, w, h, d)
+export const ball = (p, c, x, y, z, w, h = w, d = w, round = false) =>
+  shape(p, Math.max(w, h, d) < 0.068 ? fleck : round ? unitRound : unitBall, c, x, y, z, w, h, d)
+export const cyl = (p, c, x, y, z, rt, rb, h, n = 12) =>
+  shape(p, new T.CylinderGeometry(rt, rb, h, Math.max(4, Math.ceil(n * 0.65))), c, x, y, z)
+export function rod(p, c, a, b, r, r2 = r, n = 8) {
+  const from = new T.Vector3(...a),
+    to = new T.Vector3(...b)
+  const mid = from.clone().lerp(to, 0.5)
+  const mesh = cyl(p, c, ...mid.toArray(), r2, r, from.distanceTo(to), n)
+  mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), to.sub(from).normalize())
+  return mesh
+}
+export function line(p, c, points, r, n = 5) {
+  const curve = new T.CatmullRomCurve3(points.map((a) => new T.Vector3(...a)))
+  return shape(p, new T.TubeGeometry(curve, Math.min(n, 10), r * 1.14, 3), c, 0, 0, 0)
+}
+export function panel(p, c, ...points) {
+  const pos = []
+  for (let i = 2; i < points.length; i++) pos.push(...points[0], ...points[i - 1], ...points[i])
+  // A banner or folded collar can be seen from either side.
+  for (let i = pos.length - 3; i >= 0; i -= 3) pos.push(pos[i], pos[i + 1], pos[i + 2])
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  return shape(p, geo, c, 0, 0, 0)
+}
+// Merge once in the local coordinates of each rigid part. Keep joints, lights,
+// transparent layers and texture planes independent.
+export function bake(root) {
+  root.updateWorldMatrix(true, true)
+  const inverse = root.matrixWorld.clone().invert()
+  const pos = [],
+    rgb = [],
+    remove = []
+  const v = new T.Vector3()
+  root.traverse((o) => {
+    if (!o.userData.tint) return
+    const m = inverse.clone().multiply(o.matrixWorld)
+    const {
+      index,
+      attributes: { position },
+    } = o.geometry
+    const { r, g, b } = o.userData.tint
+    for (let i = 0; i < (index?.count ?? position.count); i++) {
+      v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(m)
+      pos.push(v.x, v.y, v.z)
+      rgb.push(r, g, b)
+    }
+    remove.push(o)
+  })
+  for (const o of remove) {
+    let a = o.parent
+    o.removeFromParent()
+    while (a !== root && a.isGroup && !a.children.length) {
+      const parent = a.parent
+      a.removeFromParent()
+      a = parent
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  geo.computeVertexNormals()
+  return put(root, new T.Mesh(geo, matte))
+}
+
+// Flat embroidery only needs a strip on the crown.
+function stitch(p, c, points, width, segments) {
+  const path = new T.CatmullRomCurve3(points.map((point) => new T.Vector3(...point)))
+  const data = []
+  let last
+  for (let i = 0; i <= segments; i++) {
+    const point = path.getPoint(i / segments),
+      tangent = path.getTangent(i / segments)
+    const edge = new T.Vector3(tangent.z, 0, -tangent.x).multiplyScalar(width)
+    const left = point.clone().sub(edge),
+      right = point.add(edge)
+    if (last)
+      data.push(
+        ...last.left.toArray(),
+        ...left.toArray(),
+        ...right.toArray(),
+        ...last.left.toArray(),
+        ...right.toArray(),
+        ...last.right.toArray(),
+      )
+    last = { left, right }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(data, 3))
+  shape(p, geo, c, 0, 0, 0)
+}
+export function dekiel(p, kind, x, y, z, distant = false) {
+  const cap = group(p, x, y, z)
+  const [c, middle, bottom] = colours[kind]
+  // Short lacquered peak, cord, tricolour otok and a flat cloth crown.
+  const peak = group(cap, 0, -0.013, 0.216)
+  peak.rotation.x = 0.21
+  if (distant) {
+    // At 30-60 pixels across, the otok is three continuous strips.
+    // Keep the rosette visible even from the far side of the table.
+    cyl(peak, 0x12141d, 0, 0, 0, 0.212, 0.21, 0.021, 13).scale.z = 0.59
+    for (const [colour, y, r, h] of [
+      [bottom, 0.008, 0.26, 0.06],
+      [middle, 0.054, 0.264, 0.036],
+    ]) {
+      shape(cap, new T.CylinderGeometry(r, r, h, 10, 1, true), colour, 0, y, 0)
+    }
+    cyl(cap, c, 0, 0.125, -0.004, 0.276, 0.285, 0.118, 15)
+  } else {
+    cyl(peak, 0x090b14, 0, 0, 0, 0.212, 0.21, 0.019, 20).scale.z = 0.59
+    cyl(peak, 0x282833, 0, 0.01, 0, 0.204, 0.212, 0.009, 20).scale.z = 0.59
+    cyl(cap, bottom, 0, 0.008, 0, 0.262, 0.256, 0.052, 24)
+    cyl(cap, middle, 0, 0.049, 0, 0.269, 0.268, 0.03, 24)
+    cyl(cap, c, 0, 0.104, -0.004, 0.289, 0.268, 0.081, 24)
+    cyl(cap, c, 0, 0.156, -0.004, 0.256, 0.289, 0.032, 24)
+    cyl(cap, c, 0, 0.177, -0.004, 0.185, 0.257, 0.012, 24)
+    if (kind !== 'fuks') cyl(cap, silver, 0, 0.171, -0.004, 0.258, 0.262, 0.006, 24)
+  }
+  if (kind === 'welecja') {
+    for (let i = 0; i < 6; i++) {
+      const petal = group(cap, 0, 0.186, -0.004)
+      petal.rotation.y = (i * PI) / 3
+      stitch(
+        petal,
+        0xfff9db,
+        [
+          [0, 0, 0.008],
+          [0.033, 0, 0.088],
+          [0.029, 0, 0.145],
+          [0, 0, 0.163],
+          [-0.029, 0, 0.145],
+          [-0.033, 0, 0.088],
+          [0, 0, 0.008],
+        ],
+        distant ? 0.01 : 0.008,
+        distant ? 6 : 12,
+      )
+    }
+  }
+  if (kind === 'polonia' || kind === 'arkonia') {
+    // Polonia's two six-point stars share their tips. Arkonia uses a heptagram.
+    const count = kind === 'polonia' ? 6 : 7
+    const tip = (i) => [0.197 * Math.sin((2 * PI * i) / count), 0, 0.197 * Math.cos((2 * PI * i) / count)]
+    const crown = group(cap, 0, 0.187, -0.004)
+    for (let i = 0; i < count; i++) {
+      const a = tip(i),
+        b = tip(i + 2)
+      stitch(crown, 0xfffdfa, [a, b], 0.008, 1)
+      if (kind === 'polonia') {
+        const m = tip(i + 1)
+        stitch(crown, 0xfffdfa, [a, [0.76 * m[0], 0, 0.76 * m[2]], b], 0.0068, distant ? 2 : 6)
+      }
+    }
+  }
+  return cap
+}
+
+// The same head proportions and signature details drive close-ups, the crowd
+// mesh and the order tickets. Keep this order in sync with the portrait atlas.
+const cast = [
+  // Hair, dinner jacket, tie, whiskers, frames, complexion.
+  [0x823b23, 0x263344, 0xa92e39, 'beard', null, 0xffb77e], // Olderman
+  [0xd8c6ad, 0x31343b, 0x24432b, 'walrus', 'gold', 0xffc19b],
+  [0x402121, 0x18283c, 0xb1243b, 'handlebar', null, 0xffb584],
+  [0xc96529, 0x39353c, 0xa2352a, null, 'round', 0xfcc398],
+  [0x251919, 0x403544, 0x1e514b, 'goatee', 'monocle', 0xd18d67],
+  [0x9f4620, 0x2d3e43, 0x343448, 'horseshoe', null, 0xffbf94],
+  [0x292533, 0x323346, 0x386486, 'shovel', 'square', 0xeeb080],
+  [0xbfb5ac, 0x412c27, 0xb08a4d, 'chops', null, 0xe6a075],
+  [0xe8a04a, 0x283344, 0x38467a, null, null, 0xffbc8b],
+  [0x613224, 0x242532, 0x20232b, null, null, 0xf6ac76], // Fuks
+  [0x23242e, 0x42383c, 0x343e88, 'curl', null, 0xe29d78],
+  [0xf3e9d8, 0x25394a, 0x862d24, 'fork', 'pince', 0xe2a276],
+  [0x643423, 0x414332, 0x2d1f24, 'pencil', 'square', 0xd18c66],
+  [0xd67932, 0x433041, 0xe0a143, 'beard', 'round', 0xf2bb8a],
+  [0x441e19, 0x2a2a3b, 0x9f2526, null, 'cat', 0xc17a56],
+  [0x913617, 0x343e4c, 0x355548, 'curl', 'monocle', 0xffbd8b],
+  [0xf3ece0, 0x684d39, 0x7d2222, 'walrus', null, 0xffb787],
+  [0x27232c, 0x252835, 0xc88d39, null, null, 0xffc7a9],
+  [0x25191b, 0x282737, 0xb02329, 'pencil', 'gold', 0xedb081], // Pianist
+]
+const characters = [
+  // Shoulders, stature, head width, jaw, gaze, smile, nose, cap tilt, mannerism.
+  [1.08, 1.03, 1.04, 'square', 'firm', 'grin', 'hawk', -0.1, 'nod'],
+  [1.18, 0.94, 1.16, 'round', 'worried', 'o', 'red', 0.08, 'specs'],
+  [1.06, 1.05, 1.08, 'round', 'cocky', 'laugh', 'button', -0.12, 'swagger'],
+  [0.83, 1.11, 0.86, 'long', 'startled', 'gap', 'button', 0.18, 'specs'],
+  [0.92, 1.08, 0.93, 'sharp', 'arch', 'smirk', 'hawk', -0.07, 'chin'],
+  [1.19, 0.92, 1.18, 'square', 'merry', 'grin', 'red', 0.16, 'swagger'],
+  [1.16, 1.11, 1.08, 'square', 'firm', 'frown', 'chisel', 0.02, 'nod'],
+  [1.12, 0.96, 1.02, 'square', 'arch', 'frown', 'hawk', -0.12, 'chin'],
+  [0.9, 1.04, 0.91, 'sharp', 'sleepy', 'smirk', 'chisel', 0.15, 'sigh'],
+  [1, 1, 1, 'round', 'merry', 'grin', 'button', 0.095, 'nod'],
+  [1.13, 0.94, 1.19, 'round', 'startled', 'o', 'button', -0.17, 'nod'],
+  [0.87, 1.07, 0.89, 'long', 'worried', 'frown', 'red', 0.11, 'specs'],
+  [0.89, 0.96, 0.9, 'sharp', 'firm', 'grin', 'chisel', -0.13, 'specs'],
+  [1.19, 1.03, 1.15, 'round', 'merry', 'laugh', 'red', 0.09, 'swagger'],
+  [1.05, 0.92, 1.13, 'square', 'cocky', 'smirk', 'button', -0.14, 'specs'],
+  [0.84, 1.14, 0.86, 'long', 'arch', 'smirk', 'hawk', 0.18, 'chin'],
+  [1.21, 0.95, 1.19, 'round', 'firm', 'frown', 'red', -0.045, 'sigh'],
+  [0.95, 0.94, 0.98, 'round', 'merry', 'gap', 'button', 0.19, 'swagger'],
+  [0.93, 1.06, 0.96, 'long', 'sleepy', 'o', 'hawk', -0.12, 'piano'],
+].map(([build, height, width, jaw, gaze, smile, nose, tilt, pose]) => ({
+  build,
+  height,
+  width,
+  jaw,
+  gaze,
+  smile,
+  nose,
+  tilt,
+  pose,
+}))
+
+// Follow the forehead, cheeks, jaw and chin with rings of flat facets. A
+// pointed chin and a broad square jaw read differently even in profile.
+function skull(face, skin, jaw) {
+  const [cheek, chin] = {
+    square: [0.231, 0.181],
+    round: [0.207, 0.124],
+    sharp: [0.15, 0.052],
+    long: [0.166, 0.103],
+  }[jaw]
+  const points = []
+  let previous
+  for (const [y, w, d, z] of [
+    [0.232, 0.21, 0.18, 0],
+    [0.091, 0.248, 0.227, 0],
+    [-0.043, 0.252, 0.237, 0],
+    [-0.174, cheek, 0.183, 0.03],
+    [-0.249, chin, 0.125, 0.067],
+    [-0.263, 0, 0, 0.067],
+  ]) {
+    const ring = Array.from({ length: 10 }, (_, i) => [w * Math.sin((i * PI) / 5), y, z + d * Math.cos((i * PI) / 5)])
+    if (previous)
+      for (let i = 0; i < 10; i++) {
+        const j = (i + 1) % 10
+        points.push(...previous[i], ...ring[i], ...previous[j])
+        if (w) points.push(...ring[i], ...ring[j], ...previous[j])
+      }
+    previous = ring
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  shape(face, geo, skin, 0, 0, 0)
+}
+
+function noseShape(face, kind, skin, distant) {
+  const [w, h, d, tint] = {
+    red: [0.071, 0.058, 0.067, 0xe96550],
+    hawk: [0.042, 0.079, 0.08, 0xeb8656],
+    button: [0.047, 0.043, 0.05, 0xfe986a],
+    chisel: [0.042, 0.065, 0.055, 0xdc7a4e],
+  }[kind]
+  if (!distant) {
+    rod(face, skin, [0, 0.041, 0.225], [0, -0.032, 0.265], 0.022, w * 0.9)
+    shape(face, unitBall, tint, 0, -0.035, 0.27, w, h, d).rotation.x = -0.42
+  } else shape(face, fleck, tint, 0, -0.036, 0.268, w, h, d)
+}
+
+function spectacles(face, type, s, distant) {
+  if (!type || (type === 'monocle' && s < 0)) return
+  const gilt = ['monocle', 'gold', 'pince'].includes(type)
+  const tint = gilt ? 0xffcb65 : type === 'cat' ? 0x711935 : black
+  const square = type === 'square'
+  const wire = group(face, s * 0.097, type === 'pince' ? -0.018 : 0.008, 0.272)
+  wire.rotation.set(0, s * 0.16, type === 'cat' ? s * 0.28 : 0)
+  wire.scale.y = type === 'pince' ? 0.57 : square || type === 'cat' ? 0.8 : 1
+  const rim = distant
+    ? new T.RingGeometry(0.064, 0.092, square ? 4 : 9)
+    : new T.TorusGeometry(0.081, gilt ? 0.009 : 0.015, 3, square ? 4 : 12)
+  const frame = shape(wire, rim, tint, 0, 0, 0)
+  if (square) {
+    frame.rotation.z = PI / 4
+    frame.scale.setScalar(1.37)
+  }
+  if (distant) return
+  if (type === 'monocle') {
+    line(
+      face,
+      gold,
+      [
+        [0.154, -0.042, 0.265],
+        [0.209, -0.147, 0.203],
+        [0.21, -0.268, 0.146],
+        [0.179, -0.345, 0.109],
+      ],
+      0.005,
+      6,
+    )
+  } else {
+    if (s === 1) rod(face, tint, [-0.022, 0.02, 0.287], [0.022, 0.02, 0.287], 0.01)
+    if (type !== 'pince') rod(face, tint, [s * 0.175, 0.017, 0.262], [s * 0.25, 0.042, 0], 0.008)
+  }
+}
+
+function grin(mouth, smile, shirt) {
+  const round = smile === 'o',
+    frown = smile === 'frown'
+  const width = round ? 0.04 : smile === 'laugh' ? 0.112 : frown ? 0.07 : 0.089
+  const h = round || smile === 'laugh' ? 0.036 : frown ? 0.014 : 0.026
+  if (smile === 'smirk') mouth.rotation.z = 0.19
+  shape(mouth, unitBall, 0x542029, 0, 0, 0, width, h, 0.019)
+  if (frown || round) return
+  for (const s of sides) {
+    const gap = smile === 'gap' ? 0.008 : 0
+    panel(
+      mouth,
+      shirt,
+      [s * gap, 0.013, 0.021],
+      [s * width * 0.88, 0.018, 0.012],
+      [s * width * 0.54, 0.001, 0.02],
+      [s * gap, -0.005, 0.021],
+    )
+  }
+  if (smile === 'laugh') ball(mouth, 0xf57872, 0, -0.019, 0.014, 0.046, 0.009, 0.009)
+}
+
+// Eye whites, brows and the unblinking glasses sit on separate joints.
+// A monocle should stay on the face even during a theatrical blink.
+function expression(face, eyes, hair, f, s, distant) {
+  const [size, arch, pitch] = {
+    worried: [1.03, 0.008, -0.38],
+    firm: [0.78, -0.003, 0.25],
+    cocky: [1, 0.003, 0.05],
+    startled: [1.25, 0.022, -0.18],
+    arch: [0.8, 0.003, -0.18],
+    merry: [0.93, 0.005, -0.12],
+    sleepy: [0.59, -0.009, -0.04],
+  }[f.gaze]
+  const raised = (f.gaze === 'arch' && s === 1) || (f.gaze === 'cocky' && s === -1)
+  const eye = group(eyes, s * 0.095, 0, 0)
+  eye.rotation.y = s * 0.3
+  eye.scale.y = raised ? 1.12 : size
+  const mesh = distant ? fleck : unitBall
+  shape(eye, mesh, 0xfff9e6, 0, 0, 0, 0.069, 0.052, 0.024)
+  const pupil = f.gaze === 'cocky' ? 0.009 : -s * 0.006
+  shape(eye, mesh, black, pupil, 0, 0.022, distant ? 0.036 : 0.026, 0.034, 0.013)
+  if (!distant) shape(eye, fleck, 0xffffff, pupil - 0.007, 0.014, 0.035, 0.009, 0.01, 0.004)
+  const brow = shape(
+    face,
+    mesh,
+    hair,
+    s * 0.095,
+    0.078 + arch + (raised ? 0.028 : 0),
+    0.22,
+    0.081,
+    f.gaze === 'firm' ? 0.029 : 0.021,
+    0.021,
+  )
+  brow.rotation.set(0, s * 0.33, s * (raised ? -0.3 : pitch))
+}
+
+function whiskers(face, hair, style, s, distant) {
+  if (!style) return
+  const tuft = (x, y, z, w, h, d, r = 0) => {
+    const mesh = shape(face, distant ? fleck : unitBall, hair, s * x, y, z, w, h, d)
+    mesh.rotation.z = s * r
+    return mesh
+  }
+  if (style === 'chops') {
+    tuft(0.19, -0.071, 0.117, 0.074, 0.148, 0.092, -0.18)
+    tuft(0.137, -0.125, 0.18, 0.094, 0.078, 0.052, -0.22)
+    return
+  }
+  if (['fork', 'beard', 'shovel'].includes(style)) {
+    if (!distant) rod(face, hair, [s * 0.211, 0.014, 0.078], [s * 0.124, -0.207, 0.128], 0.035, 0.112)
+    tuft(0.123, -0.176, 0.144, 0.092, 0.11, 0.088, -0.31)
+    if (style === 'fork') tuft(0.067, -0.247, 0.153, 0.074, 0.157, 0.084, -0.17)
+    else if (style === 'shovel') box(face, hair, s * 0.088, -0.21, 0.143, 0.177, 0.168, 0.153)
+    else if (s === 1) tuft(0, -0.226, 0.15, 0.156, 0.094, 0.097)
+  }
+  if (style === 'goatee' && s === 1) {
+    cyl(face, hair, 0, -0.235, 0.171, 0.088, 0.018, 0.193, 10).rotation.x = -0.16
+  }
+  if (style === 'pencil') {
+    tuft(0.069, -0.094, 0.243, 0.075, 0.015, 0.013, -0.17)
+    return
+  }
+  if (style === 'walrus' || style === 'horseshoe') {
+    tuft(0.076, -0.109, 0.236, 0.103, 0.047, 0.047, -0.38)
+    tuft(0.129, -0.145, 0.219, 0.046, style === 'walrus' ? 0.075 : 0.105, 0.04, style === 'walrus' ? 0.52 : 0.13)
+    return
+  }
+  const big = style === 'handlebar'
+  tuft(0.068, -0.092, 0.247, 0.092, big ? 0.043 : 0.032, 0.039, -0.18)
+  if (style === 'curl' || big) {
+    if (distant) tuft(big ? 0.177 : 0.14, -0.071, 0.223, 0.103, 0.03, 0.03, 0.54)
+    else {
+      const curve = line(
+        face,
+        hair,
+        [
+          [s * 0.074, -0.095, 0.251],
+          [s * 0.141, -0.114, 0.246],
+          [s * 0.199, -0.087, 0.222],
+          [s * 0.196, -0.047, 0.224],
+          [s * 0.169, -0.051, 0.235],
+        ],
+        big ? 0.024 : 0.015,
+        9,
+      )
+      curve.scale.x = big ? 1.19 : 0.87
+    }
+  }
+}
+
+// One continuous fold over the right shoulder and round the opposite hip.
+// The black fuks cap has its own palette, separate from the green band.
+function sash(body, id, distant = false) {
+  const stripe = bandColours[affiliation(id)]
+  const width = id === 9 ? 0.111 : id === 1 ? 0.059 : 0.042
+  const path = distant
+    ? [
+        [-0.296, 1.334, 0.215],
+        [0.299, 0.829, 0.217],
+      ]
+    : [
+        [-0.237, 1.391, 0],
+        [-0.252, 1.336, 0.158],
+        [-0.145, 1.222, 0.224],
+        [0.125, 0.977, 0.226],
+        [0.268, 0.84, 0.16],
+        [0.327, 0.799, 0],
+      ]
+  for (const side of sides) {
+    for (let i = 1; i < path.length; i++) {
+      const point = ([x, y, z], h) => [x + h * (z ? 0.65 : x > 0 ? 0 : 1), y + h * (z ? 0.76 : x > 0 ? 1 : 0), z * side]
+      stripe.forEach((col, j) => {
+        const h = width * (stripe.length / 2 - j)
+        panel(body, col, point(path[i - 1], h), point(path[i], h), point(path[i], h - width), point(path[i - 1], h - width))
+      })
+    }
+  }
+}
+
+export function person(p, id, player = false) {
+  const [hair, suit, tie, style, specs, skin] = cast[id]
+  const f = characters[id]
+  const kind = affiliation(id),
+    elder = isFilister(id)
+  const fuks = id === 9,
+    bow = id === 2 || id === 6 || id === 3 || id === 18 || id === 11 || fuks
+  const body = group(p),
+    head = group(body, 0, 1.55, 0)
+  const { r, g, b } = new T.Color(skin)
+  const shadow = new T.Color(r * 0.86, g * 0.65, b * 0.64)
+  const lapel = new T.Color(suit).multiplyScalar(1.7)
+  const shirt = 0xfff8e6
+  // Tailored jacket and folded lapels.
+  cyl(body, suit, 0, 0.98, 0, 0.37, 0.31, 0.76, 10).scale.z = 0.55
+  cyl(body, suit, 0, 1.36, 0, 0.19, 0.37, 0.105, 10).scale.z = 0.55
+  cyl(body, shadow, 0, 1.362, 0, 0.126, 0.135, 0.18)
+  panel(body, shirt, [-0.17, 1.37, 0.175], [0.17, 1.37, 0.175], [0, 0.94, 0.198])
+  for (const s of sides) {
+    panel(
+      body,
+      lapel,
+      [s * 0.14, 1.4, 0.15],
+      [s * 0.278, 1.31, 0.132],
+      [s * 0.19, 1.263, 0.19],
+      [s * 0.249, 1.22, 0.182],
+      [0, 0.916, 0.208],
+    )
+    panel(body, 0xffffff, [s * 0.116, 1.406, 0.107], [0, 1.334, 0.206], [s * 0.095, 1.26, 0.209], [s * 0.16, 1.362, 0.16])
+    if (bow) ball(body, tie, s * 0.065, 1.299, 0.217, 0.078, 0.064, 0.033)
+  }
+  ball(body, tie, 0, 1.297, 0.229, 0.043, 0.039, 0.037)
+  if (!bow)
+    panel(body, tie, [-0.021, 1.29, 0.213], [-0.045, 1.08, 0.211], [0, 1.013, 0.21], [0.045, 1.08, 0.211], [0.021, 1.29, 0.213])
+  ball(body, gold, 0.19, 1.224, 0.204, 0.021, 0.022, 0.008)
+  panel(body, shirt, [0.181, 1.13, 0.185], [0.229, 1.179, 0.183], [0.286, 1.128, 0.175])
+  sash(body, id)
+  body.scale.set(f.build, f.height, 1)
+  head.scale.set(f.width / f.build, (f.jaw === 'long' ? 1.09 : f.jaw === 'round' ? 0.95 : 1) / f.height, 1)
+  const face = group(head, 0, 0.06, 0)
+  skull(face, skin, f.jaw)
+  ball(face, hair, 0, 0.079, -0.078, 0.257, player ? 0.213 : 0.26, 0.192, true)
+  const eyes = group(face, 0, 0.012, 0.223)
+  const mouth = group(face, 0, -0.145, 0.235)
+  grin(mouth, f.smile, shirt)
+  for (const s of sides) {
+    ball(face, skin, s * 0.244, -0.026, 0, 0.059, 0.083, 0.048)
+    ball(face, shadow, s * 0.26, -0.022, 0.032, 0.024, 0.046, 0.021)
+    ball(face, hair, s * 0.208, 0.081, 0.017, 0.056, elder ? 0.09 : 0.13, 0.105)
+    ball(face, hair, s * 0.222, 0.017, 0.078, 0.028, 0.078, 0.034)
+    shape(face, unitBall, skin, s * 0.128, -0.065, 0.161, 0.086, 0.069, 0.065)
+    ball(face, shadow, s * 0.137, -0.065, 0.215, 0.045, 0.021, 0.011)
+    expression(face, eyes, hair, f, s, false)
+    spectacles(face, specs, s, false)
+    whiskers(face, hair, style, s, false)
+  }
+  noseShape(face, f.nose, skin, false)
+  const forelock = f.pose === 'swagger' || id === 3 || id === 8
+  if (!elder)
+    for (let i = -1; i <= 1; i++) {
+      ball(face, hair, 0.071 * i, 0.162 + (forelock ? 0.025 * i : 0), 0.175, 0.087, 0.051, 0.047).rotation.z = forelock
+        ? 0.62
+        : 0.28
+    }
+  const hat = dekiel(face, kind, 0, 0.171, -0.015)
+  hat.rotation.set(0.055, 0, f.tilt)
+  if (player) {
+    // The player is seen mostly from the back. Keep the cap black and give
+    // the collar, jacket seam and curls a silhouette of their own.
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.415
+      const curl = ball(
+        face,
+        player === 'runner' ? 0x381e19 : i % 2 ? 0x753622 : 0x8e4828,
+        Math.sin(a) * 0.214,
+        -0.017 + 0.023 * Math.cos(i * 3),
+        -Math.cos(a) * 0.221,
+        0.084,
+        0.093,
+        0.069,
+      )
+      curl.rotation.y = -a
+    }
+    hat.position.y = 0.17
+    cyl(hat, 0x353239, 0, 0.135, -0.004, 0.29, 0.287, 0.009, 24)
+    cyl(hat, 0x2d2b37, 0, 0.018, -0.004, 0.266, 0.266, 0.008, 24)
+    cyl(body, shirt, 0, 1.38, 0, 0.238, 0.253, 0.088).scale.z = 0.88
+    box(body, 0x151723, 0, 0.96, -0.201, 0.014, 0.61, 0.013)
+    box(body, 0x171728, 0, 0.792, -0.208, 0.49, 0.079, 0.023)
+    for (const s of sides) {
+      ball(body, gold, s * 0.186, 0.795, -0.221, 0.021, 0.022, 0.008)
+      rod(body, 0x424254, [s * 0.04, 1.285, -0.177], [s * 0.26, 1.215, -0.129], 0.009)
+    }
+    for (const part of [eyes, mouth, hat, head, body]) bake(part)
+    return { body, head, eyes, mouth, hat, suit, skin }
+  }
+  const arm = group(body, 0.314, 1.26, 0.013)
+  // Elbow and wrist positions are local to the raised arm.
+  rod(arm, suit, [0, 0, 0], [0.195, -0.27, 0.152], 0.102, 0.088)
+  ball(arm, suit, 0.195, -0.27, 0.152, 0.093)
+  const elbow = group(arm, 0.195, -0.27, 0.152),
+    lower = group(elbow, -0.195, 0.27, -0.152)
+  rod(lower, suit, [0.195, -0.27, 0.152], [0.255, -0.026, 0.33], 0.09, 0.071)
+  rod(lower, shirt, [0.255, -0.026, 0.33], [0.265, 0.008, 0.356], 0.07)
+  const hand = group(lower, 0.278, 0.078, 0.382)
+  ball(hand, skin, 0, 0, 0, 0.081, 0.098, 0.048)
+  for (let i = -1.5; i < 2; i++) {
+    rod(hand, skin, [i * 0.032, 0.034, 0], [i * 0.047, 0.176 - Math.abs(i) * 0.029, 0], 0.023, 0.017)
+    ball(hand, skin, i * 0.047, 0.176 - Math.abs(i) * 0.029, 0, 0.017)
+  }
+  rod(hand, skin, [0.041, -0.028, 0], [0.117, 0.06, 0], 0.035, 0.026)
+  const other = group(body, -0.3, 1.264, 0)
+  rod(other, suit, [0, 0, 0], [-0.121, -0.306, 0.235], 0.122, 0.094)
+  ball(other, suit, -0.118, -0.302, 0.235, 0.097)
+  rod(other, suit, [-0.121, -0.306, 0.235], [0.036, -0.32, 0.477], 0.092, 0.075)
+  rod(other, shirt, [0.035, -0.32, 0.477], [0.072, -0.32, 0.513], 0.076)
+  ball(other, skin, 0.13, -0.32, 0.565, 0.109, 0.063, 0.078)
+  const legs = sides.map((s) => {
+    const leg = group(body, s * 0.147, 0.661, 0)
+    cyl(leg, suit, 0, -0.339, 0, 0.137, 0.101, 0.807, 8)
+    ball(leg, black, 0, -0.757, 0.073, 0.127, 0.097, 0.207)
+    bake(leg)
+    return leg
+  })
+  const stain = group(body, 0, 1.11, 0.243)
+  for (const [x, y, w, h] of [
+    [-0.172, 0.037, 0.13, 0.115],
+    [-0.086, -0.063, 0.075, 0.106],
+    [-0.241, 0.131, 0.045, 0.053],
+    [-0.213, -0.086, 0.034, 0.105],
+    [0.034, 0.05, 0.025, 0.033],
+  ]) {
+    ball(stain, 0x864523, x, y, 0.007, w, h, 0.014)
+  }
+  bake(stain)
+  stain.visible = false
+  for (const part of [eyes, mouth, head, hand, elbow, arm, other, body]) bake(part)
+  const skinMesh = packJoints(body, [body, head, eyes, mouth, hand, elbow, arm, other, ...legs])
+  const detail = skinMesh.geometry
+  const crowd = crowdGeometry(id, kind)
+  const setDistant = (distant) => {
+    skinMesh.geometry = distant ? crowd : detail
+  }
+  return { id, profile: f, body, head, eyes, mouth, arm, other, hand, elbow, legs, stain, setDistant }
+}
+
+// Share the live skeleton between both meshes. Keep the distinctive hair,
+// moustache, spectacles, bands, crest and waving hand even at table distance.
+// The limbs use local coordinates of the same ten joints as the close mesh.
+function crowdGeometry(id, kind) {
+  const [hair, suit, tie, style, specs, skin] = cast[id]
+  const f = characters[id]
+  const parts = Array.from({ length: 10 }, () => new T.Group())
+  const [body, head, eyes, mouth, hand, elbow, arm, other, ...legs] = parts
+  const limb = (p, colour, from, to, w, end = w) => rod(p, colour, from, to, w, end, 5)
+  const facet = (p, colour, x, y, z, w, h, d) => shape(p, fleck, colour, x, y, z, w, h, d)
+  cyl(body, suit, 0, 0.999, 0, 0.365, 0.324, 0.797, 9).scale.z = 0.56
+  panel(body, 0xfff8e6, [-0.17, 1.37, 0.175], [0.17, 1.37, 0.175], [0, 0.94, 0.198])
+  facet(body, tie, 0, 1.296, 0.211, 0.104, 0.059, 0.051)
+  sash(body, id, true)
+  const face = group(head, 0, 0.06, 0)
+  ball(face, skin, 0, -0.016, 0, 0.269, 0.295, 0.242)
+  ball(face, hair, 0, 0.076, -0.073, 0.269, 0.26, 0.214)
+  for (const s of sides) {
+    facet(face, skin, s * 0.241, -0.015, 0, 0.058, 0.085, 0.051)
+    expression(face, eyes, hair, f, s, true)
+    spectacles(face, specs, s, true)
+    whiskers(face, hair, style, s, true)
+  }
+  noseShape(face, f.nose, skin, true)
+  facet(mouth, 0x552325, 0, 0, 0, 0.081, 0.028, 0.021)
+  const cap = dekiel(face, kind, 0, 0.171, -0.015, true)
+  cap.rotation.set(0.055, 0, f.tilt)
+  limb(arm, suit, [0, 0, 0], [0.195, -0.27, 0.152], 0.114, 0.101)
+  limb(elbow, suit, [0, 0, 0], [0.068, 0.3, 0.2], 0.114, 0.076)
+  ball(hand, skin, 0, 0.047, 0, 0.087, 0.165, 0.052)
+  facet(hand, skin, 0.089, 0.031, 0, 0.049, 0.059, 0.035)
+  limb(other, suit, [0, 0, 0], [-0.121, -0.306, 0.235], 0.128, 0.102)
+  limb(other, suit, [-0.121, -0.306, 0.235], [0.072, -0.32, 0.513], 0.104, 0.079)
+  ball(other, skin, 0.13, -0.32, 0.565, 0.108, 0.065, 0.079)
+  for (const leg of legs) {
+    limb(leg, suit, [0, 0, 0], [0, -0.758, 0], 0.139, 0.109)
+    facet(leg, black, 0, -0.757, 0.071, 0.147, 0.105, 0.207)
+  }
+  for (const part of parts) bake(part)
+  return jointGeometry(parts)
+}
+
+export function tankard(p, x, y, z, handle = true) {
+  const mug = group(p, x, y, z)
+  // Amber facets through the fluted glass, bright bevels and a foam crown.
+  cyl(mug, 0xe2dbbb, 0, 0.015, 0, 0.125, 0.121, 0.03, 14)
+  cyl(mug, 0x914019, 0, 0.046, 0, 0.117, 0.119, 0.038, 14)
+  cyl(mug, 0xe88816, 0, 0.155, 0, 0.115, 0.118, 0.185, 14)
+  cyl(mug, 0xffbd36, 0, 0.257, 0, 0.116, 0.115, 0.038, 14)
+  cyl(mug, 0xfff8d5, 0, 0.297, 0, 0.117, 0.116, 0.062, 14)
+  for (let i = 0; i < 10; i++) {
+    const a = (PI * i) / 5
+    const r = group(mug)
+    r.rotation.y = a
+    panel(
+      r,
+      i % 4 === 0 ? 0xfff0a2 : 0xffae33,
+      [-0.005, 0.034, 0.118],
+      [0.005, 0.034, 0.118],
+      [0.005, 0.278, 0.118],
+      [-0.005, 0.278, 0.118],
+    )
+    ball(r, 0xfff3ce, 0, 0.324, 0.082, 0.043, 0.026 + 0.019 * Math.cos(i * 13), 0.04)
+    if (i % 3 === 0) ball(r, 0xffedb5, 0.024, 0.198 + 0.037 * Math.sin(i), 0.113, 0.007)
+  }
+  ball(mug, 0xfffbda, 0, 0.335, 0, 0.092, 0.053, 0.092)
+  ball(mug, 0xfdf6dc, 0.046, 0.274, 0.109, 0.025, 0.085, 0.016)
+  if (!handle) return mug
+  line(
+    mug,
+    silver,
+    [
+      [0.104, 0.257, 0],
+      [0.186, 0.245, 0],
+      [0.193, 0.157, 0],
+      [0.181, 0.091, 0],
+      [0.11, 0.07, 0],
+    ],
+    0.02,
+    10,
+  )
+  line(
+    mug,
+    0xfff4d0,
+    [
+      [0.107, 0.267, 0.015],
+      [0.185, 0.25, 0.019],
+      [0.195, 0.191, 0.02],
+    ],
+    0.006,
+  )
+  return mug
+}
+
+// Pack permanently visible body parts only. A hand-held mug, tray or
+// broom keeps independent visibility and materials.
+export function packBody(root, accessories) {
+  const joints = []
+  function visit(node) {
+    if (accessories.includes(node)) return
+    if (node.children.some((child) => child.material === matte)) joints.push(node)
+    for (const child of node.children) if (child.isGroup) visit(child)
+  }
+  visit(root)
+  packJoints(root, joints)
+}
+// A single draw per guest. Keep the articulated transform hierarchy and
+// index the rigid part from each vertex. Stains and drinks stay independent.
+function jointGeometry(joints) {
+  const parts = joints.map((j) => j.children.find((o) => o.isMesh && o.material === matte))
+  const count = parts.reduce((sum, o) => sum + o.geometry.attributes.position.count, 0)
+  const geo = new T.BufferGeometry()
+  for (const name of ['position', 'normal', 'color']) {
+    const values = new Float32Array(count * 3)
+    let offset = 0
+    for (const part of parts) {
+      const attr = part.geometry.attributes[name]
+      values.set(attr.array, offset)
+      offset += attr.array.length
+    }
+    geo.setAttribute(name, new T.BufferAttribute(values, 3))
+  }
+  const indices = new Uint8Array(count)
+  let offset = 0
+  for (const [index, part] of parts.entries()) {
+    const end = offset + part.geometry.attributes.position.count
+    indices.fill(index, offset, end)
+    offset = end
+    part.removeFromParent()
+    part.geometry.dispose()
+  }
+  geo.setAttribute('joint', new T.BufferAttribute(indices, 1))
+  return geo
+}
+function packJoints(body, joints) {
+  const geo = jointGeometry(joints)
+  const shader = matte.clone()
+  const bones = joints.map(() => new T.Matrix4())
+  shader.uniforms = { screenPass, candlelight, bones: { value: bones } }
+  shader.vertexShader =
+    'attribute float joint;uniform mat4 bones[' +
+    joints.length +
+    '];\n' +
+    matte.vertexShader
+      .replace('vec4 mv=modelViewMatrix', 'mat4 transform=bones[int(joint)]; vec4 mv=transform')
+      .replace('normalMatrix*normal', 'mat3(transform)*normal')
+  const mesh = put(body, new T.Mesh(geo, shader))
+  mesh.frustumCulled = false
+  // Do this product once per visible joint instead of once per vertex.
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    for (let i = 0; i < joints.length; i++) bones[i].multiplyMatrices(camera.matrixWorldInverse, joints[i].matrixWorld)
+  }
+  return mesh
+}

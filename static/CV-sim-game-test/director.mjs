@@ -1,0 +1,416 @@
+import { ServicePace, excitement } from './pace.mjs'
+import { clamp } from './map.mjs'
+import { inviteCatch } from './returns.mjs'
+import { pick } from './service.mjs'
+import { index as songs } from './pagina.mjs'
+
+// A cooldown only makes something eligible. The actual cue must come from
+// service, the player's route, a musical invitation, or a gap at the bar.
+const recipes = [
+  ['light', 0],
+  ['dark', 2],
+  ['zero', 4],
+  ['berry', 6, 'light'],
+  ['milk', 8],
+  ['blend', 10, 'dark'],
+  ['darkBerry', 12, 'dark', 'berry'],
+  ['milkBerry', 14, 'milk', 'berry'],
+]
+const complex = new Set(['berry', 'blend', 'darkBerry', 'milkBerry'])
+const table = (g) => (g.id < 3 ? 0 : g.id < 7 ? 1 : g.id < 13 ? 2 : g.id < 17 ? 3 : 4)
+const timing = (n) => !!(n.charge || n.recovery || n.prep || n.pouring >= 0)
+const occupied = (n) => n.hands.some(Boolean)
+const sliding = (n) => n.empties.some((e) => e.slide)
+const names = ['Brawo!', 'Znakomicie!', 'Fuks nad fuksy!']
+
+export class Director {
+  constructor() {
+    this.service = new ServicePace()
+    this.intensity = this.lastCheck = 0
+    this.state = 'Spokojnie'
+    this.reason = 'Pierwszy kufel'
+    this.heat = this.checkAt = this.settleUntil = this.recoverUntil = 0
+    this.songAt = this.blockAt = this.roundAt = this.lastCall = -Infinity
+    this.slideAt = this.helperAt = this.refrainAt = -Infinity
+    this.deliveredAt = -Infinity
+    this.lastStory = -Infinity
+    this.lastGuest = null
+    this.lastSongCount = this.lastRoundCount = this.lastBlockCount = 0
+    this.wave = 0
+    this.draining = false
+    this.foams = 0
+    this.hasServedZero = false
+    this.returnAt = 4
+    this.invitation = null
+    this.roundReady = false
+    this.series = 0
+    this.lastPass = -Infinity
+    this.history = []
+  }
+
+  tempo(n) {
+    return this.service.tempo(n)
+  }
+
+  mark(n, state, reason) {
+    this.state = state
+    this.reason = reason
+    this.history.push({ at: n.t, state, reason, heat: this.heat })
+    if (this.history.length > 36) this.history.shift()
+  }
+
+  // Time lifts the ceiling even after a slow start. Challenge selection below
+  // still requires enough room to show a new ingredient on its own.
+  eligible(n) {
+    const progress = Math.max(n.served, Math.floor(n.t / 21))
+    return recipes.filter(([, count, ...deps]) => progress >= count && deps.every((id) => n.introduced.has(id)))
+  }
+
+  recipe(n, teach = true) {
+    const pool = this.eligible(n)
+    const fresh = pool.find(([id]) => !n.introduced.has(id))
+    if (teach && fresh) return fresh[0]
+    const known = pool.map(([id]) => id).filter((id) => n.introduced.has(id))
+    const simple = known.filter((id) => !complex.has(id))
+    const active = n.waiting
+    if (this.state === 'Spokojnie' || active.some((g) => complex.has(g.order.kind)) || n.clean <= 1)
+      return pick(simple) || 'light'
+    const varied = known.filter((id) => !active.some((g) => g.order.kind === id))
+    return pick(varied.length ? varied : known) || 'light'
+  }
+
+  foam(n, kind) {
+    if (
+      n.served < 3 ||
+      !n.introduced.has(kind) ||
+      this.inRound ||
+      this.state === 'Spokojnie' ||
+      n.t < this.recoverUntil ||
+      this.heat > 0.6 ||
+      n.waiting.some((g) => g.order.head)
+    )
+      return false
+    if (this.foams && n.spawned - this.lastFoam < 3) return false
+    this.foams++
+    this.lastFoam = n.spawned
+    return true
+  }
+
+  recover(n, seconds, why) {
+    this.invitation = null
+    this.roundReady = false
+    this.series = 0
+    this.wave = 0
+    this.draining = false
+    this.service.record(-1.5)
+    this.recoverUntil = Math.max(this.recoverUntil, n.t + seconds)
+    this.settleUntil = n.t + Math.min(seconds, 3.2)
+    this.mark(n, 'Spokojnie', why)
+  }
+
+  afterSong(n) {
+    this.wave = 0
+    this.draining = false
+    this.songAt = n.t
+    this.lastSongCount = n.served
+    this.invitation = null
+    this.settleUntil = n.t + 3.25
+    this.mark(n, 'Oddech', n.cantus.verse?.won ? 'Sala śpiewa' : 'Powrót do stołów')
+  }
+
+  delivered(n, g, byHelper, finishedRound, order, perfect, mug) {
+    if (!byHelper && order) this.service.delivery(n, order, perfect, mug)
+    const neighbour = this.lastGuest && this.lastGuest !== g && table(this.lastGuest) === table(g)
+    const close = n.t - this.deliveredAt <= 14
+    this.lastGuest = g
+    this.deliveredAt = n.t
+    if (!byHelper) {
+      this.series = n.streak > 0 && n.t - this.lastPass <= 9 ? this.series + 1 : 1
+      this.lastPass = n.t
+      n.bestRun = Math.max(n.bestRun, this.series)
+    }
+    const count = byHelper ? 0 : this.series
+    if (finishedRound || count >= 2) {
+      for (const other of n.people) {
+        if (table(other) === table(g) && other.sleepUntil <= n.t && !other.blocking) other.applaudUntil = n.t + 1.65
+      }
+      n.effect(finishedRound || count >= 4 ? 'cheer' : 'flourish', finishedRound || count >= 4 ? 0.88 : count)
+    }
+    if (count >= 2) {
+      const points = [75, 150, 300][Math.min(2, count - 2)]
+      n.score += points
+      n.run = { count, points, text: names[Math.min(2, count - 2)], until: n.t + 1.85 }
+      if (count >= 4) n.medals.add('Fuks nad fuksy')
+    }
+    const left = n.waiting.length
+    // Let the player finish an intense run. Replacing every ticket the
+    // instant it clears can otherwise keep the queue full for hours.
+    this.wave++
+    if (
+      left &&
+      !this.draining &&
+      (this.wave >= 3 + Math.floor(3 * this.tempo(n)) || (this.wave >= 2 && (this.heat > 0.8 || n.clean <= 1 || n.patience < 35)))
+    ) {
+      this.draining = true
+      this.mark(n, 'Oddech', 'Domknij serię')
+    }
+    if (!left || finishedRound) {
+      this.wave = 0
+      this.draining = false
+      this.settleUntil = Math.max(this.settleUntil, n.t + (finishedRound ? 5 : count >= 2 ? 3.6 : 2.15))
+      this.mark(n, 'Oddech', finishedRound ? 'Cały stół' : count >= 2 ? 'Seria podań' : 'Ostatni bilet')
+    }
+    this.roundReady = !finishedRound && left <= 1 && ((neighbour && close) || count >= 2 || !left)
+    this.finishedRound = finishedRound
+    this.checkAt = 0
+  }
+
+  pressure(n, queue) {
+    let load = 0
+    for (const { order } of queue) {
+      const age = clamp((n.t - order.at) / order.limit)
+      load += 0.14 + 0.24 * age * age + (complex.has(order.kind) ? 0.08 : 0)
+    }
+    return clamp(
+      load +
+        0.003 * (100 - n.patience) +
+        0.04 * n.impairment +
+        0.085 * Math.max(0, 3 - n.clean) +
+        Math.min(0.13, (n.shards.length + n.puddles.length) * 0.04) +
+        (n.block || n.roamer ? 0.08 : 0) +
+        (n.hands.every(Boolean) ? 0.05 : 0),
+    )
+  }
+
+  canSing(n, queue) {
+    return (
+      !n.story &&
+      !n.block &&
+      !n.roamer &&
+      !sliding(n) &&
+      !timing(n) &&
+      !occupied(n) &&
+      Math.abs(n.p.z) < 6.55 &&
+      n.t >= this.recoverUntil &&
+      n.t >= n.singingUntil &&
+      queue.length <= 1 &&
+      queue.every((g) => !g.order.round && g.order.end - n.t > 22)
+    )
+  }
+
+  music(n, queue) {
+    const safe = this.canSing(n, queue)
+    const encore = n.t >= n.encore
+    if (this.invitation && (!safe || n.t > this.invitation + 1)) {
+      // If the player commits to something else, wait for a new toast.
+      this.invitation = null
+      this.dismissed = this.deliveredAt
+    }
+    if (safe && (encore || (this.invitation && n.t >= this.invitation))) {
+      n.encore = Infinity
+      this.invitation = null
+      n.beginSong()
+      this.mark(n, 'Cantus', encore ? 'Przy fortepianie' : 'Toast przy stole')
+      return true
+    }
+    if (this.invitation) return true
+    const elapsed = n.t - this.deliveredAt
+    const sinceSong = n.served - this.lastSongCount
+    const earned = this.finishedRound || this.series >= 2 || !queue.length
+    if (
+      safe &&
+      earned &&
+      this.dismissed !== this.deliveredAt &&
+      sinceSong >= 4 &&
+      n.t - this.songAt >= 64 - 14 * n.pace &&
+      elapsed >= 1.35 &&
+      elapsed < 6 &&
+      this.lastGuest &&
+      this.lastGuest.sleepUntil <= n.t
+    ) {
+      this.invitation = n.t + 1.9
+      this.roundReady = false
+      n.say(this.lastGuest, this.finishedRound ? 'Cały stół już ma! Zaśpiewajmy!' : 'A teraz może coś zaśpiewamy?', 2)
+      n.effect('stuk', 0.56, this.lastGuest)
+      this.mark(n, 'Oddech', 'Zaproszenie do śpiewu')
+      return true
+    }
+    // A background refrain belongs to a toast, not an unrelated wall clock.
+    if (
+      n.served >= 2 &&
+      !this.draining &&
+      elapsed >= 0.7 &&
+      elapsed < 1.25 &&
+      sinceSong <= 2 &&
+      n.t - this.refrainAt > 58 &&
+      n.t >= n.singingUntil &&
+      n.t - this.songAt > 26 &&
+      n.encore === Infinity &&
+      n.t >= this.recoverUntil
+    ) {
+      n.effect('refrain', 0.6, pick(songs).id)
+      n.singingUntil = n.t + 18
+      this.refrainAt = n.t
+    }
+    return false
+  }
+
+  // Evaluate optional interruptions only when we can afford them. Orders,
+  // glass accounting, existing deadlines and player penalties remain real.
+  update(n) {
+    if (n.t < this.checkAt) return
+    this.checkAt = n.t + 0.1
+    const queue = n.waiting
+    this.service.update(n)
+    const tempo = this.tempo(n)
+    this.heat = this.pressure(n, queue)
+    const energy = excitement(n, queue, this.heat)
+    const elapsed = clamp(n.t - this.lastCheck, 0, 0.35)
+    this.lastCheck = n.t
+    this.intensity += (energy - this.intensity) * (1 - Math.exp(-elapsed / (energy > this.intensity ? 0.85 : 2.4)))
+    if (n.eks || n.cantus || n.t < n.silence) return
+    if (this.music(n, queue)) return
+    if (n.story || n.t < this.settleUntil) return
+    const resting = n.t < this.recoverUntil
+    const urgent = queue.some((g) => g.order.end - n.t < 12)
+    const group = queue.some((g) => g.order.round)
+    const teaching = queue.some((g) => g.order.lesson)
+    const room = !urgent && !teaching && !resting && !timing(n) && !sliding(n)
+    if (room && !group && !n.block && !n.roamer && this.heat < 0.69 && n.t - this.lastCall > 2.5) {
+      // A returning fuks has hands free. A loaded fuks still in the kitchen
+      // can see two guests standing up before he commits to an aisle.
+      if (
+        !occupied(n) &&
+        Math.abs(n.p.z) < 6.35 &&
+        n.p.vz > -0.3 &&
+        n.t - this.slideAt > 11 - 4 * tempo &&
+        n.t - this.deliveredAt < 25 &&
+        inviteCatch(n)
+      ) {
+        this.slideAt = n.t
+        this.mark(n, 'Oddech', 'Kufel w drodze do zlewu')
+        n.next = Math.max(n.next, n.t + 2.7)
+        return
+      }
+      if (
+        occupied(n) &&
+        queue.length > 0 &&
+        n.p.z > 4.65 &&
+        n.p.vz < -0.4 &&
+        n.clean > 0 &&
+        n.served - this.lastBlockCount >= (tempo > 0.68 ? 4 : 6) &&
+        n.t - this.blockAt > 48 - 19 * tempo &&
+        n.patience > 44 &&
+        n.startBlock()
+      ) {
+        this.blockAt = n.t
+        this.lastBlockCount = n.served
+        this.mark(n, 'Młyn', 'Spór w przejściu')
+        n.next = Math.max(n.next, n.t + 3)
+        return
+      }
+    }
+    if (!n.helper.job && !n.helper.eks && n.t - this.helperAt > 65 && room && !n.block && n.served > 4) {
+      if (this.heat > 0.49 && n.clean > 1) {
+        this.helperAt = n.t
+        n.helper.rushUntil = n.t + 6
+        n.helper.words = pick(['Dawaj kufel, ja zaniosę!', 'Masz dwie ręce? Ze mną cztery!', 'Fuksie, podaj! Nogi mam szybkie!'])
+        n.helper.until = n.t + 3.2
+      } else if (n.t - this.roundAt < 15 && n.rounds && !queue.length && n.t > 125) {
+        this.helperAt = n.t
+        n.helper.job = { wall: true, route: 0 }
+      }
+    }
+    if (n.t < n.next || timing(n) || sliding(n) || (this.draining && queue.length)) return
+    const cap = n.served < 1 ? 1 : tempo < 0.29 ? 2 : tempo < 0.55 ? 3 : 4
+    if (
+      queue.length &&
+      (resting ||
+        urgent ||
+        group ||
+        teaching ||
+        queue.length >= cap ||
+        this.heat >= 0.55 + tempo * 0.31 ||
+        (!n.clean && !occupied(n)))
+    )
+      return
+    this.callGuest(n, queue, resting)
+  }
+
+  callGuest(n, queue, resting) {
+    const available = n.people.filter(
+      (g) => g.present && !g.order && g.cool < n.t && !g.blocking && g.sleepUntil <= n.t && !g.dropped && g.id !== n.lastCall,
+    )
+    if (!available.length) return
+    if (
+      !resting &&
+      this.roundReady &&
+      n.t - this.deliveredAt < 12 &&
+      n.served - this.lastRoundCount >= 6 &&
+      n.t - this.roundAt > 50 - Math.max(0, this.service.form) * 13 &&
+      n.clean >= 3 &&
+      !n.roamer &&
+      !n.block &&
+      n.patience >= 48 &&
+      queue.length <= 1 &&
+      n.introduced.has('dark') &&
+      n.introduced.has('zero')
+    ) {
+      this.inRound = true
+      const started = n.startRound(available, this.lastGuest)
+      this.inRound = false
+      if (started) {
+        this.lastRoundCount = n.served
+        this.roundAt = n.t
+        this.roundReady = false
+        this.mark(n, 'Młyn', 'Runda po toaście')
+        return
+      }
+    }
+    // With no clean glass, leave a short opening to wash. A fresh request
+    // can follow while at the sink, even if the player is still out of stock.
+    if (!queue.length && !n.clean && n.t - this.deliveredAt < 6.5) return
+    const calm = !queue.length && !resting && !n.block && !n.roamer && !sliding(n)
+    let g = pick(available)
+    // Once the first bubbly guest has taught 0,0%, reserve the scarce
+    // quiet openings for combinations the player hasn't tried yet.
+    const newDrink = calm && this.eligible(n).some(([id]) => !n.introduced.has(id))
+    const inviteTipsy = !resting && (this.hasServedZero ? !newDrink : calm && n.introduced.has('zero'))
+    const returning = available.filter((a) => a.buzz > 0 && (a.buzz < 2 || inviteTipsy))
+    if (!n.spawned) g = n.people[2]
+    else if (n.spawned === 1) g = pick(available.filter((a) => a.corporation !== 'welecja' && a.rank === 'barwiarz')) || g
+    else if (n.spawned === 3 && !resting) g = available.find((a) => a.rank === 'filister') || g
+    else if (!resting && n.served >= this.returnAt && returning.length) {
+      g = pick(returning.filter((a) => a.buzz >= 2)) || pick(returning)
+      this.returnAt = n.served + 3
+    } else if (queue.length === 1 && n.served > 1)
+      g = pick(available.filter((a) => table(a) === table(queue[0]) && a.rank !== 'filister')) || g
+    // Reserve the first tipsy encounter for a quiet moment. Recovery
+    // should leave just an ordinary glass of light beer to deal with.
+    if (g.buzz >= 2 && !inviteTipsy) g = available.find((a) => a.buzz < 2) || g
+    const kind = resting ? 'light' : this.recipe(n, calm && g.buzz < 2)
+    const lesson = g.buzz >= 2 ? !this.hasServedZero : !n.introduced.has(kind)
+    if (g.buzz >= 2) this.hasServedZero = true
+    const story = g.rank === 'filister' && !resting && !lesson && g.buzz < 2 && n.t - this.lastStory > 45
+    const state =
+      resting || !n.served ? 'Spokojnie' : queue.length >= 3 ? 'Kulminacja' : queue.length >= 2 ? 'Młyn' : 'Rozkręcamy się'
+    this.mark(
+      n,
+      state,
+      lesson ? 'Nowość · ' + (g.buzz >= 2 ? '0,0%' : kind) : story ? 'Wspomnienia filistra' : 'Zamówienie · ' + kind,
+    )
+    if (story) {
+      this.lastStory = n.t
+      n.request(g, kind)
+    } else {
+      n.order(g, kind)
+      g.order.lesson = lesson || (!!g.order.head && this.foams === 1)
+    }
+    n.spawned++
+    this.roundReady = false
+    this.lastCall = n.t
+    // Extra invitations come sooner during a strong run. Current promises,
+    // movement and the player's timing windows are always left intact.
+    n.next = n.t + (resting ? 9 : 4.1 + 8.5 * (1 - this.tempo(n)) ** 2 - 1.15 * this.service.form)
+  }
+}

@@ -1,0 +1,365 @@
+import { newNight, track, closeNight, takePhoto, points, decimal } from './moments.mjs'
+import { printCard, asFile, canSend, download } from './print.js'
+
+const arrow = '<svg aria-hidden="true"><use href="#nextIcon"/></svg>'
+const cap = '<img src="./assets/dekiel.svg" alt="">'
+const icon = '<svg aria-hidden="true"><use href="#albumIcon"/></svg>'
+const el = (tag, copy) => {
+  const item = document.createElement(tag)
+  item.textContent = copy
+  return item
+}
+function panel(id, name, content, close) {
+  const box = document.createElement('dialog')
+  box.id = id
+  box.setAttribute('aria-label', name)
+  box.innerHTML = content
+  document.body.append(box)
+  box.onclose = () => {
+    box.remove()
+    close?.()
+  }
+  box.showModal()
+  return box
+}
+
+function details(n) {
+  const box = panel('breakdown', 'Statystyki', '<h2>Statystyki</h2><article></article><button class="gold">Wróć</button>')
+  box.querySelector('button').onclick = () => box.close()
+  function column(heading, rows) {
+    const group = el('section', '')
+    group.append(el('h3', heading))
+    const list = el('dl', '')
+    for (const [name, value, id] of rows) {
+      const metric = el('dd', value)
+      if (id) metric.id = id
+      list.append(el('dt', name), metric)
+    }
+    group.append(list)
+    box.querySelector('article').append(group)
+  }
+  column('Przy stołach', [
+    ['Podane kufle', n.served],
+    ['Najdłuższa seria', n.bestChain],
+    ['Szybkie podania z rzędu', n.bestRun],
+    ['Pełne stoły', n.rounds],
+    ['W ostatniej chwili', n.saves],
+    ['Najdłuższe podanie', n.longSlide ? decimal(n.longSlide) + ' m' : '—'],
+    ['Pagina i tekst', n.asked ? n.sung + ' / ' + n.asked : '—'],
+  ])
+  column('Na sali', [
+    ['Złapane kufle', n.catches],
+    ['Podania drugiego fuksa', n.delegated],
+    ['Rozlane napoje', decimal(n.spilled, 2) + ' l'],
+    ['Oblani goście', n.soaked, 'splashed'],
+    ['Stłuczone kufle', n.broken],
+    ['Eksy', n.penalties],
+    ['Koniec knajpy', n.clock],
+  ])
+}
+export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
+  const cover = roll.cards[0]
+  const last = n.asked ? ['Pagina', n.sung + '/' + n.asked] : ['Złapane', n.catches]
+  ending.innerHTML = `
+    <div class="finalSpread">
+      <section class="finalScore">
+        <div class="lastCall">${cap}<span>Piąty eks</span><i></i>${n.clock}</div>
+        <h2 class="wasted">WASTED</h2>
+        <div class="resultScore">${points(n.score)}</div>
+        <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : 'Koniec knajpy'}</div>
+        <dl>${[['Podano', n.served], ['Seria', n.bestChain], last].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
+        <div class="finalActions">
+          <button id="again" class="gold">Jeszcze raz ${arrow}</button><button id="toMenu">Menu</button>
+        </div>
+        <button id="details">Statystyki ${arrow}</button>
+      </section>
+      <button id="openPrints"><span class="cover"></span><span>${icon}Pocztówki z knajpy <b>${roll.cards.length}</b></span></button>
+    </div>`
+  const $ = (s) => ending.querySelector(s)
+  $('#again').onclick = play
+  $('#toMenu').onclick = menu
+  $('#details').onclick = () => details(n)
+  $('#openPrints').onclick = gallery
+  const mount = $('.cover')
+  printCard(cover, roll.frames[cover.frame])
+    .then((canvas) => mount.append(canvas))
+    .catch(() => (mount.textContent = cover.title))
+  $('#again').focus({ preventScroll: true })
+}
+
+// The browser holds at most five recent evenings and one older record.
+// A denied or full database never prevents playing or exporting a photo.
+function archive(onError) {
+  const rolls = new Map()
+  let db
+  function prune(store) {
+    const sorted = list()
+    const record = sorted.find((r) => r.best)
+    for (const r of sorted.slice(5)) {
+      if (r === record) continue
+      rolls.delete(r.id)
+      store?.delete(r.id)
+    }
+  }
+  function list() {
+    return [...rolls.values()].sort((a, b) => b.id - a.id)
+  }
+  const ready = new Promise((resolve, reject) => {
+    const req = indexedDB.open('charny-convent', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('nights', { keyPath: 'id' })
+    req.onerror = req.onblocked = reject
+    req.onsuccess = () => {
+      db = req.result
+      const read = db.transaction('nights').objectStore('nights').getAll()
+      read.onerror = reject
+      read.onsuccess = () => {
+        for (const roll of read.result) if (!rolls.has(roll.id)) rolls.set(roll.id, roll)
+        resolve()
+      }
+    }
+  }).catch(onError)
+  function save(roll) {
+    rolls.set(roll.id, roll)
+    ready
+      .then(() => {
+        if (!db) {
+          prune()
+          return
+        }
+        const tx = db.transaction('nights', 'readwrite')
+        tx.onabort = onError
+        const store = tx.objectStore('nights')
+        store.put(roll)
+        prune(store)
+      })
+      .catch(onError)
+  }
+  return { ready, list, save }
+}
+
+function browse(box, rolls, requested, retake, remember) {
+  const $ = (s) => box.querySelector(s)
+  const status = $('#exportStatus'),
+    stage = $('#printStage'),
+    save = $('#savePrint'),
+    send = $('#sharePrint')
+  let turn = 0,
+    current,
+    roll,
+    file,
+    original = false
+  const nightMenu = $('#evening')
+  const labels = $('#cardList')
+  const warning = () => (status.textContent = 'Nie udało się zapisać obrazu. Spróbuj ponownie.')
+  function draw() {
+    const token = ++turn
+    const card = roll.cards[current]
+    const manual = card.category === 'Zdjęcie'
+    const frame = manual ? card.frame : (card.choice ?? card.frame)
+    $('#position').textContent = current + 1 + ' / ' + roll.cards.length
+    $('#typePrint').hidden = !manual
+    $('#typePrint').textContent = original ? 'Zrób pocztówkę' : 'Pokaż samo zdjęcie'
+    $('#typePrint').onclick = () => {
+      original = !original
+      draw()
+    }
+    $('#another').hidden = !retake
+    $('#another').onclick = () => box.close('again')
+    const choices = $('#ownFrames')
+    choices.replaceChildren()
+    const shots = roll.cards.filter((c) => c.category === 'Zdjęcie')
+    choices.hidden = manual || !shots.length
+    if (!choices.hidden) {
+      choices.append(el('span', 'Zdjęcie'))
+      for (const [i, shot] of [card, ...shots].entries()) {
+        const btn = el('button', '')
+        btn.setAttribute('aria-label', i ? 'Zdjęcie ' + i : 'Oryginalny kadr')
+        btn.setAttribute('aria-pressed', String(frame === shot.frame))
+        const thumb = new Image()
+        thumb.src = roll.frames[shot.frame] || './assets/dekiel.svg'
+        thumb.alt = ''
+        btn.append(thumb)
+        btn.onclick = () => {
+          card.choice = shot.frame
+          remember(roll)
+          draw()
+        }
+        choices.append(btn)
+      }
+    }
+    for (const [i, button] of [...labels.children].entries()) button.setAttribute('aria-current', String(i === current))
+    labels.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    stage.replaceChildren()
+    status.textContent = ''
+    file = null
+    send.disabled = save.disabled = true
+    printCard(card, roll.frames[frame], original)
+      .then((canvas) => {
+        if (turn !== token || !box.open) return
+        stage.append(canvas)
+        return asFile(canvas, card, original)
+      })
+      .then((result) => {
+        if (!result || turn !== token || !box.open) return
+        file = result
+        save.disabled = false
+        send.hidden = !canSend(file)
+        send.disabled = false
+      })
+      .catch(() => {
+        if (turn === token) warning()
+      })
+  }
+  function select(index) {
+    current = (index + roll.cards.length) % roll.cards.length
+    original = false
+    draw()
+  }
+  function showNight(i) {
+    roll = rolls[i]
+    labels.replaceChildren()
+    for (const [j, card] of roll.cards.entries()) {
+      const button = el('button', '')
+      button.append(el('span', card.clock), el('b', card.category === 'Zdjęcie' ? card.line : card.title))
+      button.onclick = () => select(j)
+      labels.append(button)
+    }
+    select(Math.max(0, roll.cards.indexOf(requested)))
+  }
+  for (const [i, r] of rolls.entries()) {
+    const date = new Date(r.id).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    const label = r.finished ? ' · ' + points(r.cards[0].score) : ''
+    nightMenu.add(new Option(date + label, String(i)))
+  }
+  nightMenu.hidden = rolls.length < 2
+  nightMenu.onchange = () => showNight(nightMenu.selectedIndex)
+  $('#previousPrint').onclick = () => select(current - 1)
+  $('#nextPrint').onclick = () => select(current + 1)
+  box.onkeydown = (e) => {
+    if (e.target === nightMenu) return
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault()
+      select(current + (e.key === 'ArrowRight' ? 1 : -1))
+    }
+  }
+  save.onclick = () => {
+    try {
+      download(file)
+    } catch {
+      warning()
+    }
+  }
+  send.onclick = async () => {
+    if (!file) return
+    const card = roll.cards[current]
+    try {
+      await navigator.share({
+        files: [file],
+        title: 'Charny Convent',
+        text: ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+          ? card.dare
+          : card.dare + ' ' + location.origin + location.pathname,
+      })
+    } catch (error) {
+      if (error.name !== 'AbortError') status.textContent = 'Nie udało się udostępnić. Pobierz obraz i wyślij go znajomym.'
+    }
+  }
+  showNight(0)
+}
+
+export function postcards(onChange) {
+  let box,
+    roll,
+    observe,
+    snapshot,
+    temporary = false
+  function failure() {
+    temporary = true
+    const warning = box?.querySelector('#storageStatus')
+    if (warning) warning.hidden = false
+  }
+  const store = archive(failure)
+  const tag = document.createElement('span')
+  tag.id = 'albumNotice'
+  tag.hidden = true
+  document.getElementById('hud').append(tag)
+  let until = 0
+  async function show(mode, requested, retake) {
+    if (box?.open) return
+    const closeLabel = retake ? 'Wróć do gry' : mode === 'menu' ? 'Menu' : mode === 'play' ? 'Pauza' : 'Wynik'
+    const sheet = panel(
+      'postcards',
+      'Pocztówki z knajpy',
+      `
+      <div class="albumTop"><h2>Pocztówki z knajpy</h2><select id="evening" aria-label="Wybierz wieczór" hidden></select>
+      <button id="closeAlbum">${closeLabel} ×</button></div>
+      <p id="storageStatus" role="alert" hidden>Nie udało się zapisać albumu. Pobierz zdjęcia przed zamknięciem karty.</p>
+      <div id="noPictures" hidden>${cap}<h3>Pierwsze zdjęcie</h3><p>Weź aparat przy fortepianie albo podaj pierwszy kufel. Tu znajdziesz zdjęcia i odznaki z knajpy.</p></div>
+      <div id="collection" hidden>
+        <div class="contact"><div id="printStage"></div>
+        <nav><button id="previousPrint" aria-label="Poprzednia">${arrow}</button><span id="position"></span><button id="nextPrint" aria-label="Następna">${arrow}</button></nav>
+        </div>
+        <section class="picker">
+          <nav id="cardList" aria-label="Wybierz pocztówkę"></nav>
+          <div id="ownFrames"></div>
+          <div class="photoSwitch"><button id="typePrint"></button><button id="another">Kolejne zdjęcie</button></div>
+          <div id="printButtons"><button id="savePrint" class="gold" disabled>Pobierz PNG</button><button id="sharePrint" hidden disabled>Udostępnij</button></div>
+          <p id="exportStatus" role="status"></p>
+        </section>
+      </div>`,
+      () => {
+        onChange()
+        if (sheet.returnValue === 'again') retake?.()
+      },
+    )
+    box = sheet
+    onChange()
+    box.querySelector('#closeAlbum').onclick = () => sheet.close()
+    await store.ready
+    if (!sheet.open) return
+    const rolls = store.list()
+    sheet.querySelector('#storageStatus').hidden = !temporary
+    sheet.querySelector('#noPictures').hidden = !!rolls.length
+    if (!rolls.length) return
+    sheet.querySelector('#collection').hidden = false
+    browse(sheet, rolls, requested, retake, store.save)
+  }
+  return {
+    get open() {
+      return !!box?.open
+    },
+    start(capture) {
+      snapshot = () => {
+        try {
+          return capture()
+        } catch {
+          return null
+        }
+      }
+      roll = newNight()
+      observe = track(roll, snapshot, store.save)
+      until = 0
+    },
+    observe(n) {
+      const unlocked = observe(n)
+      if (unlocked?.category === 'Odznaka') {
+        tag.innerHTML = icon
+        tag.append(unlocked.title)
+        until = n.t + 2.8
+      }
+      const hidden = n.t >= until || !!n.eks || !!n.cantus || n.phase !== 'play' || !!n.charge || n.pouring >= 0
+      if (tag.hidden !== hidden) tag.hidden = hidden
+    },
+    photo(n, image, again) {
+      const card = takePhoto(roll, n, image)
+      store.save(roll)
+      show('play', card, again)
+    },
+    finish(n, best) {
+      closeNight(roll, n, best, snapshot)
+      store.save(roll)
+      return roll
+    },
+    show,
+  }
+}

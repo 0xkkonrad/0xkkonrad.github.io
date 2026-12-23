@@ -1,0 +1,132 @@
+#hud:has(#verse:not([hidden])) > :not(#verse),
+#hud:has(#verse:not([hidden])) ~ #tools {
+  display: none;
+}
+#verse {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2vmin;
+  background: #00131bd9;
+  pointer-events: auto;
+  z-index: 5;
+  text-align: center;
+  outline: 0;
+  font-size: clamp(18px, min(2.4vw, 4.2dvh), 44px);
+}
+#verse > div {
+  padding: 0.85em 1.15em 1.15em;
+  width: min(94vw, 29em);
+  max-height: 96dvh;
+  overflow: auto;
+  background: var(--ink);
+  border: 2px solid var(--gold);
+}
+#verse header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  text-align: left;
+}
+#verse header span {
+  font-size: 0.83em;
+  white-space: pre-wrap;
+}
+#verseTime {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+}
+#verse.urgent #verseTime {
+  color: var(--warning);
+}
+.verseBar {
+  background: #425353;
+  height: 0.23em;
+  margin: 0.4em 0 0.88em;
+}
+.verseBar i {
+  display: block;
+  transform-origin: left;
+  height: 100%;
+  background: var(--mint);
+}
+#verse.urgent .verseBar i {
+  background: var(--warning);
+}
+#verse h2 {
+  color: var(--gold);
+  font-size: clamp(23px, min(6.7vw, 1.66em), 76px);
+}
+#verseLine {
+  font-size: 1.16em;
+  margin: 0.52em 0 0.88em;
+  text-wrap: balance;
+}
+#verseChoices {
+  display: grid;
+  gap: 0.36em;
+}
+#verse button {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 2.55em;
+  padding: 0.3em 0.65em;
+  background: var(--cream);
+  color: var(--ink);
+}
+#verse button:active,
+#verse button:focus-visible {
+  background: var(--gold);
+}
+@media (hover: hover) {
+  #verse button:hover {
+    background: var(--gold);
+  }
+}
+#verse kbd {
+  background: var(--green);
+  color: var(--cream);
+  font: 700 0.95em jost;
+  line-height: 1.6;
+  width: 1.6em;
+  flex: none;
+  text-align: center;
+}
+@media (max-width: 500px) {
+  #verse > div {
+    padding: 0.86em;
+  }
+  #verse button {
+    min-height: 3.42em;
+  }
+}
+@media (max-height: 430px) {
+  #verse {
+    font-size: clamp(15px, 4.6dvh, 20px);
+  }
+  #verse > div {
+    padding: 0.48em 0.8em;
+    width: min(96vw, 35em);
+  }
+  #verse h2 {
+    font-size: 1.45em;
+  }
+  .verseBar {
+    margin: 0.16em 0 0.35em;
+  }
+  #verseLine {
+    margin: 0.3em 0 0.5em;
+  }
+  #verse button {
+    min-height: 2.55em;
+  }
+}
+/* Keep the longest answer clear of the touch action button. */
+@media (orientation: landscape) {
+  body.touch #pagina {
+    max-width: min(72vw, 92vw - 154px);
+  }
+}

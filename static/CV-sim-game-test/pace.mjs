@@ -1,0 +1,67 @@
+import { clamp } from './map.mjs'
+
+// A good rush should change the next invitation, never a ticket already in play.
+// Measure outcomes over the last 42 seconds of service. Songs and the wall
+// ritual are breaks in service, so they don't age out a run of good deliveries.
+export class ServicePace {
+  constructor() {
+    this.samples = []
+    this.form = 0
+    this.time = 0
+    this.previous = 0
+    this.last = -Infinity
+  }
+
+  record(value) {
+    this.samples.push({ time: this.time, value })
+  }
+
+  delivery(n, order, perfect, mug) {
+    const spare = clamp((order.end - n.t) / order.limit)
+    const timing = (perfect ? 0.12 : 0) + (mug.perfect ? 0.08 : 0)
+    const quickPair = this.time - this.last <= 5.5
+    this.last = this.time
+    const efficiency = (quickPair ? 0.15 : 0) + (n.clean >= 2 || n.slots.some((s) => s.m) ? 0.06 : 0)
+    this.record(clamp((spare - 0.56) * 2.2 + timing + efficiency, -1, 1))
+  }
+
+  update(n) {
+    const elapsed = clamp(n.t - this.previous, 0, 0.35)
+    this.previous = n.t
+    if (n.eks || n.cantus || n.phase !== 'play') return
+    this.time += elapsed
+    while (this.samples.length && this.samples[0].time < this.time - 42) this.samples.shift()
+    // One lucky delivery is weak evidence. Losses bring relief faster than
+    // successes bring pressure. Smooth the signal as old observations expire.
+    let total = 0,
+      weight = 0
+    for (const sample of this.samples) {
+      const w = 1 - (0.6 * (this.time - sample.time)) / 42
+      total += w * sample.value
+      weight += w
+    }
+    const target = clamp(total / Math.max(2.5, weight), -1, 1)
+    this.form += (target - this.form) * (1 - Math.exp(-elapsed / (target < this.form ? 1.8 : 4.5)))
+  }
+
+  tempo(n) {
+    const base = n.pace
+    const boost = this.form > 0 ? this.form * 0.46 * Math.min(1, n.served / 5) : this.form * 0.36
+    return clamp(base + boost, base * 0.62, 1)
+  }
+}
+
+// Drives the room mix, edge colour and heartbeat. A nearly expired order
+// can be tense even when it is the only one left.
+export function excitement(n, queue, pressure) {
+  if (n.eks || n.cantus || n.phase !== 'play') return 0
+  const deadline = queue.length ? clamp(1 - (queue[0].order.end - n.t) / 11) : 0
+  const sprint = n.p.speed > 5 && n.hands.some(Boolean)
+  const urgency = queue.length ? clamp((42 - n.patience) / 42) : 0
+  return clamp(
+    Math.max(pressure + (sprint ? 0.08 : 0), deadline * 0.86 + 0.14, urgency * 0.82) +
+      (n.block ? 0.07 : 0) +
+      (queue.some((g) => g.order.round) ? 0.12 : 0) +
+      (n.empties.some((e) => e.slide) ? 0.09 : 0),
+  )
+}

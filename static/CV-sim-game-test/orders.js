@@ -1,0 +1,242 @@
+import { recipes, drinks, recipeHint, prepPlan } from './service.mjs'
+import { clamp, stations } from './map.mjs'
+
+const $ = (id) => document.getElementById(id)
+const words = (el, text) => {
+  if (el.textContent !== text) el.textContent = text
+}
+function cup(d) {
+  return '<span class="cup ' + d.id + '" style="--drink:' + d.rim + '"><i></i></span>'
+}
+function portrait(g) {
+  return (
+    '<span class="face" style="background-position:' +
+    (g.model % 5) * 25 +
+    '% ' +
+    (Math.floor(g.model / 5) * 100) / 3 +
+    '%"><i class="direction" aria-hidden="true"></i></span>'
+  )
+}
+function at(el, point) {
+  el.style.left = point.x + '%'
+  el.style.top = point.y + '%'
+}
+const runner = document.createElement('span')
+runner.className = 'runnerCall'
+runner.hidden = true
+$('tags').append(runner)
+// Keep projected bubbles below the HUD even as long recipes wrap on phones.
+let ticketBottom = 0
+const row = $('tickets')
+new ResizeObserver(() => {
+  ticketBottom = row.getBoundingClientRect().bottom
+}).observe(row)
+const safeTop = () => Math.max(ticketBottom + 6, innerHeight <= 500 ? 70 : 102)
+const nap = document.createElement('span')
+nap.className = 'state sleepy nap'
+nap.innerHTML = '<b>Zzz</b>'
+nap.hidden = true
+$('tags').append(nap)
+const states = new Map()
+function showGuestStates(n, room) {
+  const sofa = n.p.z < -6.7 && n.drinks && !n.rested && !n.cantus && !n.eks && room.project(stations.sofa, 1.4)
+  nap.hidden = !sofa || (sofa.y * innerHeight) / 100 < safeTop()
+  if (!nap.hidden) at(nap, sofa)
+  const f = n.helper
+  const speech = f.until > n.t && !n.charge && !n.cantus && !n.eks && n.pouring < 0 && !(n.people[n.lastCall]?.until > n.t)
+  const pos = speech && room.project(f, 2.15)
+  runner.hidden = !pos || pos.y < 30 || pos.y > 77
+  if (!runner.hidden) {
+    words(runner, f.words)
+    at(runner, { x: clamp(pos.x, 18, 82), y: pos.y })
+  }
+  for (const [g, label] of states) {
+    if (n.people[g.id] !== g || (g.buzz < 2 && g.sleepUntil <= n.t)) {
+      label.remove()
+      states.delete(g)
+    }
+  }
+  for (const g of n.people) {
+    if (g.buzz < 2 && g.sleepUntil <= n.t) continue
+    let label = states.get(g)
+    if (!label) {
+      label = document.createElement('span')
+      label.innerHTML = '<i></i>'.repeat(6) + '<b>Zzz</b>'
+      $('tags').append(label)
+      states.set(g, label)
+    }
+    const point = room.project(g, (g.sleepUntil > n.t ? 1.36 : 1.77) + (g.stand ? 0.31 : 0))
+    label.hidden = !point || !!n.eks || !n.visible?.has(g.id)
+    if (point) {
+      const sleeping = g.sleepUntil > n.t
+      const className = sleeping ? 'state sleepy' : 'state bubbles'
+      if (label.className !== className) label.className = className
+      at(label, point)
+    }
+  }
+}
+const tickets = new Map()
+const tags = new Map()
+for (const tap of [...drinks, stations.sink]) {
+  const el = document.createElement('button')
+  el.type = 'button'
+  el.className = 'tapName'
+  el.dataset.recipe = tap.id || 'sink'
+  el.textContent = tap.id === 'berry' ? 'Sok' : tap.label || 'Zlew'
+  el.style.setProperty('--swatch', tap.rim || '#b7e5df')
+  el.hidden = true
+  $('tags').append(el)
+  tags.set(tap, el)
+}
+export function stationFor(button) {
+  return recipes[button.dataset.recipe] || stations.sink
+}
+let previousCombo = -1,
+  lastAnnouncement
+const mood = $('mood'),
+  bar = mood.querySelector('i')
+export function orders(n, room, aim) {
+  showGuestStates(n, room)
+  const level = Math.ceil(n.patience)
+  if (mood.getAttribute('aria-valuenow') !== String(level)) {
+    mood.setAttribute('aria-valuenow', level)
+    bar.style.transform = 'scaleX(' + level / 100 + ')'
+    mood.classList.toggle('low', level < 35)
+  }
+  const stock = $('stock')
+  const supply =
+    n.clean === 0 ? 'Brak czystych!' : n.clean === 1 ? 'Ostatni kufel!' : n.clean === 2 ? 'Ostatnie 2!' : 'Czyste ' + n.clean
+  const stored = n.slots.filter((s) => s.m)
+  const text =
+    supply + (n.dirty ? '  ·  Do zlewu ' + n.dirty + '/4' : '') + (stored.length ? '  ·  Blat ' + stored.length + '/4' : '')
+  words(stock, text)
+  stock.classList.toggle('low', n.clean <= 2)
+  stock.classList.toggle('alert', n.t < n.stockAlert)
+  stock.classList.toggle('none', !n.clean)
+  const chain = $('chain')
+  if (n.combo !== previousCombo) {
+    chain.hidden = n.combo < 2
+    chain.innerHTML = '<small>Seria ' + n.combo + '</small> ×' + n.multiplier
+    if (n.combo > previousCombo && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      chain.animate([{ transform: 'scale(1.33) rotate(-8deg)' }, { transform: 'scale(1)' }], { duration: 270 })
+    previousCombo = n.combo
+  }
+  for (const [g, item] of tickets) {
+    if (n.people[g.id] !== g || !g.order || item.order !== g.order) {
+      item.badge.remove()
+      item.ticket.remove()
+      tickets.delete(g)
+    }
+  }
+  const waiting = n.waiting
+  const plan = prepPlan(n, waiting)
+  for (const [index, g] of waiting.entries()) {
+    const o = g.order,
+      d = recipes[o.requested ?? o.kind]
+    let item = tickets.get(g)
+    if (!item) {
+      const ticket = document.createElement('div')
+      ticket.className = 'ticket'
+      ticket.innerHTML = portrait(g) + '<div>' + cup(d) + '<strong>' + d.label + '</strong><small></small></div><b></b>'
+      $('tickets').append(ticket)
+      const badge = document.createElement('div')
+      badge.className = 'badge'
+      badge.innerHTML = cup(d)
+      if (o.soberOnly) {
+        ticket.classList.add('sober')
+        ticket.querySelector('.face').insertAdjacentHTML('beforeend', '<span class="fizz" aria-hidden="true"></span>')
+        ticket
+          .querySelector('div')
+          .insertAdjacentHTML('beforeend', '<span class="zeroSeal" aria-label="Bezalkoholowe">0,0</span>')
+      }
+      $('tags').append(badge)
+      ticket.classList.toggle('round', !!o.round)
+      item = {
+        ticket,
+        badge,
+        arrow: ticket.querySelector('.direction'),
+        steps: ticket.querySelector('small'),
+        order: o,
+        line: ticket.querySelector('b'),
+      }
+      tickets.set(g, item)
+    }
+    // The camera is free to orbit the fuks. Positive screen angles turn clockwise.
+    const bearing = Math.atan2(g.x - n.p.x, n.p.z - g.z) + n.p.orbit
+    const heading = Math.round((bearing * 36) / Math.PI) * 5
+    if (item.heading !== heading) {
+      item.heading = heading
+      item.arrow.style.transform = 'rotate(' + heading + 'deg)'
+    }
+    const step = plan[index]
+    const shelf = step.ready ? -1 : stored.findIndex((s) => s.m.kind === o.kind)
+    if (shelf >= 0) stored.splice(shelf, 1)
+    words(item.steps, shelf >= 0 && !o.soberOnly ? 'Na blacie' : recipeHint(n, step) || (o.round ? 'Runda' : ''))
+    item.ticket.classList.toggle('needs-juice', shelf < 0 && !!d.base && !step.ready && step.hand >= 0)
+    item.ticket.classList.toggle('wants-foam', !!o.head)
+    const selected = aim?.obj === g
+    const { badge, ticket, line } = item
+    ticket.classList.toggle('selected', selected)
+    ticket.classList.toggle('urgent', o.level === 2)
+    line.style.transform = 'scaleX(' + clamp((o.end - n.t) / o.limit) + ')'
+    const point = room.screenPoint(g)
+    badge.hidden =
+      !!n.eks ||
+      !point ||
+      (point.y * innerHeight) / 100 < safeTop() + 46 ||
+      n.t < 0.5 ||
+      selected ||
+      (g.until > n.t && g.id === n.lastCall) ||
+      !!n.charge
+    if (!badge.hidden) at(badge, point)
+  }
+  const available = n.taps
+  for (const [tap, el] of tags) {
+    const show = !n.eks && n.p.z > 5.85 && n.pouring < 0 && (tap === stations.sink || available.includes(tap))
+    const pos = show && room.project({ x: tap.x, z: 10.18 }, 1.06)
+    const top = innerWidth <= 620 ? 110 : innerHeight <= 500 ? 48 : 68
+    el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top
+    if (!el.hidden) {
+      const margin = (tap.label?.length > 6 ? 3900 : 2400) / innerWidth
+      at(el, { x: clamp(pos.x, margin, 100 - margin), y: pos.y })
+      el.classList.toggle('selected', aim?.obj === tap)
+      if (tap.id === 'berry')
+        el.classList.toggle(
+          'needed',
+          plan.some((r) => !r.ready && r.hand >= 0),
+        )
+    }
+  }
+}
+
+export function call(n, room) {
+  const el = $('call'),
+    g = n.people[n.lastCall]
+  if (n.eks || !g || g.until <= n.t || n.phase !== 'play' || (n.cantus && g.words.startsWith('Fuks! Pagina!'))) {
+    el.hidden = true
+    return
+  }
+  const point = room.screenPoint(g)
+  const left = (g.x - n.p.x) * Math.cos(n.p.orbit) - (g.z - n.p.z) * Math.sin(n.p.orbit) < 0
+  const topEdge = safeTop()
+  const high = point && (point.y * innerHeight) / 100 < topEdge + 78
+  const side = point ? (point.x > 58 ? -1 : 1) : left ? -1 : 1
+  const bubbleWidth = Math.min(innerWidth * 0.84, 400)
+  const x = point ? point.x + (high ? (side * (bubbleWidth * 0.5 + 30) * 100) / innerWidth : 0) : 50
+  const margin = ((bubbleWidth / 2 + 6) * 100) / innerWidth
+  const center = clamp(x, margin, 100 - margin)
+  const y = point
+    ? Math.max(((topEdge + (high ? 49 : 15)) * 100) / innerHeight, point.y + (high ? 8 : -1))
+    : Math.max(22, ((topEdge + 52) * 100) / innerHeight)
+  el.hidden = false
+  el.className = point ? (high ? 'side' : 'above') : 'away'
+  words(el, point ? g.words : (left ? '‹  ' : '') + g.words + (left ? '' : '  ›'))
+  if (lastAnnouncement !== g.until) {
+    lastAnnouncement = g.until
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      el.animate([{ scale: '.78' }, { scale: '1.06', offset: 0.65 }, { scale: '1' }], { duration: 185 })
+  }
+  if (point)
+    el.style.setProperty('--tail', clamp(((point.x - center) * innerWidth) / 100, -bubbleWidth * 0.4, bubbleWidth * 0.4) + 'px')
+  at(el, { x: center, y: Math.min(y, n.cantus ? 48 : 75) })
+}

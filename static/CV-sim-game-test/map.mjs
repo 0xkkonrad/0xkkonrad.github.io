@@ -1,0 +1,258 @@
+// Positions in metres. North (negative Z) is the green room.
+import { affiliation, isFilister } from './regalia.mjs'
+import { drinks, drinkHand, riskyHand, storageHand } from './service.mjs'
+const PI = Math.PI
+export const rows = [-4, 0, 4]
+// World coordinates on the table beside the syrup tap. Only the layout
+// is shared between nights. Each shift owns its actual mugs.
+export const coasters = [-5.99, -5.23, -4.47, -3.71].map((x) => ({ x, y: 1.16, z: 9.84, reach: 2.45 }))
+export const stations = {
+  tap: drinks[0],
+  sink: { x: 3.86, z: 9.57, y: 1.24, reach: 2.25 },
+  sofa: { x: -4.7, z: -10.51, y: 0.85, reach: 1.75 },
+  piano: { x: 6.04, z: -3.24, y: 1.19, reach: 2.3 },
+  camera: { x: 6.22, z: -1.82, y: 1.42, reach: 1.65 },
+  rapier: { x: -6.29, z: -3.35, y: 2, reach: 2.15 },
+}
+export const guests = [
+  { x: -1.61, z: -5.68, look: 0, model: 0, role: 'olderman' },
+  { x: 0, z: -5.68, look: 0, model: 1, role: 'filister' },
+  { x: 1.61, z: -5.68, look: 0, model: 2, role: 'barwiarz' },
+]
+// Seat the two old friends across the aisle, close enough to start an argument.
+const faces = [3, 7, 10, 4, 11, 8, 6, 5, 12, 13, 14, 15, 16, 17]
+for (const x of rows)
+  for (const z of x === 0 ? [-1, 0.68, 2.4] : [-0.76, 2.15]) {
+    for (const s of [-1, 1]) {
+      const model = faces.shift()
+      const role = isFilister(model) ? 'filister' : model === 5 ? 'thirsty' : 'barwiarz'
+      guests.push({ x: x + s * 0.855, z, look: (-s * PI) / 2, model, role })
+    }
+  }
+guests.push({ x: 5.07, z: -3.96, look: 1.02, model: 18, role: 'pianist' })
+
+for (const g of guests) {
+  g.corporation = affiliation(g.model)
+  g.rank = isFilister(g.model) ? 'filister' : 'barwiarz'
+}
+// x, z, width, depth, top. The same surfaces support collision and placing mugs.
+export const tables = [
+  [0, -4.88, 5.4, 1.08, 0.88],
+  ...rows.map((x) => [x, 0.7, 1.04, 5.2, 0.88]),
+  [0, 9.89, 6, 1.28, 1.07],
+  [2.12, -8.87, 1.47, 0.73, 0.52],
+]
+export const solids = [
+  ...tables,
+  [-1.72, -6.7, 9.82, 0.22],
+  [6, -6.7, 1.3, 0.22],
+  [-4.18, 6.7, 4.92, 0.22],
+  [4.18, 6.7, 4.92, 0.22],
+  [6.22, -3.24, 0.8, 2.09],
+  [stations.camera.x, stations.camera.z, 0.44, 0.46],
+  [-6.23, 0.7, 0.63, 4.6],
+  [2.12, -10.51, 3.55, 1.16],
+  [-4.7, -10.51, 2.95, 1.16],
+  [-0.26, -9.27, 1.16, 2.6],
+  [5.49, -9.66, 1.17, 2.07],
+  [-4.84, 10.05, 3, 1.24],
+  [4.84, 10.05, 3, 1.24],
+]
+export const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n))
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+// The orange outline marks the debris itself. The player's feet stop at
+// its rim, just like they stop at the edge of a table.
+export const hazardRadius = 0.62
+export const stopRadius = hazardRadius + 0.225
+// One pool every 1.3 m at most. Even their bounding discs fit in a 14 × 24 m area.
+export const poolCapacity = 256
+export function aisleClear(n, x) {
+  if (n.roamer?.roaming.lane === x) return false
+  const blocks = (o) => {
+    if (o.z < -3.9 || o.z > 7.4) return false
+    // Include the bend from the table end through the kitchen doors.
+    const lane = x * (1 - 0.77 * clamp((o.z - 3.75) / 2.95))
+    return Math.abs(lane - o.x) < stopRadius + 0.28
+  }
+  return !n.shards.some(blocks) && !n.puddles.some(blocks)
+}
+// A dropped mug can land inside a chair, a wall or a table leg. Move the
+// debris to exposed floor near the landing point, within broom reach.
+export function floorMark(pos, at) {
+  const x = clamp(pos.x, -6.03, 6.03)
+  const z = clamp(pos.z, -10.87, 10.87)
+  const clear = (x, z) =>
+    Math.abs(x) <= 6.03 &&
+    Math.abs(z) <= 10.87 &&
+    !solids.some(([a, b, w, h]) => Math.abs(x - a) < w / 2 + 0.32 && Math.abs(z - b) < h / 2 + 0.32) &&
+    !guests.some((g) => (g.x - x) ** 2 + (g.z - z) ** 2 < 0.69 ** 2)
+  if (clear(x, z)) return { x, z, y: 0.12, at }
+  for (let r = 0.22; r <= 4; r += 0.22) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i * PI) / 8
+      const candidate = { x: x + r * Math.cos(a), z: z + r * Math.sin(a), y: 0.12, at }
+      if (clear(candidate.x, candidate.z) && !acrossWall(pos, candidate)) return candidate
+    }
+  }
+  return { x, z, y: 0.12, at }
+}
+export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+export const bearing = (p, g) => angle(Math.atan2(g.x - p.x, p.z - g.z) - p.yaw)
+export function acrossWall(p, g) {
+  for (const [z, x, w] of [
+    [6.7, 0, 1.72],
+    [-6.7, 4.27, 1.17],
+  ]) {
+    if ((p.z - z) * (g.z - z) < 0 && Math.abs(p.x + ((g.x - p.x) * (z - p.z)) / (g.z - p.z) - x) > w) return true
+  }
+  return false
+}
+export function collide(p, people, helper) {
+  let guest = null
+  function push(x, z, r, person) {
+    const dx = p.x - x,
+      dz = p.z - z,
+      d = Math.hypot(dx, dz)
+    if (d >= r) return
+    // Test the incoming speed normal to the shoulder. A narrow brush
+    // down a crowded aisle should not count as running through a guest.
+    if (person && -(p.vx * dx + p.vz * dz) > 3.2 * d) guest = person
+    if (!d) {
+      p.x += r
+      return
+    }
+    p.x += (dx * (r - d)) / d
+    p.z += (dz * (r - d)) / d
+  }
+  for (const a of people) if (a.present) push(a.x, a.z, a.stand ? 0.75 : 0.65, a)
+  push(helper.x, helper.z, 0.54)
+  for (const [x, z, w, d] of solids) push(clamp(p.x, x - w / 2, x + w / 2), clamp(p.z, z - d / 2, z + d / 2), 0.225)
+  p.x = clamp(p.x, -6.14, 6.14)
+  p.z = clamp(p.z, -11, 11)
+  return guest
+}
+
+// Mouse, keyboard and touch share the same reach and line-of-sight rules.
+export const passReach = 3.45
+export function reachFor(p, g) {
+  // A clear line down a table lets the server skip a trip down the aisle.
+  if (g.id < 3 && Math.abs(p.z + 4.4) < 1.32) return 5.85
+  if (g.id >= 3 && g.id < 17 && Math.abs(p.x - Math.round(g.x / 4) * 4) < 1.86 && p.z < 4.96 && p.z > -3.5) return 5.65
+  return passReach
+}
+// Curve long passes onto the centre line of the recipient's table.
+// Both the preview dots and the animated mug follow this path.
+export function slidePoint(from, guest, end, u, long) {
+  let x = from.x + (end.x - from.x) * u
+  let z = from.z + (end.z - from.z) * u
+  if (long) {
+    let weight = clamp(Math.min(u / 0.26, (1 - u) / 0.24))
+    weight = weight * weight * (3 - 2 * weight)
+    if (guest.id < 3) z += (tables[0][1] - z) * weight
+    else x += (Math.round(guest.seatX / 4) * 4 - x) * weight
+  }
+  return { x, z }
+}
+export function canPhotograph(n) {
+  return (
+    n.phase === 'play' &&
+    !n.hands.some(Boolean) &&
+    !n.eks &&
+    !n.pendingEks &&
+    !n.cantus &&
+    !n.charge &&
+    !n.prep &&
+    n.pouring < 0 &&
+    !n.recovery
+  )
+}
+export function offers(state) {
+  const { p, people, helper, loose, hands } = state
+  const carrying = hands.some(Boolean)
+  const list = []
+  function add(obj, type, reach, priority = 0) {
+    const d = distance(p, obj)
+    if (d > reach || acrossWall(p, obj)) return
+    const facing = Math.cos(bearing(p, obj))
+    list.push({ obj, type, d, rank: d - 0.43 * facing + priority })
+  }
+  if (state.eks?.active) return list
+  for (const o of state.shards) add(o, 'sweep', 1.65, -0.55)
+  for (const o of state.puddles) add(o, 'sweep', 1.65, -0.55)
+  if (state.eks) return list
+  if (state.cantus?.answer === null && p.z < -6.75) add(state.book, 'book', state.book.reach, -3)
+  if (p.z > 7.3 && p.x < -1.2) {
+    const canStore = storageHand(state) >= 0
+    const canTake = hands.includes(null)
+    for (const slot of state.slots) {
+      // Keep the tap selected in front of the syrup bottle, but allow a
+      // deliberate point at any coaster within reach.
+      const useful = slot.m ? canTake : canStore
+      const side = p.x < -3.12 ? -1.3 : 1
+      const repeat = state.storage?.until > state.t && state.storage.taking === !!slot.m
+      add(slot, 'slot', slot.reach, side + (useful ? (repeat && p.x < -3.12 ? -1.65 : 0) : 1.65))
+    }
+  }
+  const taps = state.taps
+  for (const tap of taps) add(tap, 'tap', tap.reach, taps.length === 1 && p.x < 1.6 ? -1.3 : 0)
+  if (state.freeReturns) for (const item of state.empties) if (!item.slide) add(item, 'empty', 2.5, carrying ? 0.72 : -1.35)
+  for (const [name, item] of Object.entries(stations)) {
+    if (name === 'tap') continue
+    if (name === 'camera' && !canPhotograph(state)) continue
+    if ((name === 'piano' && state.pianoUsed) || (name === 'rapier' && state.rapierUsed)) continue
+    add(item, name, item.reach, name === 'sink' && state.dirty && p.x > 3 ? -1 : 0)
+  }
+  for (const person of people) {
+    if (!person.present || !person.order) continue
+    const warning = carrying && drinkHand(hands, person.order, true) < 0
+    if (warning && riskyHand(hands, person.order) < 0) continue
+    // A close neighbour stays eligible when the camera clips his head.
+    if (state.visible && !state.visible.has(person.id) && distance(p, person) > 2.6) continue
+    if (warning) {
+      if (distance(p, person) < 2.65 && !acrossWall(p, person))
+        list.push({ obj: person, type: 'person', d: distance(p, person), rank: 6, warning: true })
+    } else add(person, 'person', carrying ? reachFor(p, person) : 1.55, carrying ? 0 : 0.75)
+  }
+  if ((carrying || state.dirty) && !helper.job && !helper.eks) add(helper, 'helper', 1.85, state.dirty && !carrying ? -0.5 : 0.78)
+  if (hands.includes(null)) for (const item of loose) add(item, 'loose', 1.94, -0.44)
+  return list
+}
+export function target(state) {
+  if (state.charge) return state.charge
+  if (state.pouring >= 0) return { type: 'tap', obj: state.spout }
+  if (state.recovery) return state.recovery
+  const options = offers(state)
+  const hovered = state.hover && options.find((a) => a.obj === state.hover)
+  // An explicit click or walking right up to a barrier must work even
+  // with two full hands. Farther away, preserve normal guest selection.
+  if (hovered?.type === 'sweep') return hovered
+  const blocked = options.find((a) => a.type === 'sweep' && a.d < stopRadius + 0.12)
+  // A spill behind the server shouldn't steal a handoff. Walk into the
+  // rim to clear it without pointing, even if a guest could take the mug.
+  if (blocked && !hovered && Math.abs(bearing(state.p, blocked.obj)) < PI / 3) return blocked
+  // Prefer the nearest valid recipient. A deliberate point at another valid
+  // face chooses between matching orders. A bystander never wins the snap.
+  if (state.hands.some(Boolean)) {
+    let guest = null
+    for (const a of options) {
+      if (a.type !== 'person' || a.warning) continue
+      if (!guest || a.d < guest.d || (a.d === guest.d && a.obj.order.end < guest.obj.order.end)) guest = a
+    }
+    if (guest && Math.abs(state.p.z) <= 6.7) return hovered?.type === 'person' && !hovered.warning ? hovered : guest
+  }
+  if (hovered) return hovered
+  if (blocked) return blocked
+  let best = null
+  for (const a of options) if (!best || a.rank < best.rank) best = a
+  return best
+}
+export function restingPlace(p) {
+  const x = p.x + Math.sin(p.yaw) * 1.02,
+    z = p.z - Math.cos(p.yaw) * 1.02
+  const surface = tables.find(([cx, cz, w, d]) => Math.abs(x - cx) < w / 2 + 0.065 && Math.abs(z - cz) < d / 2 + 0.065)
+  if (surface) {
+    const [cx, cz, w, d, y] = surface
+    return { x: clamp(x, cx - w / 2 + 0.14, cx + w / 2 - 0.14), z: clamp(z, cz - d / 2 + 0.14, cz + d / 2 - 0.14), y }
+  }
+  return { x: clamp(x, -6.12, 6.12), z: clamp(z, -10.96, 10.96), y: 0.035 }
+}

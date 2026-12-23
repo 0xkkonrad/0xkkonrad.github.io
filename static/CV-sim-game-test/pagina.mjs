@@ -1,0 +1,141 @@
+import { shuffle } from './rules.mjs'
+import { nextVerse } from './verses.mjs'
+import { distance } from './map.mjs'
+// First printed page of each recorded song, Śpiewnik welecki (Warszawa, 2010).
+export const pageSeconds = 30
+export const verseSeconds = 7
+export const index = [
+  { id: 'causa-bibendi', title: 'Causa bibendi', page: 199 },
+  { id: 'filisterskie-gaudeamus', title: 'Filisterskie Gaudeamus', page: 35 },
+  { id: 'gdy-czlek-w-polski-taniec-stanie', title: 'Gdy człek w taniec polski stanie', page: 100 },
+  { id: 'hejze-bracia', title: 'Hejże bracia', page: 79 },
+  { id: 'integer-vitae', title: 'Integer vitae', page: 54 },
+  { id: 'kochajmy-sie', title: 'Kochajmy się', page: 261 },
+  { id: 'kurdesz', title: 'Kurdesz', page: 93 },
+  { id: 'krol-stefan-batory', title: 'Nasz Stefan Batory', page: 102 },
+  { id: 'nie-tak-to-illo-tempore-bywalo', title: 'Nie tak to illo tempore bywało', page: 105 },
+  { id: 'o-jerum-jerum', title: 'O jerum, jerum', page: 169 },
+  { id: 'piesn-filaretow', title: 'Pieśń Filaretów', page: 56 },
+  { id: 'piesn-pozegnalna', title: 'Pieśń pożegnalna', page: 51 },
+  { id: 'piesn-wiezienna-filaretow', title: 'Pieśń więzienna Filaretów', page: 60 },
+  { id: 'rozmowa-pijaka-z-ksiezycem', title: 'Rozmowa pijaka z księżycem', page: 259 },
+]
+export const tableBook = { x: 1.63, y: 0.67, z: -8.84, reach: 2.05 }
+export const borrowedBook = { x: 4.93, y: 1.15, z: -9.66, reach: 2.05 }
+
+export function requestPage(n) {
+  if (n.eks || n.cantus) return
+  if (!n.deck.length) {
+    const first = [54, 93, 35, 79, 56, 51]
+    n.deck = [...shuffle(index.filter((s) => !first.includes(s.page))), ...shuffle(index.filter((s) => first.includes(s.page)))]
+  }
+  const song = n.deck.pop()
+  const misplaced = n.asked > 0 && Math.random() < 0.2
+  n.cantus = { ...song, answer: null, typed: '', until: n.t + pageSeconds, misplaced, consulted: false, open: false, spread: 0 }
+  n.asked++
+  n.say(n.people[0], 'Fuks! Pagina! ' + song.title + '!', 3.15)
+  n.effect('toast', 0.65)
+}
+export function consult(n) {
+  const q = n.cantus
+  if (!q || q.answer !== null || n.eks) return
+  if (q.open) {
+    q.open = false
+    n.effect('page')
+    return
+  }
+  if (n.p.z >= -6.75 || distance(n.p, n.book) > n.book.reach) return
+  if (q.misplaced && !q.consulted) {
+    if (q.grumbleUntil === undefined) {
+      q.grumbleUntil = n.t + 2.35
+      n.note('„Za moich czasów fuks znał cały śpiewnik na pamięć!”', 2.35, 2)
+      n.effect('laugh', 0.5)
+    }
+    if (n.t < q.grumbleUntil) return
+  }
+  n.release()
+  q.consulted = q.open = true
+  q.typed = ''
+  n.effect('page')
+}
+export function answerPage(n, page) {
+  const q = n.cantus
+  if (!q || q.answer !== null || n.phase !== 'play' || n.eks) return
+  if (page !== -1 && (q.open || Math.abs(n.p.z) > 6.7)) {
+    n.note('Podaj numer w sali komerszowej.', 1.2)
+    return
+  }
+  q.open = false
+  q.answer = page
+  if (page === q.page) {
+    // The page and the verse have separate clocks. A last-second page still
+    // earns the full singing window. Score each action exactly once.
+    n.release()
+    q.verse = nextVerse(q.id)
+    q.until = n.t + verseSeconds
+    q.points = q.consulted ? 150 : 300
+    n.score += q.points
+    n.patienceChange(q.consulted ? 8 : 14)
+    n.effect('page')
+    return
+  }
+  q.until = n.t + 3.2
+  n.director.afterSong(n)
+  n.songStreak = 0
+  n.combo = n.streak = 0
+  if (page < 0) n.patienceChange(-14)
+  else {
+    const wrong = index.find((song) => song.page === page) || index.find((song) => song.page !== q.page)
+    n.effect('wrongSong', 0.6, wrong.id)
+    n.laughAt = n.t + 1.33
+  }
+}
+
+export function answerVerse(n, choice) {
+  const q = n.cantus,
+    verse = q?.verse
+  if (!verse?.active || n.phase !== 'play' || n.eks) return
+  const timedOut = n.t >= q.until
+  if (!timedOut && (!Number.isInteger(choice) || choice < 0 || choice >= verse.choices.length)) return
+  verse.active = false
+  verse.answer = timedOut ? -1 : choice
+  verse.won = verse.answer === verse.correct
+  q.until = n.t + 3.2
+  n.director.afterSong(n)
+  if (!verse.won) {
+    n.songStreak = 0
+    n.effect('chuckle', 0.62)
+    return
+  }
+  const bonus = q.consulted ? 100 : 200
+  q.points += bonus
+  n.score += bonus
+  n.patienceChange(q.consulted ? 6 : 10)
+  n.sung++
+  n.songStreak++
+  n.singingUntil = n.t + 17.9
+  n.effect('choir', 1, q.id)
+  n.cheerUntil = n.t + 1.6
+  if (n.songStreak === 3) {
+    n.songStreak = 0
+    if (n.drinks > 0) {
+      n.drinks--
+      n.note('Czysty tercet!  −1 eks', 2.3, 2)
+    }
+    n.medals.add('Cantus')
+  }
+}
+
+export function tickPage(n) {
+  const q = n.cantus
+  if (n.laughAt && n.t >= n.laughAt) {
+    n.effect('laugh')
+    n.laughAt = 0
+  }
+  if (q?.grumbleUntil && !q.consulted && n.t >= q.grumbleUntil && distance(n.p, n.book) <= n.book.reach) consult(n)
+  if (q && n.t >= q.until) {
+    if (q.answer === null) answerPage(n, -1)
+    else if (q.verse?.active) answerVerse(n)
+    else n.cantus = null
+  }
+}

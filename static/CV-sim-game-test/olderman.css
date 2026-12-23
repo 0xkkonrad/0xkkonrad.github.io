@@ -1,0 +1,156 @@
+/* One piece of advice takes the usual bottom hint's place. The only
+   interactive part is Pomiń, so a drag still starts on the floor beneath. */
+#hud.mentoring #hint {
+  display: none;
+}
+#olderman {
+  position: absolute;
+  bottom: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  align-items: end;
+  grid-template-columns: 5.45em 1fr;
+  width: min(94vw, 29em);
+  font-size: clamp(18px, 1.53vw, 28px);
+  font-weight: 600;
+  color: var(--cream);
+  line-height: 1.16;
+  border-bottom: 0.18em solid var(--gold);
+}
+/* The tap labels sit where the advisor usually stands. */
+#hud.barAdvice #olderman {
+  top: max(86px, 16vh);
+  bottom: auto;
+}
+#hud.barAdvice #call.away {
+  display: none;
+}
+#olderman > div {
+  padding: 0.06em 0.8em 0.62em 1.18em;
+  margin-left: -0.75em;
+  background: var(--ink);
+  min-width: 0;
+}
+#olderman header {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  font: 400 0.85em var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+}
+#olderman header::before {
+  content: '';
+  height: 0.24em;
+  flex: 1;
+  order: 1;
+  border-block: 1px solid;
+}
+#skipMentor {
+  order: 2;
+  min-height: 2.45em;
+  margin-right: -0.6em;
+  padding-inline: 0.6em;
+  font:
+    600 0.94em jost,
+    sans-serif;
+  color: var(--cream);
+}
+#skipMentor:hover,
+#skipMentor:focus-visible {
+  color: var(--aqua);
+}
+#olderman strong {
+  display: block;
+  margin-top: 0.32em;
+  color: var(--mint);
+  font-weight: 700;
+}
+svg.elder {
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke: none;
+  overflow: visible;
+}
+#olderman .elder {
+  align-self: stretch;
+  background: linear-gradient(transparent 35%, var(--ink) 35%);
+  position: relative;
+  height: 100%;
+}
+.elderHead {
+  transform-origin: 50% 80%;
+  animation: elder-nod 0.36s ease-in-out 4 alternate;
+}
+.elderEyes {
+  transform-origin: 50% 46%;
+  animation: elder-blink 3s infinite;
+}
+.elderMouth {
+  transform-origin: 50% 64%;
+  animation: elder-talk 0.16s 9 both;
+}
+@keyframes elder-nod {
+  to {
+    transform: rotate(5deg) translateY(-2px);
+  }
+}
+@keyframes elder-blink {
+  0%,
+  62%,
+  70%,
+  100% {
+    transform: scaleY(1);
+  }
+  67% {
+    transform: scaleY(0.09);
+  }
+}
+@keyframes elder-talk {
+  0%,
+  100% {
+    transform: scaleY(0.41);
+  }
+  55% {
+    transform: scaleY(1);
+  }
+}
+.touch #olderman {
+  width: min(72vw, 29em);
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  #olderman {
+    grid-template-columns: 4.5em 1fr;
+    font-size: 16px;
+  }
+  .touch #olderman {
+    width: 95vw;
+    bottom: calc(5vh + 77px);
+  }
+  #hud.barAdvice #olderman {
+    top: 180px;
+  }
+  #olderman > div {
+    padding-right: 0.6em;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #olderman {
+    bottom: 1.7vh;
+    font-size: 15px;
+    grid-template-columns: 5em 1fr;
+    width: min(80vw, 36em);
+  }
+  #hud.barAdvice #olderman {
+    top: max(56px, 17vh);
+  }
+  #olderman > div {
+    padding-bottom: 0.38em;
+  }
+  #olderman strong {
+    margin-top: 0.2em;
+  }
+}

@@ -1,0 +1,207 @@
+.photographing :is(#hud, #tools) {
+  display: none !important;
+}
+.photographing #world {
+  filter: none !important;
+  transition: none;
+}
+#viewfinder {
+  --frame: clamp(13px, 3.8vmin, 44px);
+  --finderInk: #061819e6;
+  position: fixed;
+  inset: 0;
+  color: var(--cream);
+  font-size: clamp(16px, 1.42vw, 25px);
+  cursor: crosshair;
+  touch-action: none;
+  z-index: 12;
+}
+#viewfinder button {
+  touch-action: none;
+}
+.reticle {
+  position: absolute;
+  inset: var(--frame);
+  pointer-events: none;
+}
+.reticle i {
+  position: absolute;
+  width: clamp(18px, 4.2vw, 64px);
+  aspect-ratio: 1;
+  border: solid var(--cream);
+  border-width: 3px 0 0 3px;
+}
+.reticle i:nth-child(2) {
+  right: 0;
+  transform: rotate(90deg);
+}
+.reticle i:nth-child(3) {
+  bottom: 0;
+  right: 0;
+  transform: rotate(180deg);
+}
+.reticle i:nth-child(4) {
+  bottom: 0;
+  transform: rotate(270deg);
+}
+.reticle b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(36px, 6.6vmin, 72px);
+  aspect-ratio: 1;
+  border: 1.5px solid #fff4d8ac;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.reticle b:before,
+.reticle b:after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40%;
+  height: 2px;
+  transform: translate(-50%, -50%);
+  background: var(--cream);
+}
+.reticle b:after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.finderBrand,
+#leaveCamera,
+.finderHelp,
+.zoomDial,
+#shutter,
+#finderStick,
+#cameraError {
+  position: absolute;
+  background: var(--finderInk);
+}
+.finderBrand,
+#leaveCamera {
+  top: calc(var(--frame) + 10px);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.42em 0.68em;
+}
+.finderBrand {
+  left: calc(var(--frame) + 10px);
+  font: 400 1.17em var(--display);
+  text-transform: uppercase;
+  color: var(--gold);
+}
+#leaveCamera {
+  right: calc(var(--frame) + 10px);
+}
+.zoomDial,
+.finderHelp,
+#finderStick {
+  bottom: calc(var(--frame) + 10px);
+}
+.finderHelp {
+  left: calc(var(--frame) + 10px);
+  padding: 0.42em 0.68em;
+  line-height: 1.17;
+}
+.zoomDial {
+  right: calc(var(--frame) + 10px);
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.zoomDial button {
+  font-size: 1.65em;
+  width: max(44px, 1.72em);
+  height: max(48px, 1.72em);
+  color: var(--gold);
+}
+.zoomDial output {
+  min-width: 2.4em;
+  text-align: center;
+}
+#leaveCamera:hover,
+.zoomDial button:hover {
+  background: var(--cream);
+  color: var(--ink);
+}
+#shutter {
+  bottom: calc(var(--frame) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px double var(--finderInk);
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--ink);
+  width: clamp(66px, 10vmin, 100px);
+  aspect-ratio: 1;
+}
+#shutter:hover {
+  background: var(--gold);
+}
+#shutter:active {
+  background: var(--mint);
+}
+#shutter svg {
+  width: 63%;
+  height: 63%;
+}
+#cameraError {
+  top: 60%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: 0.6em;
+}
+#finderStick {
+  display: none;
+  width: 80px;
+  height: 80px;
+  left: calc(var(--frame) + 10px);
+  border: 2px solid var(--cream);
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+}
+#finderStick i {
+  width: 26px;
+  height: 26px;
+  background: var(--cream);
+  border-radius: 50%;
+}
+.touch #finderStick {
+  display: flex;
+}
+.touch .finderHelp {
+  display: none;
+}
+@media (max-width: 680px) {
+  .finderHelp,
+  #leaveCamera kbd {
+    display: none;
+  }
+  .finderBrand {
+    font-size: 0.89em;
+  }
+  #viewfinder {
+    --frame: 10px;
+  }
+  .zoomDial {
+    bottom: 120px;
+    display: grid;
+    justify-items: center;
+  }
+  .zoomDial #zoomIn {
+    grid-row: 1;
+  }
+  .zoomDial output {
+    grid-row: 2;
+  }
+}
+@media (max-width: 355px) {
+  .finderBrand {
+    font-size: 0.76em;
+  }
+}

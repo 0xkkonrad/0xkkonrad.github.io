@@ -1,0 +1,490 @@
+#ending,
+#postcards {
+  background: #071d20;
+  color: var(--cream);
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: auto;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  position: fixed;
+  inset: 0;
+}
+[data-view='lost'] #tools {
+  display: none;
+}
+#ending {
+  display: grid;
+  place-items: center;
+}
+.finalSpread {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  align-items: center;
+  gap: 4.7em;
+  width: min(91vw, 51em);
+  font-size: clamp(14px, min(1.81vw, 3.05dvh), 36px);
+  padding: 1.4em 0;
+}
+.finalScore {
+  text-align: left;
+}
+.lastCall {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-size: 1.04em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+.lastCall img {
+  width: 3.3em;
+}
+.lastCall i {
+  height: 1px;
+  background: #ae8d56;
+  flex: 1;
+}
+.wasted {
+  font: 400 4.65em/1 var(--display);
+  color: var(--warning);
+  margin: 0.16em 0 0.11em;
+}
+.resultScore {
+  font-size: 2.55em;
+  font-weight: 750;
+  line-height: 1.03;
+  color: var(--cream);
+}
+.bestScore {
+  color: var(--gold);
+  margin-top: 0.3em;
+}
+.finalScore dl {
+  display: flex;
+  justify-content: space-between;
+  margin: 1.3em 0;
+  padding: 0.87em 0;
+  border-block: 1px solid #ae8d56;
+}
+.finalScore dl div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.finalScore dt {
+  color: #b4d7c6;
+  font-weight: 500;
+  font-size: 0.95em;
+}
+.finalScore dd {
+  font-size: 1.7em;
+  line-height: 1.1;
+  margin: 0;
+}
+.finalActions,
+#printButtons,
+.photoSwitch {
+  display: flex;
+  gap: 0.5em;
+}
+.finalActions button,
+#printButtons button,
+#breakdown button {
+  padding: 0.62em 0.95em;
+  background: var(--green);
+  font-weight: 700;
+  font-size: 1.1em;
+  flex: 1;
+  white-space: nowrap;
+}
+.finalActions #again {
+  flex: 2;
+  justify-content: space-between;
+}
+:is(#ending, #postcards, #breakdown) button.gold {
+  background: var(--gold);
+  color: var(--ink);
+}
+:is(.finalActions, #printButtons, #breakdown) button:hover {
+  color: var(--ink) !important;
+  background: var(--cream) !important;
+}
+#details {
+  margin-top: 0.9em;
+  color: var(--cream);
+  font-size: 0.96em;
+  min-height: 2em;
+}
+#details:hover,
+#openPrints:hover,
+#postcards button:hover {
+  color: var(--gold);
+}
+#openPrints {
+  flex-direction: column;
+  gap: 1.45em;
+  min-width: 0;
+  color: var(--cream);
+}
+.cover {
+  display: grid;
+  place-items: center;
+  width: 94%;
+  aspect-ratio: 6/7;
+  background: var(--cream);
+  color: var(--ink);
+  transform: rotate(3deg);
+}
+.cover canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+#openPrints span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+#openPrints b {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cover {
+    transition: transform 0.23s;
+  }
+  #openPrints:hover .cover {
+    transform: rotate(0deg) scale(1.035);
+  }
+}
+#breakdown {
+  width: min(92vw, 43em);
+  text-align: left;
+  font-size: clamp(16px, min(1.8vw, 3.4dvh), 30px);
+}
+#breakdown article {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2em;
+  margin: 1.2em 0;
+}
+#breakdown h2 {
+  font-size: 1.75em;
+}
+#breakdown h3 {
+  color: var(--gold);
+  font-size: 1.12em;
+}
+#breakdown dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.48em 0.5em;
+  margin: 0.75em 0;
+}
+#breakdown dd {
+  text-align: right;
+  font-weight: 750;
+  margin: 0;
+}
+#breakdown dt {
+  color: #badbcd;
+}
+#postcards[open] {
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(16px, min(1.68vw, 2.95dvh), 32px);
+  padding: 0 max(4.5vw, (100vw - 56em)/2) 1.1em;
+  text-align: left;
+}
+.albumTop {
+  display: flex;
+  gap: 0.75em;
+  align-items: center;
+  padding: 1.15em 0;
+  border-bottom: 1px solid #a68b5e;
+}
+.albumTop h2 {
+  font-size: 1.63em;
+  flex: 1;
+  color: var(--gold);
+}
+.albumTop select {
+  background: #143a3a;
+  color: var(--cream);
+  border: none;
+  font: inherit;
+  font-size: 0.86em;
+  padding: 0.38em;
+  max-width: 43%;
+}
+#closeAlbum {
+  min-height: 2em;
+}
+#noPictures {
+  width: min(88%, 24em);
+  text-align: center;
+  margin: auto;
+}
+#noPictures img {
+  width: 40%;
+  margin: 1em auto;
+}
+#noPictures h3 {
+  font-size: 1.65em;
+  margin-bottom: 0.5em;
+}
+#collection {
+  display: grid;
+  grid-template-columns: 1.04fr 1fr;
+  gap: 3em;
+  flex: 1;
+  padding-top: 1.2em;
+  min-height: 0;
+}
+.contact,
+.picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+#printStage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  grid-template: 100% / 100%;
+}
+#printStage canvas {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+.contact nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  padding-top: 0.45em;
+}
+.contact nav span {
+  text-align: center;
+  min-width: 4em;
+  font-variant-numeric: tabular-nums;
+}
+.contact nav button {
+  min-width: 2.6em;
+  min-height: 2em;
+}
+#previousPrint svg {
+  transform: rotate(180deg);
+}
+#cardList {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  flex: 1;
+  scrollbar-color: #bfa16c #102e2e;
+}
+#cardList button {
+  width: 100%;
+  padding: 0.68em 0.7em;
+  border-bottom: 1px solid #335250;
+  justify-content: flex-start;
+  gap: 1.1em;
+  text-align: left;
+}
+#cardList span {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  width: 3em;
+  flex: none;
+}
+#cardList button[aria-current='true'] {
+  background: var(--cream);
+  color: var(--ink);
+}
+#cardList button:focus-visible {
+  outline-offset: -3px;
+}
+#ownFrames {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  overflow: auto;
+  flex: none;
+  padding: 0.75em 0.2em 0.25em;
+}
+#ownFrames button {
+  border: 2px solid transparent;
+  flex: none;
+}
+#ownFrames button[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+#ownFrames img {
+  width: 2.9em;
+  height: 2.7em;
+  object-fit: cover;
+}
+.photoSwitch:has(button:not([hidden])) {
+  margin-top: 0.64em;
+  justify-content: space-between;
+}
+.photoSwitch button {
+  min-height: 2em;
+  color: var(--aqua);
+  font-size: 0.92em;
+}
+#printButtons {
+  margin-top: 0.7em;
+}
+#storageStatus,
+#exportStatus:not(:empty) {
+  padding-top: 0.6em;
+  color: var(--warning);
+  font-size: 0.88em;
+}
+/* Keep the guest's order legible. The card stays in the pause album. */
+#call:not([hidden]) ~ #albumNotice,
+#run:not([hidden]) ~ #albumNotice,
+#hud.mentoring #albumNotice {
+  display: none;
+}
+#albumNotice {
+  position: absolute;
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  background: var(--ink);
+  color: var(--gold);
+  font-weight: 700;
+  right: var(--pad);
+  top: 24%;
+  padding: 0.4em 0.6em;
+  font-size: 0.87em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .finalSpread {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2em;
+    font-size: min(4.15vw, 2.15dvh);
+    width: 100%;
+    padding: 1.6em 0;
+  }
+  .finalScore {
+    width: min(87vw, 22em);
+  }
+  .wasted {
+    font-size: 4.42em;
+  }
+  .resultScore {
+    display: inline-block;
+    font-size: 1.86em;
+  }
+  .bestScore {
+    display: inline-block;
+    font-size: 0.97em;
+    margin-left: 0.65em;
+  }
+  .finalScore dl {
+    margin: 0.8em 0;
+    padding: 0.6em 0;
+  }
+  #details {
+    margin-top: 0.4em;
+  }
+  #openPrints {
+    width: min(62vw, 24dvh);
+    gap: 0.8em;
+    white-space: nowrap;
+  }
+  #postcards[open] {
+    font-size: clamp(16px, 2.2dvh, 26px);
+    padding-bottom: 0.8em;
+  }
+  .albumTop {
+    flex-wrap: wrap;
+    gap: 0.25em;
+    padding: 0.6em 0;
+  }
+  .albumTop h2 {
+    font-size: clamp(17px, 5.2vw, 34px);
+  }
+  .albumTop select {
+    order: 3;
+    max-width: 100%;
+  }
+  #collection {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    padding-top: 0.85em;
+  }
+  .contact {
+    flex: 1;
+  }
+  .picker {
+    flex: none;
+  }
+  #cardList {
+    display: flex;
+    overflow-x: auto;
+    flex: none;
+  }
+  #cardList button {
+    flex: none;
+    width: auto;
+    gap: 0.55em;
+    border-bottom: none;
+    border-right: 1px solid #335250;
+  }
+  #cardList span {
+    width: auto;
+    font-size: 0.85em;
+  }
+  #breakdown article {
+    grid-template-columns: 1fr;
+    gap: 0.8em;
+  }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  .finalSpread {
+    font-size: min(1.82vw, 3.23dvh);
+    padding: 0.8em 0;
+  }
+  .finalScore dl {
+    margin: 0.94em 0;
+  }
+  #postcards[open] {
+    font-size: clamp(14px, 3.55dvh, 18px);
+    padding-bottom: 0.45em;
+  }
+  .albumTop {
+    padding: 0.37em 0;
+  }
+  .albumTop h2 {
+    font-size: 1.33em;
+  }
+  #collection {
+    padding-top: 0.55em;
+    gap: 1.4em;
+  }
+  #ownFrames {
+    padding-top: 0.25em;
+  }
+  .photoSwitch:has(button:not([hidden])) {
+    margin-top: 0.25em;
+  }
+  #printButtons {
+    margin-top: 0.32em;
+  }
+  #breakdown article {
+    margin: 0.6em 0;
+  }
+}

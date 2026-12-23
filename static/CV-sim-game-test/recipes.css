@@ -1,0 +1,35 @@
+/* Each raspberry recipe keeps the colour of the underlying drink. */
+.cup.berry,
+.cup.darkBerry,
+.cup.milkBerry {
+  background: linear-gradient(to top, #e81c56 38%, var(--base) 38%);
+}
+.cup.berry {
+  --base: #ffbd40;
+}
+.cup.darkBerry {
+  --base: #7a3622;
+}
+.cup.milkBerry {
+  --base: #fff9e2;
+}
+.ticket.needs-juice small,
+.ticket.wants-foam small {
+  color: #84243e;
+  font-weight: 800;
+}
+.tapName.needed {
+  background: #ad1140;
+  color: #fff8eb;
+}
+.tapName.needed.selected,
+.tapName.needed:hover {
+  background: #fff0ef;
+  color: #841032;
+}
+@media (min-width: 741px) and (max-width: 800px), (max-height: 500px) and (max-width: 725px) {
+  #tickets .ticket:has(.darkBerry, .milkBerry, .berry),
+  #tickets .ticket.wants-foam {
+    flex-direction: column;
+  }
+}

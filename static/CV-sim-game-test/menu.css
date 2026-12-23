@@ -1,0 +1,508 @@
+/* A black dekiel above the title. The cyrkiel is a printer's mark on
+   the poster, separate from the fuks's plain cap. */
+#home {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: 100%;
+  width: 43%;
+  border-right: 3px solid #e6b96d;
+  background: #071d20;
+}
+#home::before,
+#alertScreen::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: clamp(8px, 1.8vmin, 32px);
+  border: 1px solid #d6aa63;
+  outline: 1px solid #796743;
+  outline-offset: -5px;
+}
+.poster {
+  container-type: inline-size;
+  width: min(81%, 62dvh, 770px);
+  text-align: center;
+}
+.crown,
+.signature,
+.seal {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.crown {
+  gap: 1%;
+}
+.crown img {
+  width: 43%;
+}
+.crown::before,
+.crown::after {
+  content: '';
+  width: 26%;
+  aspect-ratio: 16/9;
+  background: url('./assets/wing.svg') no-repeat center / contain;
+}
+.crown::after {
+  transform: scaleX(-1);
+}
+h1 {
+  font-size: 19cqw;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  margin-top: 3cqw;
+}
+h1 span {
+  display: block;
+  color: var(--gold);
+  font-size: 0.806em;
+  letter-spacing: 0.051em;
+  margin-top: 0.09em;
+}
+.signature {
+  margin: 3cqw 0;
+  gap: 2%;
+}
+.signature i {
+  width: 13cqw;
+  aspect-ratio: 1;
+  background: var(--gold);
+  mask: url('./assets/cyrkiel.svg') no-repeat center / contain;
+}
+.signature::before,
+.signature::after,
+.seal::before,
+.seal::after {
+  content: '';
+  width: 39%;
+  height: 0.2em;
+  border-block: 1px solid #d4ae69;
+}
+#home nav {
+  display: grid;
+  margin-inline: 5%;
+  font-size: clamp(19px, 5.75cqw, 43px);
+  font-weight: 600;
+}
+#home nav button {
+  min-height: 2.19em;
+  padding-inline: 0.66em;
+  justify-content: flex-start;
+  gap: 0.9em;
+}
+#home nav svg {
+  color: var(--gold);
+  stroke-width: 1.6;
+}
+#home nav button:hover,
+#home nav button:focus-visible {
+  background: var(--green);
+  color: var(--gold);
+}
+#home #play {
+  clip-path: polygon(0 24%, 4% 0, 96% 0, 100% 24%, 100% 76%, 96% 100%, 4% 100%, 0 76%);
+  justify-content: space-between;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 1.33em;
+  font-weight: 800;
+  min-height: 1.88em;
+  padding-inline: 0.64em;
+  margin-bottom: 0.34em;
+}
+#home #play:is(:hover, :focus-visible) {
+  background: var(--cream);
+}
+#home #play svg {
+  color: inherit;
+  width: 1em;
+  stroke-width: 2.6;
+}
+#record {
+  position: fixed;
+  inset: auto var(--pad) var(--pad) auto;
+  background: var(--ink);
+  color: var(--gold);
+  font-weight: 700;
+  padding: 0.38em 0.9em;
+  font-variant-numeric: tabular-nums;
+  border-block: 1px solid #d4ae69;
+}
+
+/* Pause and how to play */
+dialog:is([data-panel='pause'], [data-panel='tips'], [data-panel='controls']) {
+  --line: #435957;
+  width: min(94vw, 45em);
+  padding: clamp(14px, 3.4vmin, 54px);
+  border: 1px solid var(--gold);
+  font-size: clamp(16px, min(1.62vw, 2.7vh), 30px);
+  font-weight: 500;
+  scrollbar-color: #bf9c60 var(--ink);
+}
+#dialog .guideHead {
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  margin-bottom: 1em;
+  color: var(--gold);
+}
+.guideHead img {
+  width: 3.4em;
+}
+.guideHead h2 {
+  font-size: 1.74em;
+}
+.guideHead::after {
+  content: '';
+  flex: 1;
+  height: 4px;
+  border-block: 1px solid;
+}
+#dialog[data-panel='pause'] {
+  width: min(94vw, 26em);
+}
+dialog[data-panel='pause'] article {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.67em 0;
+  border-block: 1px solid var(--line);
+}
+dialog[data-panel='pause'] article span {
+  display: grid;
+  gap: 0.18em;
+  padding-inline: 0.44em;
+  text-align: center;
+  color: #b2d8ca;
+  font-size: 0.9em;
+}
+dialog[data-panel='pause'] b {
+  font-variant-numeric: tabular-nums;
+  color: var(--cream);
+  font-size: 1.58em;
+}
+dialog[data-panel='pause'] footer {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45em;
+}
+dialog[data-panel='pause'] button:first-child,
+.pauseAlbum {
+  grid-column: 1/-1;
+}
+dialog[data-panel='pause'] .pauseAlbum {
+  color: var(--gold);
+  background: transparent;
+}
+#dialog[data-panel='controls'] {
+  width: min(94vw, 34em);
+}
+dialog[data-panel='controls'] p {
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  align-items: center;
+  gap: 0.36em;
+  border-top: 1px solid var(--line);
+  padding: 0.5em 0;
+}
+dialog[data-panel='controls'] b {
+  color: var(--gold);
+  font-weight: 700;
+}
+dialog[data-panel='controls'] button {
+  min-width: 8em;
+}
+dialog[data-panel='tips'] article {
+  display: grid;
+  grid-template-columns: minmax(9.7em, 30%) 1fr;
+  align-items: stretch;
+  gap: 1.15em;
+}
+dialog[data-panel='tips'] nav {
+  display: grid;
+  align-content: start;
+  max-height: 54dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+dialog[data-panel='tips'] nav button {
+  justify-content: flex-start;
+  padding: 0.36em 0.55em;
+  font-size: 0.95em;
+}
+dialog[data-panel='tips'] nav button:hover {
+  background: var(--green);
+}
+dialog[data-panel='tips'] nav button[aria-current='true'] {
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 750;
+}
+dialog[data-panel='tips'] section {
+  border-inline-start: 1px solid var(--line);
+  padding: 0.3em 0 0 1.1em;
+  line-height: 1.32;
+}
+dialog[data-panel='tips'] h3 {
+  font-size: 1.57em;
+  line-height: 1.09;
+}
+dialog[data-panel='tips'] section p {
+  margin-top: 1em;
+  font-size: 1.09em;
+}
+dialog[data-panel='tips'] .advice {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  margin-top: 1.12em;
+  border-top: 1px solid var(--line);
+  padding-top: 0.9em;
+  color: var(--gold);
+}
+.advice .elder {
+  width: 4.7em;
+}
+dialog[data-panel='tips'] footer {
+  gap: 0.5em;
+}
+dialog[data-panel='tips'] footer button {
+  font-size: 1em;
+}
+dialog[data-panel='tips'] .turn {
+  padding-inline: 0.65em;
+}
+dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
+  transform: rotate(180deg);
+}
+#replayMentor {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+/* The summons use the same print frame, with a different device for each ritual. */
+#alertScreen {
+  background: #093133;
+}
+#alertScreen[data-kind='eks'] {
+  background: #411c24;
+  --gold: #ffc98a;
+}
+.broadside {
+  position: relative;
+  text-align: center;
+  width: min(86vw, 47em);
+  max-height: 91dvh;
+  overflow: auto;
+  container-type: inline-size;
+  padding-block: 1.1vmin;
+}
+.seal {
+  color: var(--gold);
+  gap: 0.85em;
+}
+.seal::before,
+.seal::after {
+  width: min(15vw, 7.5em);
+}
+.seal svg {
+  height: clamp(38px, 11vmin, 140px);
+  width: auto;
+  stroke-width: 3.3;
+}
+[data-kind='eks'] .songbook,
+[data-kind='pagina'] .tankard {
+  display: none;
+}
+#eventName {
+  color: var(--gold);
+  font-size: min(19.2cqw, 19vh);
+  margin: 0.075em 0 0.1em;
+}
+#eventSubject {
+  display: block;
+  font-size: clamp(25px, min(5.1cqw, 5.8vh), 65px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+#eventHelp {
+  font-size: clamp(19px, min(3.35cqw, 4.25vh), 40px);
+  line-height: 1.25;
+  max-width: 32em;
+  margin: 0.86em auto 1.23em;
+  text-wrap: balance;
+}
+#acknowledge {
+  font-size: clamp(20px, min(3.5cqw, 4.2vh), 40px);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  [data-view='menu'] #world {
+    transform: translateY(-13%);
+  }
+  #home {
+    width: 100%;
+    height: 57%;
+    position: absolute;
+    bottom: 0;
+    border-right: none;
+    border-top: 3px solid #d6aa63;
+  }
+  .poster {
+    width: min(86%, 43dvh);
+  }
+  #record {
+    inset: var(--pad) auto auto var(--pad);
+    font-size: 16px;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-height: 540px) {
+  .crown img {
+    width: 36%;
+  }
+  h1 {
+    margin-top: 1cqw;
+  }
+  .signature {
+    margin: 2.4cqw 0;
+  }
+  #home nav {
+    grid-template-columns: repeat(3, 1fr);
+    font-size: clamp(14px, 4.35cqw, 26px);
+    margin-inline: 0;
+  }
+  #home #play {
+    grid-column: 1/-1;
+    font-size: 1.58em;
+    min-height: 1.78em;
+  }
+  #home nav button {
+    justify-content: center;
+    flex-direction: column;
+    gap: 0.27em;
+    padding: 0.2em;
+  }
+  #home #play {
+    flex-direction: row;
+  }
+  #home nav button:not(#play) {
+    min-height: 42px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .poster {
+    width: min(88%, 70dvh);
+  }
+  #home nav button {
+    font-size: clamp(13px, min(3.8vh, 5.2cqw), 19px);
+  }
+  .seal {
+    display: none;
+  }
+  #eventName {
+    font-size: 16vh;
+  }
+  #eventSubject {
+    font-size: 6.7vh;
+  }
+  #eventHelp {
+    font-size: 5.1vh;
+  }
+  #acknowledge {
+    font-size: 5.3vh;
+  }
+  #dialog .guideHead {
+    margin-bottom: 0.35em;
+  }
+  #dialog .guideHead h2 {
+    font-size: 1.33em;
+  }
+  #dialog .guideHead img {
+    width: 2.6em;
+  }
+  #dialog[data-panel='controls'] {
+    width: min(95vw, 49em);
+  }
+  dialog[data-panel='controls'] article {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.1em;
+  }
+  dialog[data-panel='controls'] p {
+    font-size: 0.93em;
+    padding-block: 0.32em;
+  }
+  #dialog[data-panel='pause'] {
+    width: min(90vw, 38em);
+  }
+  dialog[data-panel='pause'] article {
+    padding-block: 0.35em;
+  }
+  dialog[data-panel='pause'] footer {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  dialog[data-panel='pause'] .pauseAlbum {
+    grid-column: auto;
+  }
+  dialog[data-panel='tips'] h3 {
+    font-size: 1.28em;
+  }
+  dialog[data-panel='tips'] section p {
+    font-size: 1em;
+    margin-top: 0.52em;
+  }
+  dialog[data-panel='tips'] .advice {
+    margin-top: 0.58em;
+    padding-top: 0.5em;
+  }
+  .advice .elder {
+    width: 3.4em;
+  }
+  dialog[data-panel='tips'] nav {
+    max-height: 51vh;
+  }
+  dialog footer {
+    margin-top: 0.55em;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .guideHead h2 {
+    font-size: 1.4em;
+  }
+  .guideHead img {
+    width: 2.55em;
+  }
+  dialog[data-panel='tips'] article {
+    display: block;
+  }
+  dialog[data-panel='tips'] nav {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid var(--line);
+  }
+  dialog[data-panel='tips'] nav button {
+    flex: none;
+  }
+  dialog[data-panel='tips'] section {
+    padding: 1.1em 0 0;
+    border: 0;
+  }
+  dialog[data-panel='tips'] h3 {
+    font-size: 1.36em;
+  }
+  dialog[data-panel='tips'] .advice {
+    margin-bottom: 0.6em;
+  }
+  dialog[data-panel='tips'] footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  #replayMentor {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  dialog footer button {
+    padding: 0.55em 0.4em;
+  }
+}

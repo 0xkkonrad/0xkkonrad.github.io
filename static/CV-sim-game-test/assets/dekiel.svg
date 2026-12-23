@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 170">
+  <title>Czarny dekiel</title>
+  <circle cx="124" cy="85" r="79" fill="#ffca70"/>
+  <g transform="rotate(-9 124 90)">
+    <!-- A flat wool crown with a short, polished peak. -->
+    <path d="M8 60C10 31 69 18 124 18s113 12 116 40l-6 28-12 8-3 15-10 5 9 10q5 9-5 13c-39 17-120 12-155-22l-27-12-5-17-12-8z" fill="#070e15" stroke="#ffe0a2" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M12 61C14 35 71 21 124 21s110 14 112 37c-8 22-65 33-112 33S22 83 12 61" fill="#222b38"/>
+    <path d="M13 57q3-14 40-25c32-9 62-10 87-9L43 62l-16 7z" fill="#313c4b"/>
+    <path d="M55 76 189 29l25 9L90 86z" fill="#2b3544"/>
+    <path d="M14 66c19 29 191 40 222-3l-5 20c-27 30-178 31-212-4z" fill="#111922"/>
+    <path d="M16 65c17 28 178 40 218-1" fill="none" stroke="#536170" stroke-width="2"/>
+    <path d="M20 49c26-20 87-28 126-24M162 26l12 2" fill="none" stroke="#667181" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M30 90c33 22 157 27 190 6l-4 12c-29 17-143 22-181-7z" fill="#060b10"/>
+    <path d="M33 95c31 19 146 25 183 4m-179 1c35 20 141 24 178 4" fill="none" stroke="#465161" stroke-width="2"/>
+    <path d="M61 114c32 33 120 34 150 20q9-4-7-19c-20 9-100 11-143-1" fill="#1e2835"/>
+    <path d="M74 119q24 24 95 22l-50-19z" fill="#394554"/>
+    <path d="M126 124c23 13 61 19 84 9l-10-12q-37 5-74 3" fill="#0b1017"/>
+    <path d="M96 131q25 12 81 10l21-3" fill="none" stroke="#818896" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="55" cy="105" r="5.6" fill="#0a1119" stroke="#646e7d" stroke-width="2"/>
+    <path d="M53 103l2-1" stroke="#ddd3bf" stroke-linecap="round" stroke-width="2"/>
+  </g>
+</svg>
