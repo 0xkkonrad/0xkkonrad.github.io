@@ -24,7 +24,7 @@ import {
   acceptToast,
   lowerDrink,
 } from './sobriety.mjs'
-import { beginTiming, targetBand } from './timing.mjs'
+import { beginTiming, cueEntry, sweep, targetBand } from './timing.mjs'
 import { newSeed, choose, nextOpportunity } from './rules.mjs'
 import { celebratePass, forgetStreak, soundCues } from './service-beats.mjs'
 import { updateRoaming } from './traffic.mjs'
@@ -368,6 +368,7 @@ export class Night {
     }
   }
   clear(g) {
+    if (this.charge?.obj === g) this.charge = null
     g.order = null
     g.cool = this.t + (g.role === 'thirsty' ? 5 : 15)
     if (this.helper.job?.g === g) startWash(this, 1)
@@ -669,7 +670,7 @@ export class Night {
     if (!this.charge) return null
     const { obj, at } = this.charge
     const d = distance(this.p, obj)
-    const power = clamp((this.t - at) / 1.08)
+    const power = sweep((this.t - at) / 1.08)
     const center = 0.34 + 0.375 * clamp(d / 5.65)
     const timing = (this.charge.timing ??= beginTiming(this))
     return {
@@ -695,7 +696,7 @@ export class Night {
     this.charge = null
     if (!shot.inRange || !this.hands[hand] || this.phase !== 'play' || this.drinking) return
     if (shot.error < -shot.width) {
-      this.note('Za wcześnie · Puść na zielonym', 1.15)
+      this.note('Za słabo · Puść na zielonym', 1.15)
       return
     }
     const beer = this.hands[hand]
@@ -904,10 +905,7 @@ export class Night {
       if (!shot.inRange) {
         this.release()
         this.note('Za daleko!', 0.76)
-      } else if (!this.charge.cued && shot.error >= -shot.width) {
-        this.charge.cued = true
-        this.effect('ready')
-      }
+      } else cueEntry(this, this.charge.timing, shot)
     }
     const rest = this.recovery
     if (rest) {

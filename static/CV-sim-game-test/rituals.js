@@ -1,5 +1,5 @@
 import { index, consult, pageSeconds, answerVerse, verseSeconds } from './pagina.mjs'
-import { wall, coughLimit } from './eks.mjs'
+import { wall, coughLimit, lowerMug } from './eks.mjs'
 import { clamp, distance, aisleClear } from './map.mjs'
 
 const $ = (id) => document.getElementById(id)
@@ -128,9 +128,7 @@ function balance(n, e, touch) {
   swallows.style.setProperty('--done', e.progress * 100 + '%')
   grip.classList.toggle('now', good)
   grip.classList.toggle('pressed', e.held)
-  // Signal the next change of direction near the middle of the band.
-  // Leave time for the wrist to decelerate after the player lets go.
-  const lower = e.releaseNeeded || e.tilt > e.target + (e.held ? 0.015 : -0.015)
+  const lower = lowerMug(e)
   words(grip, done ? '✓' : (touch ? '' : 'E · ') + (lower ? 'Puść' : 'Trzymaj'))
   words(
     $('beatCue'),
@@ -141,7 +139,9 @@ function balance(n, e, touch) {
       : high && !choking
         ? 'Za wysoko!'
         : good || choking
-          ? ''
+          ? e.hits === 4 && good
+            ? 'Ostatni łyk!'
+            : ''
           : 'Przechyl kufel',
   )
   words(
@@ -215,9 +215,9 @@ function route(n) {
   if (eks && !eks.active) {
     if (p.z > 6.7) return [{ x: 0, z: 6.16 }, 'Do sali']
     if (p.z < -6.7) return [{ x: 4.25, z: -5.91 }, 'Do sali']
-    if (p.z > 3.42) return [{ x: lane(n, -2), z: 3.26 }, 'Do ściany']
-    if (p.z > -2.37) return [{ x: Math.round((p.x - 2) / 4) * 4 + 2, z: -2.9 }, 'Do ściany']
-    return [wall, 'Eks · pod rapierami']
+    if (p.z > 3.42) return [{ x: lane(n, -2), z: 3.26 }, 'Pod ścianę']
+    if (p.z > -2.37) return [{ x: Math.round((p.x - 2) / 4) * 4 + 2, z: -2.9 }, 'Pod ścianę']
+    return [wall, 'Pod ścianę']
   }
   if (!eks && q?.answer === null && !q.open) {
     if (q.consulted) return p.z < -6.7 ? [{ x: 4.25, z: -5.74 }, 'Wróć na salę'] : null

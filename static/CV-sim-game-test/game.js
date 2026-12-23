@@ -1,6 +1,7 @@
 import { coughLimit, eksLimit } from './eks.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { foley, quietFoley } from './foley.mjs'
+import { prepareWall, quietWall, wallSound } from './wall-sound.js'
 import { crowd, quietRoom } from './applause.js'
 import { challenge } from './challenge.js'
 import { createGuestbook } from './guestbook.js'
@@ -105,6 +106,7 @@ function spatialSound() {
       pan = audioContext.createStereoPanner()
       audioContext.createMediaElementSource(sound.stuk).connect(pan).connect(audioContext.destination)
     }
+    prepareWall(audioContext)
     audioContext.resume().catch(() => {})
   } catch {
     pan = null
@@ -185,6 +187,11 @@ let lastReaction = -Infinity
 function fx(key, volume = 1, who) {
   if (muted || paused() || document.hidden) return
   if (key === 'stuk' && night?.eks?.active && who) return
+  if (wallSound(audioContext, night?.eks, key, volume, who)) return
+  if (key === 'knock' || key === 'roll') {
+    key = 'stuk'
+    who = null
+  }
   if (key === 'choir' || key === 'wrongSong' || key === 'refrain') return playChorus(key, who)
   if (foley(audioContext, key, volume, who, night?.p)) return
   if (['gulp', 'flourish', 'hiccup'].includes(key)) return accent(key, volume)
@@ -215,6 +222,7 @@ function mix() {
   if (muted || document.hidden || paused() || camera?.active || mode !== 'play' || eventCard) {
     mentor(null)
     quietRoom()
+    quietWall()
     quietFoley()
     rush.reset()
   }
@@ -257,7 +265,7 @@ function ambience() {
             ? 0.71
             : levels.walc + (0.5 - rowdy) * 0.1
   const chatter = night?.eks?.active
-    ? 0.22
+    ? 0.25 + 0.055 * night.eks.hits
     : lost
       ? 0.09
       : out
@@ -564,13 +572,7 @@ function hud(aim = night.aim) {
     $('needle').style.left = shot.power * 100 + '%'
     const label =
       shot.error > shot.width
-        ? n.pouring >= 0
-          ? n.tapKind === 'berry'
-            ? 'Za dużo soku!'
-            : n.tapKind === 'milk'
-              ? 'Za dużo!'
-              : 'Piana!'
-          : 'Za mocno!'
+        ? 'Poczekaj, kreska wróci'
         : shot.error >= -shot.width
           ? head && Math.abs(shot.power - shot.foamTarget) <= 0.05
             ? '★ Puść!'
@@ -625,13 +627,15 @@ function announce() {
       'Trzymaj ' +
       grip +
       ', żeby unieść kufel. Puść, żeby go opuścić.\nUtrzymaj kreskę na zielonym.\n' +
-      (e.last ? 'Piąty kufel kończy knajpę.' : `Masz ${eksLimit} s. Jeśli nie zdążysz albo zakrztusisz się ${coughLimit} razy, pijesz drugi raz.`)
+      (e.last
+        ? 'Piąty kufel kończy knajpę.'
+        : `Masz ${eksLimit} s. Jeśli nie zdążysz albo zakrztusisz się ${coughLimit} razy, pijesz drugi raz.`)
   } else {
     $('eventHelp').textContent =
       (q.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik znajdziesz w sali klubowej.') +
       '\nWróć na salę, podaj stronę i dokończ pieśń.'
   }
-  $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Do dna' : 'Pod rapiery') : 'Ruszam'
+  $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Do dna' : 'Pod ścianę') : 'Ruszam'
   alertScreen.hidden = false
   $('acknowledge').focus({ preventScroll: true })
 }

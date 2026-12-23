@@ -241,7 +241,9 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
       : 0
   const chuckle = laugh * Math.sin(time * (17 + (i % 5) * 1.8) + i)
   // Fingers hit the tabletop on the accented beat, followed by a recoil.
-  const strike = eks && !ovation && !g.roaming ? pulse(t - eks.knockAt, 0.012 * (i % 5), 0.043, 0.024, 0.21) : 0
+  // A few people start the knock. More join with each swallow.
+  const joins = eks && (i + (eks.knocks || 0)) % 5 <= 1 + eks.hits
+  const strike = joins && !ovation && !g.roaming ? pulse(t - eks.knockAt, 0.018 * (i % 5), 0.043, 0.024, 0.21) : 0
   const jab = !!o && o.level > 0 && !eks ? Math.pow(Math.max(0, Math.cos(time * (elder ? 5.2 : 7.8) + i)), 5) : 0
   const shout = o ? pulse(t - o.at, 0, 0.105, 0.055, 0.34) : 0
   const scold = story || (g.blocking && !g.roaming) ? Math.sin(time * 5.2 + i) : 0

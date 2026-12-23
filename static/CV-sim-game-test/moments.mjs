@@ -17,7 +17,7 @@ const medals = {
   'Jeszcze jeden i idę': ['Jeszcze jeden i idę', 'Czwarty kufel. Nikt mnie nie zmuszał.', 'Którędy do kuchni?'],
   'Trzeźwy jak filister': ['Trzeźwy jak filister', 'O północy znów trzeźwy.', 'Zdążysz przed północą?'],
   'Nie po mnie widać': ['Po mnie nie widać', 'Po czterech kuflach pięć idealnych podań.', 'A jak u Ciebie z celnością?'],
-  'Klin klinem': ['Klin klinem', 'Ledwo stoję, a eks poszedł gładko.', 'Też dasz radę w osiem sekund?'],
+  'Klin klinem': ['Klin klinem', 'Ledwo stoję, a eks poszedł gładko.', 'Też dasz radę w dziesięć sekund?'],
   'Ja prowadzę': ['Ja prowadzę', 'Do północy na trzeźwo. Podałem więcej niż drugi fuks.', 'Dasz się wyprzedzić?'],
   Fotoreporter: ['Fotoreporter', 'Trzech śpiących filistrów. Mam dowody.', 'Kto zaśnie czwarty?'],
   'Za moich czasów': ['Za moich czasów', 'Wysłuchałem wszystkich opowieści filistrów.', 'Którą pamiętasz?'],
@@ -155,7 +155,7 @@ export function track(roll, snapshot, save) {
         'Podanie',
       )
     if (n.catches) add('catch', ['Mam go!', 'Złapałem pierwszy pusty kufel.', 'Złap trzy w jeden wieczór.'], 'Chwyt')
-    if (n.eks?.perfect) add('eks', ['Do dna!', 'Ani razu się nie zakrztusiłem.', 'Wypijesz do dna w osiem sekund?'], 'Eks')
+    if (n.eks?.perfect) add('eks', ['Do dna!', 'Ani razu się nie zakrztusiłem.', 'Wypijesz do dna w dziesięć sekund?'], 'Eks')
     if (n.sung)
       add(
         'song',

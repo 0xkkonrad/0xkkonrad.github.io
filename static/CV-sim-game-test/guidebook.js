@@ -1,7 +1,7 @@
 import { portrait, replayMentor } from './olderman.js'
 import { pageSeconds, verseSeconds } from './pagina.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
-import { coughLimit, eksLimit } from './eks.mjs'
+import { coughLimit, eksLimit, perfectSeconds } from './eks.mjs'
 
 // A page gets one piece of advice. Only show the portrait when the
 // olderman has something to add to the instructions.
@@ -9,7 +9,7 @@ const tips = [
   [
     'Pierwszy kufel',
     'Szukaj wąsacza',
-    'Strzałka przy portrecie wskazuje gościa. Gdy nalewasz albo podajesz, puść na zielonym. Złoty środek daje premię.',
+    'Strzałka przy portrecie wskazuje gościa. Nalewasz albo podajesz? Puść na zielonym. Przegapiłeś? Trzymaj dalej, kreska wróci. Za złoto jest premia.',
     'Kiedyś podałem trzy piwa temu samemu. Nie protestował.',
   ],
   [
@@ -85,9 +85,9 @@ const tips = [
   ],
   [
     'Eks',
-    'Do dna pod rapierami',
+    'Pod ścianę!',
     `Trzymaj, żeby unieść kufel. Puść, żeby go opuścić. Utrzymaj kreskę na zielonym. Jeśli zakrztusisz się ${coughLimit} razy albo przekroczysz ${eksLimit} s, pijesz drugi raz.`,
-    'Wypij w osiem sekund bez kaszlu, a sala odzyska 10 punktów cierpliwości.',
+    `Zmieść się w ${perfectSeconds} s bez kaszlu, a sala odzyska 10 punktów cierpliwości.`,
   ],
   [
     'Trzeźwienie',

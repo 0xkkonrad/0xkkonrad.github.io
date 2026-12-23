@@ -1,3 +1,4 @@
+import { wallIntensity } from './eks.mjs'
 import { clamp } from './map.mjs'
 
 // A pair of soft, pitched thuds. Schedule both envelopes against the audio
@@ -34,13 +35,12 @@ export const rush = {
     last = -Infinity
   },
   update(n, ctx, muted, reduced) {
-    const intensity = n.director.intensity
-    const force = clamp((intensity - 0.44) / 0.56)
-    if (!force || n.phase !== 'play' || n.eks || n.cantus) {
+    const force = n.eks ? wallIntensity(n.eks, n.t) : clamp((n.director.intensity - 0.44) / 0.56)
+    if (!force || n.phase !== 'play' || (n.cantus && !n.eks)) {
       if (!edge.hidden || bus) this.reset()
       return
     }
-    const interval = 60 / (77 + force * 57)
+    const interval = 60 / (77 + force * (n.eks ? 78 : 57))
     if (n.t >= next) {
       next = n.t + interval
       last = n.t
@@ -50,7 +50,7 @@ export const rush = {
           bus.connect(ctx.destination)
         }
         const now = ctx.currentTime
-        const level = force * (n.charge || n.pouring >= 0 ? 0.08 : 0.145)
+        const level = n.eks ? 0.075 + force * 0.15 : force * (n.charge || n.pouring >= 0 ? 0.08 : 0.145)
         pulse(ctx, bus, now, 115, level)
         pulse(ctx, bus, now + 0.155, 141, level * 0.64)
       }

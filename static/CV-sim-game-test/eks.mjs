@@ -1,11 +1,28 @@
 import { clamp, distance } from './map.mjs'
 import { forgetStreak } from './service-beats.mjs'
 import { addDrink } from './sobriety.mjs'
+import { sweep } from './timing.mjs'
 import { pick } from './service.mjs'
 export const wall = { x: -5.4, z: -3.4, y: 0.1, reach: 1.04 }
 
 export const eksLimit = 15
 export const coughLimit = 3
+export const perfectSeconds = 10
+
+// The room watches the last mouthful and reacts to a near miss. Keep this
+// separate from normal service pressure, which decays during an eks.
+export function wallIntensity(e, t) {
+  if (!e?.active || e.hits === 5) return 0
+  const late = clamp(1 - (e.deadline - t) / 5)
+  return clamp(0.26 + e.progress * 0.62 + 0.15 * e.strain + late * 0.15 + (e.last ? 0.1 : 0))
+}
+
+// Show the change of grip before the wrist's inertia carries it past the
+// moving centre. Keep the cue out of the physics so it can't steer the mug.
+export function lowerMug(e) {
+  const aim = e.target + 0.16 * (e.targetSpeed ?? 0)
+  return e.releaseNeeded || e.tilt + 0.14 * e.velocity > aim + (e.held ? 0.032 : -0.032)
+}
 
 export function callEks(n, reason, repeat = false) {
   if (n.phase !== 'play' || n.eks) return
@@ -24,11 +41,14 @@ export function callEks(n, reason, repeat = false) {
     last: n.drinks === 4,
     laughAt: Infinity,
     started: 0,
+    firstGrip: null,
+    sway: 0,
+    knocks: 0,
     held: false,
     tilt: 0,
     velocity: 0,
-    target: 0.36,
-    width: 0.16 - 0.008 * n.drinks,
+    target: 0.34,
+    width: 0.175 - 0.004 * n.drinks,
     progress: 0,
     strain: 0,
     hits: 0,
@@ -38,9 +58,9 @@ export function callEks(n, reason, repeat = false) {
     knockAt: -100,
     knockPhase: 0,
   }
-  n.say(n.people[0], repeat ? 'Jeszcze jeden, fuksie!' : 'Fuksie, do ściany! Eks!', 3)
+  n.say(n.people[0], repeat ? 'Jeszcze jeden, fuksie!' : 'Fuksie, pod ścianę! Eks!', 3)
   n.effect('stuk', 1)
-  if (!repeat) n.note(reason + '  ·  Eks pod rapierami!', 2.6, 3)
+  if (!repeat) n.note(reason + '  ·  Pod ścianę!', 2.6, 3)
 }
 
 // All inputs set one continuous control. Letting go lowers the mug.
@@ -48,9 +68,16 @@ export function callEks(n, reason, repeat = false) {
 export function gulp(n, held = true) {
   const e = n.eks
   if (!e?.active || e.hits === 5) return
-  if (!held) e.releaseNeeded = false
+  if (!held) e.returning = false
+  if (!held && e.releaseNeeded) {
+    e.releaseNeeded = false
+    e.velocity = -0.5
+  }
   e.held = held && !e.releaseNeeded
-  if (e.held && !e.repeat && !e.last && !Number.isFinite(e.deadline)) e.deadline = n.t + eksLimit
+  if (e.held && e.firstGrip === null) {
+    e.firstGrip = n.t
+    if (!e.repeat && !e.last) e.deadline = n.t + eksLimit
+  }
 }
 
 function choke(n, e) {
@@ -58,6 +85,7 @@ function choke(n, e) {
   if (!e.repeat && !e.last && e.misses >= coughLimit) e.extra ??= 'Trzy zakrztuszenia.'
   e.missAt = n.t
   e.strain = 0
+  e.rebound = e.tilt
   e.releaseNeeded = e.held
   e.held = false
   e.velocity = -0.75
@@ -101,6 +129,8 @@ export function tickEks(n, dt) {
     n.p.dashUntil = 0
     n.notice = null
     n.effect('toast', 0.72)
+    n.effect('chuckle', e.repeat ? 0.69 : 0.46)
+    n.laughAtRoom = n.t + 0.05
     return
   }
   if (e.hits === 5) {
@@ -112,29 +142,54 @@ export function tickEks(n, dt) {
     return
   }
   if (n.t >= e.deadline) e.extra ??= 'Za długo, fuksie.'
-  const elapsed = n.t - e.started
-  // The crowd gets faster as the glass empties. The knocking is only
-  // accompaniment, independent of the player's button cadence.
-  e.knockPhase += dt * (1.22 + 0.8 * e.progress)
-  if (e.knockPhase >= 1) {
-    e.knockPhase %= 1
-    e.knockAt = n.t
-    n.effect('stuk', 0.45 + e.progress * 0.4)
+  const pace = e.progress
+  // Different tables join in. A brief break for the cough leaves room for
+  // laughter, and the final drumroll has its own recorded sequence of taps.
+  const coughing = n.t - e.missAt < 0.52
+  const roll = e.hits === 4 && n.t - e.hitAt < 1.32
+  if (roll) {
+    // Match the four visible tabletop strikes to the recorded roll.
+    const age = n.t - e.hitAt
+    const beat = age >= 0.96 ? 0.96 : age >= 0.72 ? 0.72 : age >= 0.5 ? 0.5 : 0.2
+    if (age >= beat) e.knockAt = e.hitAt + beat
+  } else if (!coughing) {
+    e.knockPhase += dt * (1.22 + 1.19 * pace)
+    if (e.knockPhase >= 1) {
+      e.knockPhase %= 1
+      e.knockAt = n.t
+      n.effect('knock', 0.46 + pace * 0.48, e.knocks++)
+    }
   }
   if (n.t >= e.laughAt) {
-    n.effect(e.misses % 2 ? 'laugh' : 'chuckle', 0.86)
+    n.effect(e.misses % 2 ? 'laugh' : 'chuckle', 0.92)
     e.laughAt = Infinity
   }
-  // An emptier mug needs a steeper angle. Breathing and the fuks's
-  // unsteady arm add a small, predictable drift inside that trend.
-  const wobble = 0.042 + n.drinks * 0.01
-  e.target = 0.36 + 0.36 * e.progress + wobble * Math.sin(elapsed * (2.1 + n.drinks * 0.23))
-  const coughing = n.t - e.missAt < 0.52
-  const speed = coughing ? -0.65 : e.held ? 0.62 : -0.45
+
+  // Start wide and slow. Integrate the phase so neither the next gulp nor
+  // a long pause jumps the target. It stays within reach even at four drinks.
+  e.sway += dt * (1.65 + 1.48 * pace + 0.09 * n.drinks)
+  const previous = e.target
+  e.target = 0.34 + 0.4 * pace + (0.024 + pace * 0.071 + 0.005 * n.drinks) * Math.sin(e.sway)
+  e.targetSpeed = dt ? (e.target - previous) / dt : 0
+  e.width = 0.175 - 0.076 * pace - 0.004 * n.drinks
+  if (e.releaseNeeded) {
+    // One cough per grip. Keep the indicator alive on an overlong hold.
+    // Releasing can catch it on either pass. Holding alone never scores.
+    e.tilt = sweep(2 - e.rebound + (n.t - e.missAt) * 0.76)
+    return
+  }
+  const speed = coughing ? -0.65 : e.held && !e.returning ? 0.62 + 0.09 * pace : -0.45 - 0.09 * pace
   e.velocity += (speed - e.velocity) * (1 - Math.exp(-dt * 19))
   e.tilt = clamp(e.tilt + dt * e.velocity)
-  if (!e.tilt) e.velocity = 0
-  if (coughing || e.releaseNeeded) return
+  if (e.tilt === 1) {
+    e.returning = true
+    e.velocity = -0.7
+  }
+  if (!e.tilt) {
+    e.returning = false
+    e.velocity = 0
+  }
+  if (coughing) return
   const error = (e.tilt - e.target) / e.width
   // A brief overshoot is recoverable. Staying above the band produces
   // one cough per grip and costs time, preserving every completed sip.
@@ -144,14 +199,18 @@ export function tickEks(n, dt) {
     return
   }
   if (Math.abs(error) > 1) return
-  e.progress = clamp(e.progress + dt * (0.25 - 0.065 * error * error))
+  e.progress = clamp(e.progress + dt * (0.149 - 0.027 * pace - 0.042 * error * error))
   if (e.progress < (e.hits + 1) / 5) return
   e.hits++
   e.hitAt = n.t
-  n.effect('gulp', 1)
+  n.effect('gulp', 1, e.hits)
+  if (e.hits === 4) {
+    e.knockPhase = 0
+    n.effect('roll', 0.78)
+  }
   if (e.hits === 5) {
     e.held = false
-    e.perfect = !e.misses && elapsed <= 8
+    e.perfect = !e.misses && n.t - e.firstGrip <= perfectSeconds
     if (e.extra) {
       n.effect('laugh', 0.94)
       n.say(n.people[0], 'Od początku, fuksie!', 1.8)
@@ -160,6 +219,7 @@ export function tickEks(n, dt) {
     if (e.perfect) {
       n.ovationUntil = n.t + 2.15
       n.perfectEksAt = n.t
+      n.effect('applause', 2)
     } else n.cheerUntil = n.t + 1.6
     n.effect('cheer', e.perfect ? 1 : 0.65)
     n.say(n.people[0], e.perfect ? 'Brawo, fuksie!' : 'Do dna, fuksie!', 1.8)

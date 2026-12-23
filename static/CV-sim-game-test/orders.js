@@ -38,6 +38,11 @@ nap.innerHTML = '<b>Zzz</b>'
 nap.hidden = true
 $('tags').append(nap)
 const states = new Map()
+const zeroSeal = '<span class="zeroSeal" aria-label="Podaj piwo bezalkoholowe">0,0%</span>'
+// Put the seal on the side opposite the speech balloon, unless it
+// would cross the edge of the screen.
+const callSide = (point) => (point.x > 58 ? -1 : 1)
+const sealMargin = () => 5 * clamp(innerWidth * 0.011, 13, 21)
 function showGuestStates(n, room) {
   const sofa = n.p.z < -6.7 && n.drinks && !n.rested && !n.cantus && !n.eks && room.project(stations.sofa, 1.4)
   nap.hidden = !sofa || (sofa.y * innerHeight) / 100 < safeTop()
@@ -61,7 +66,7 @@ function showGuestStates(n, room) {
     let label = states.get(g)
     if (!label) {
       label = document.createElement('span')
-      label.innerHTML = '<i></i>'.repeat(6) + '<b>Zzz</b>'
+      label.innerHTML = '<i></i>'.repeat(6) + '<b>Zzz</b>' + zeroSeal
       $('tags').append(label)
       states.set(g, label)
     }
@@ -69,7 +74,11 @@ function showGuestStates(n, room) {
     label.hidden = !point || !!n.eks || !n.visible?.has(g.id)
     if (point) {
       const sleeping = g.sleepUntil > n.t
-      const className = sleeping ? 'state sleepy' : 'state bubbles'
+      let className = sleeping ? 'state sleepy' : 'state bubbles'
+      if (!sleeping && g.order?.soberOnly) {
+        const onLeft = callSide(point) === 1 && (point.x * innerWidth) / 100 >= sealMargin()
+        className += onLeft ? ' needsZero sealLeft' : ' needsZero'
+      }
       if (label.className !== className) label.className = className
       at(label, point)
     }
@@ -114,7 +123,13 @@ export function orders(n, room, aim) {
   words(moodTitle, recentlyLost ? '−' + hit.cost : 'Cierpliwość')
   const stock = $('stock')
   const supply =
-    n.clean === 0 ? 'Brak czystych kufli' : n.clean === 1 ? 'Ostatni kufel' : n.clean === 2 ? '2 czyste kufle' : 'Czyste ' + n.clean
+    n.clean === 0
+      ? 'Brak czystych kufli'
+      : n.clean === 1
+        ? 'Ostatni kufel'
+        : n.clean === 2
+          ? '2 czyste kufle'
+          : 'Czyste ' + n.clean
   const stored = n.slots.filter((s) => s.m)
   const text =
     supply + (n.dirty ? '  ·  Do zlewu ' + n.dirty + '/4' : '') + (stored.length ? '  ·  Blat ' + stored.length + '/4' : '')
@@ -154,9 +169,7 @@ export function orders(n, room, aim) {
       if (o.soberOnly) {
         ticket.classList.add('sober')
         ticket.querySelector('.face').insertAdjacentHTML('beforeend', '<span class="fizz" aria-hidden="true"></span>')
-        ticket
-          .querySelector('div')
-          .insertAdjacentHTML('beforeend', '<span class="zeroSeal" aria-label="Bezalkoholowe">0,0</span>')
+        ticket.querySelector('div').insertAdjacentHTML('beforeend', zeroSeal)
       }
       $('tags').append(badge)
       ticket.classList.toggle('round', !!o.round)
@@ -189,7 +202,11 @@ export function orders(n, room, aim) {
     if (shelf >= 0) stored.splice(shelf, 1)
     words(
       item.steps,
-      remember ? '+100 pkt' : shelf >= 0 && !o.soberOnly ? 'Na blacie' : recipeHint(n, step) || (o.round ? 'Runda' : ''),
+      remember
+        ? '+100 pkt'
+        : shelf >= 0 && !o.soberOnly
+          ? 'Na blacie'
+          : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
     )
     item.ticket.classList.toggle('needs-juice', !remember && shelf < 0 && !!d.base && !step.ready && step.hand >= 0)
     item.ticket.classList.toggle('wants-foam', !!o.head)
@@ -200,7 +217,10 @@ export function orders(n, room, aim) {
     ticket.classList.toggle('urgent', o.level === 2)
     line.style.transform = 'scaleX(' + clamp((o.end - n.t) / o.limit) + ')'
     const point = room.screenPoint(g)
+    // The seal lives with the bubbles, even while the guest is speaking
+    // or selected. Don't float a contradictory regular beer above his head.
     badge.hidden =
+      o.soberOnly ||
       !!n.eks ||
       !point ||
       (point.y * innerHeight) / 100 < safeTop() + 46 ||
@@ -243,16 +263,21 @@ export function call(n, room) {
   const left = (g.x - n.p.x) * Math.cos(n.p.orbit) - (g.z - n.p.z) * Math.sin(n.p.orbit) < 0
   const topEdge = safeTop()
   const high = point && (point.y * innerHeight) / 100 < topEdge + 78
-  const side = point ? (point.x > 58 ? -1 : 1) : left ? -1 : 1
+  const side = point ? callSide(point) : left ? -1 : 1
   const bubbleWidth = Math.min(innerWidth * 0.84, 400)
-  const x = point ? point.x + (high ? (side * (bubbleWidth * 0.5 + 30) * 100) / innerWidth : 0) : 50
+  // With a narrow viewport there may be no clear side for a high call.
+  // Place those words below the guest, leaving the bubbles and face clear.
+  const space = high && ((side > 0 ? 100 - point.x : point.x) * innerWidth) / 100
+  const below = high && g.order?.soberOnly && (space < bubbleWidth + 36 || innerWidth - space < sealMargin())
+  const x = point ? point.x + (high && !below ? (side * (bubbleWidth * 0.5 + 30) * 100) / innerWidth : 0) : 50
   const margin = ((bubbleWidth / 2 + 6) * 100) / innerWidth
   const center = clamp(x, margin, 100 - margin)
-  const y = point
+  let y = point
     ? Math.max(((topEdge + (high ? 49 : 15)) * 100) / innerHeight, point.y + (high ? 8 : -1))
     : Math.max(22, ((topEdge + 52) * 100) / innerHeight)
+  if (below) y = Math.max(y, room.project(g, g.stand ? 1.32 : 1.01)?.y ?? point.y + 20)
   el.hidden = false
-  el.className = point ? (high ? 'side' : 'above') : 'away'
+  el.className = below ? 'below' : point ? (high ? 'side' : 'above') : 'away'
   words(el, point ? g.words : (left ? '‹  ' : '') + g.words + (left ? '' : '  ›'))
   if (lastAnnouncement !== g.until) {
     lastAnnouncement = g.until

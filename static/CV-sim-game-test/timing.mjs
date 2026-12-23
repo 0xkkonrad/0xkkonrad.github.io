@@ -15,6 +15,20 @@ export function beginTiming(n) {
   }
 }
 
+// Reflect the travel distance, including any overshoot between frames.
+// On a top-up the needle stops at the original fill on the return trip.
+export function sweep(travel, floor = 0) {
+  const span = 1 - floor
+  return span > 0 ? 1 - Math.abs((travel % (2 * span)) - span) : 1
+}
+
+// Re-arm on leaving green so the next pass sounds from either side.
+export function cueEntry(n, timing, shot) {
+  const inside = Math.abs(shot.error) <= shot.width
+  if (inside && !timing.inside) n.effect('ready')
+  timing.inside = inside
+}
+
 export function targetBand(n, timing, power, kind, base) {
   const { skill, phase, at, rate, boost } = timing
   const pass = kind === 'pass',

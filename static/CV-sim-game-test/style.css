@@ -1351,14 +1351,14 @@ kbd {
     top: 34%;
   }
 }
-.ticket .zeroSeal {
+.zeroSeal {
   color: #093044;
   background: #b7ebfc;
   font:
-    700 max(12px, 0.74em) / 1 jost,
+    800 max(13px, 0.8em) / 1 jost,
     sans-serif;
   padding: 0.08em 0.23em 0.14em;
-  border: 1px solid #347389;
+  border: 1px solid #164861;
   border-radius: 1em;
   white-space: nowrap;
 }
@@ -1404,6 +1404,20 @@ kbd {
   width: 4.15em;
   transform: translateX(-50%);
   font-size: clamp(19px, 2.1vw, 38px);
+}
+.state:not(.needsZero) .zeroSeal {
+  display: none;
+}
+.needsZero .zeroSeal {
+  position: absolute;
+  left: calc(50% + 1.18em);
+  bottom: 0.3em;
+  font-size: clamp(13px, 1.1vw, 21px);
+  border-width: 2px;
+}
+.sealLeft .zeroSeal {
+  left: auto;
+  right: calc(50% + 1.18em);
 }
 .bubbles i {
   width: 0.8em;

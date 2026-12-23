@@ -303,7 +303,7 @@ export function createScene(canvas) {
     if (atTap.root.visible) {
       atTap.root.position.x = state.spout.x - 0.32
       atTap.root.scale.x = -1
-      atTap.fill(state.hands[state.pouring], PI, -1)
+      atTap.fill(state.pourTiming?.preview || state.hands[state.pouring], PI, -1)
     }
     // Reuse the loose-mug pool. Nothing on the side table gets drawn
     // when the kitchen is culled.

@@ -1,5 +1,5 @@
 import { forgetStreak } from './service-beats.mjs'
-import { beginTiming, targetBand } from './timing.mjs'
+import { beginTiming, cueEntry, sweep, targetBand } from './timing.mjs'
 import { mug } from './physics.mjs'
 import { distance } from './map.mjs'
 import { recipes, foamNames, prepPlan, syrupHint, syrupStep } from './service.mjs'
@@ -19,7 +19,6 @@ export function startTap(n, tap) {
     }
     i = step.hand
     n.mixture = step.order.kind
-    n.dose = 0
   } else {
     i = kind === 'dark' ? n.hands.findIndex((m) => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < 0.66)) : -1
     if (i < 0)
@@ -61,7 +60,6 @@ export function startTap(n, tap) {
     }
   }
   const m = n.hands[i]
-  m.cued = false
   m.mixing = m.kind === 'half' || m.kind === 'blend'
   n.pourHead = m.kind === kind ? plan.find((r) => !r.ready && r.order.kind === kind && r.order.head)?.order.head : null
   n.splitPour =
@@ -71,7 +69,9 @@ export function startTap(n, tap) {
     !n.hands.some((h) => h?.kind === 'half')
   n.tapKind = kind
   n.pouring = i
-  n.pourTiming = beginTiming(n)
+  // The glass fills visually once. Only releasing commits a dose, so a
+  // second sweep cannot drain a half, duplicate syrup or spend another mug.
+  n.pourTiming = { ...beginTiming(n), floor: syrup ? 0 : m.fill, preview: { ...m } }
   n.intro = false
   n.notice = null
   n.p.goal = Math.PI
@@ -82,10 +82,10 @@ export function startTap(n, tap) {
 export function pourWindow(n) {
   if (n.pouring < 0) return null
   const syrup = n.tapKind === 'berry'
-  const power = syrup ? n.dose : n.hands[n.pouring].fill
+  const timing = n.pourTiming
+  const power = sweep((n.t - timing.at) * n.spout.rate, timing.floor)
   const split = n.splitPour
   const half = split && power < 0.595
-  const timing = (n.pourTiming ??= beginTiming(n))
   const full = targetBand(n, timing, power, n.tapKind, syrup ? 0.71 : 0.805)
   const first = split ? targetBand(n, timing, power, 'half', 0.46) : null
   const foamTarget = headTargets[n.pourHead] ?? null
@@ -103,6 +103,7 @@ export function finishTap(n) {
     n.note('Dolej soku', 1.4)
     return
   }
+  if (!syrup) m.fill = shot.power
   m.perfect = shot.perfect
   m.ready = shot.error >= -shot.width && !shot.half
   if (shot.half && Math.abs(shot.error) <= shot.width) {
@@ -147,15 +148,9 @@ export function filling(n, dt) {
     }
   }
   if (n.pouring < 0) return
-  const m = n.hands[n.pouring]
-  const wasHalf = n.splitPour && m.fill < 0.595
-  if (n.tapKind === 'berry') n.dose = Math.min(1, n.dose + dt * n.spout.rate)
-  else m.fill = Math.min(1, m.fill + dt * n.spout.rate)
   const w = n.activePour
-  if (!m.cued && w.error >= -w.width) {
-    m.cued = true
-    n.effect('ready')
-  }
-  if (wasHalf && !w.half) m.cued = false
-  if (w.power === 1 || distance(n.p, n.spout) > n.spout.reach) n.finishPour()
+  const { preview } = n.pourTiming
+  if (n.tapKind !== 'berry') preview.fill = Math.max(preview.fill, Math.min(0.9, w.power))
+  cueEntry(n, n.pourTiming, w)
+  if (distance(n.p, n.spout) > n.spout.reach) n.finishPour()
 }
