@@ -30,7 +30,7 @@ export class ServicePace {
   update(n) {
     const elapsed = clamp(n.t - this.previous, 0, 0.35)
     this.previous = n.t
-    if (n.eks || n.cantus || n.phase !== 'play') return
+    if (n.eks || n.cantus || n.toasting || n.phase !== 'play') return
     this.time += elapsed
     while (this.samples.length && this.samples[0].time < this.time - 42) this.samples.shift()
     // One lucky delivery is weak evidence. Losses bring relief faster than
@@ -50,9 +50,10 @@ export class ServicePace {
     // Early success, even at ordinary timing, earns a busier room. A
     // negative streak can still take that pressure back off immediately.
     const base = n.pace
-    const experience = (1 - base) * 0.28 * Math.min(1, n.served / 12)
-    const boost = this.form > 0 ? this.form * 0.58 * Math.min(1, n.served / 4) : this.form * 0.48
-    return clamp(base + experience + boost, base * 0.55, 1)
+    const experience = (1 - base) * 0.32 * Math.min(1, n.served / 10)
+    const bold = n.impairment === 2 ? 0.18 * clamp(this.form * 3) : 0
+    const boost = this.form > 0 ? this.form * 0.61 * Math.min(1, n.served / 4) : this.form * 0.48
+    return clamp(base + experience + bold + boost, base * 0.55, 1)
   }
 }
 

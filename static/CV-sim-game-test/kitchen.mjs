@@ -1,4 +1,5 @@
 import { forgetStreak } from './service-beats.mjs'
+import { beginTiming, targetBand } from './timing.mjs'
 import { mug } from './physics.mjs'
 import { distance } from './map.mjs'
 import { recipes, foamNames, prepPlan, syrupHint, syrupStep } from './service.mjs'
@@ -75,6 +76,7 @@ export function startTap(n, tap) {
     !n.hands.some((h) => h?.kind === 'half')
   n.tapKind = kind
   n.pouring = i
+  n.pourTiming = beginTiming(n)
   n.intro = false
   n.notice = null
   n.p.goal = Math.PI
@@ -88,13 +90,12 @@ export function pourWindow(n) {
   const power = syrup ? n.dose : n.hands[n.pouring].fill
   const split = n.splitPour
   const half = split && power < 0.595
-  const center = half ? 0.46 : syrup ? 0.71 : 0.805
-  const width = half ? 0.085 : syrup ? 0.18 : n.tapKind === 'dark' ? 0.113 : 0.145
-  const gold = half ? 0.035 : 0.05
-  const error = power - center
+  const timing = (n.pourTiming ??= beginTiming(n))
+  const full = targetBand(n, timing, power, n.tapKind, syrup ? 0.71 : 0.805)
+  const first = split ? targetBand(n, timing, power, 'half', 0.46) : null
   const foamTarget = headTargets[n.pourHead] ?? null
   const foamHint = foamNames[n.pourHead] || ''
-  return { power, center, width, error, half, split, gold, perfect: Math.abs(error) <= gold, foamHint, foamTarget }
+  return { ...(half ? first : full), half, split, other: half ? full : first, foamHint, foamTarget }
 }
 export function finishTap(n) {
   const shot = n.activePour,
@@ -152,6 +153,7 @@ export function filling(n, dt) {
   }
   if (n.pouring < 0) return
   const m = n.hands[n.pouring]
+  const wasHalf = n.splitPour && m.fill < 0.595
   if (n.tapKind === 'berry') n.dose = Math.min(1, n.dose + dt * n.spout.rate)
   else m.fill = Math.min(1, m.fill + dt * n.spout.rate)
   const w = n.activePour
@@ -159,6 +161,6 @@ export function filling(n, dt) {
     m.cued = true
     n.effect('ready')
   }
-  if (w.split && m.fill > 0.55 && m.fill < 0.595) m.cued = false
+  if (wasHalf && !w.half) m.cued = false
   if (w.power === 1 || distance(n.p, n.spout) > n.spout.reach) n.finishPour()
 }

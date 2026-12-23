@@ -6,12 +6,12 @@ import { choose, nextOpportunity } from './rules.mjs'
 function invite(n) {
   const d = n.director
   if (
-    n.served < 4 ||
+    n.served < 3 ||
     n.t < n.nextStroll ||
     n.t < d.recoverUntil ||
-    n.t - d.blockAt < 12 ||
-    n.patience < 45 ||
-    d.heat > 0.73 ||
+    n.t - d.blockAt < 8 ||
+    n.patience < 32 ||
+    d.heat > 0.96 ||
     n.story ||
     d.invitation ||
     n.charge ||
@@ -20,18 +20,17 @@ function invite(n) {
     n.pouring >= 0
   )
     return
-  const outbound = n.p.z > 5.2 && n.p.vz < -0.5 && n.hands.some(Boolean)
-  const returning = n.p.z < -2.35 && n.p.vz > 0.5 && n.t - d.deliveredAt < 9
+  const outbound = n.p.z > 4.25 && n.p.vz < -0.3 && n.hands.some(Boolean)
+  const returning = n.p.z < 0.8 && n.p.vz > 0.5 && n.t - d.deliveredAt < 9
   if (!outbound && !returning) return
-  if (n.people.some((g) => g.order && (g.order.round || g.order.end - n.t < 14)) || !aisleClear(n, -2) || !aisleClear(n, 2))
-    return
+  if (n.people.some((g) => g.order && g.order.end - n.t < 11) || !aisleClear(n, -2) || !aisleClear(n, 2)) return
 
-  const lane = n.helper.x > 0 ? -2 : 2
-  const candidates = n.people.filter(
+  const preferred = Math.abs(n.p.x) > 0.5 ? Math.sign(n.p.x) * 2 : n.helper.x > 0 ? -2 : 2
+  const nearby = n.people.filter(
     (g) =>
       g.present &&
       g.id >= 3 &&
-      Math.abs(g.seatX - lane) < 1.2 &&
+      Math.abs(Math.abs(g.seatX) - 2) < 1.2 &&
       !g.stand &&
       !g.order &&
       !g.blocking &&
@@ -43,10 +42,13 @@ function invite(n) {
       g.cool <= n.t &&
       Math.abs(n.p.z - g.z) > 3,
   )
-  if (!candidates.length) return
+  if (!nearby.length) return
+  const lane = nearby.some((g) => Math.sign(g.seatX) === Math.sign(preferred)) ? preferred : -preferred
+  const candidates = nearby.filter((g) => Math.sign(g.seatX) === Math.sign(lane))
   const g = choose(n, 'visit', nextOpportunity(n, 'visit'), candidates)
   const tempo = d.tempo(n)
-  n.nextStroll = n.t + 33 - 17 * tempo
+  d.strollAt = n.t
+  n.nextStroll = n.t + 16 - 6 * tempo
   g.walkYaw = g.look
   g.walkSpeed = g.walkPhase = 0
   g.blocking = g.stand = true
@@ -62,7 +64,11 @@ export function updateRoaming(n, dt) {
     if (n.t < n.strollCheck) return
     n.strollCheck = n.t + 0.1
   }
-  const busy = n.block || n.eks || n.cantus || n.people.some((g) => g.order?.lesson) || n.empties.some((e) => e.slide)
+  const teaching = n.people.some(
+    ({ order }) =>
+      order?.lesson && (n.served < 5 || order.soberOnly || !n.hands.some((m) => m && m.kind === order.kind && m.fill >= 0.66)),
+  )
+  const busy = n.block || n.eks || n.cantus || n.toasting || teaching || n.empties.some((e) => e.slide)
   if (!n.roamer) {
     if (!busy) invite(n)
     return
@@ -70,7 +76,10 @@ export function updateRoaming(n, dt) {
   const g = n.roamer,
     trip = g.roaming
   // Turn back rather than teleporting into the chair if another event begins.
-  if (busy || !aisleClear(n, -trip.lane)) {
+  // Finishing a delivery ends the outgoing detour. A guest who only
+  // started walking on the return trip should still take his full walk.
+  const delivered = n.director.deliveredAt > n.director.strollAt && !n.hands.some(Boolean) && Math.abs(n.p.z) < 6.35
+  if (busy || !aisleClear(n, -trip.lane) || delivered) {
     trip.yielding = trip.returning = true
     trip.start = n.t
   }

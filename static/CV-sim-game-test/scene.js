@@ -212,18 +212,18 @@ export function createScene(canvas) {
       hero.animate(state, movement, dt)
       if (movement.step >= 0 && state.phase === 'play') state.effect('step', movement.run, movement.step)
       const v = view(p, movement, camera.aspect)
-      // Leave space below the lower shelf for the touch controls and the
-      // transient stock count. Ease in along the sideboard's approach and
-      // leave manual orbits, the syrup station and the pour camera alone.
+      // Keep all four pads in the shot on a phone. Ease back to the
+      // usual follow camera at the taps, during a pour or on manual orbit.
       const shelf =
-        smooth((-2.33 - p.x) / 1.04) *
-        smooth((p.z - 6.65) / 0.84) *
+        smooth((-1.87 - p.x) / 0.87) *
+        smooth((p.z - 6.65) / 0.72) *
         smooth((Math.cos(p.orbit || 0) - 0.4) / 0.6) *
         (1 - movement.focus)
-      const sideShift = (counter.x - p.x) * clamp((1.32 - camera.aspect) * 1.18)
-      camera.position.set(v.x + sideShift * shelf, v.y, v.z + (9.74 - p.z) * shelf)
+      const narrow = clamp((1.32 - camera.aspect) * 1.29)
+      const shift = (counter.x - p.x - movement.leadX) * narrow
+      camera.position.set(v.x + shift * shelf, v.y + 1.14 * narrow * shelf, v.z + (9.74 - p.z) * shelf)
       camera.rotation.set(v.pitch, v.yaw, v.bank, 'YXZ')
-      camera.fov = v.fov
+      camera.fov = v.fov + 16 * shelf * clamp((0.46 - camera.aspect) / 0.12)
       camera.near = v.near
       // The service lock already spans the final flourish. Use its last
       // beat for the toast, leaving the final collapse and reduced motion alone.
@@ -310,7 +310,7 @@ export function createScene(canvas) {
     let used = 0
     if (state) {
       for (const item of state.loose) showMug(item, used++)
-      if (p.z > 1.65) for (const slot of state.slots) if (slot.m) showMug(slot, used++, 1.16)
+      if (p.z > 1.65) for (const slot of state.slots) if (slot.m) showMug(slot, used++, 1.29)
     }
     for (let i = used; i < spare.length; i++) spare[i].root.visible = false
     drops.count = Math.min(180, state?.drops.length || 0)
@@ -392,7 +392,7 @@ export function createScene(canvas) {
     for (const g of n.people) if (n.visible.has(g.id)) test(g, 1.29 + (g.stand ? 0.31 : 0), r)
     for (const obj of n.taps) test(obj, obj.y, r * 0.89)
     if (n.p.z > 7.3 && n.p.x < -0.8) {
-      // Pick the actual stepped surfaces in world space. A fixed pixel
+      // Pick the entire pad, including its nameplate. A fixed pixel
       // radius would merge near and far cells on a narrow phone or zoom.
       pointerNdc.set((cursor.x / innerWidth) * 2 - 1, 1 - (cursor.y / innerHeight) * 2)
       pointerRay.setFromCamera(pointerNdc, camera)
@@ -402,8 +402,8 @@ export function createScene(canvas) {
         if (d <= 0) continue
         const dx = origin.x + d * direction.x - slot.x
         const dz = origin.z + d * direction.z - slot.z
-        if (Math.abs(dx) < 0.81 && Math.abs(dz) < 0.535) {
-          const score = 0.49 * ((dx / 0.81) ** 2 + (dz / 0.535) ** 2)
+        if (Math.abs(dx) <= counter.spacing / 2 && Math.abs(dz) <= counter.depth / 2) {
+          const score = 0.49 * (((2 * dx) / counter.spacing) ** 2 + ((2 * dz) / counter.depth) ** 2)
           if (score < best) {
             best = score
             selected = slot
@@ -421,7 +421,7 @@ export function createScene(canvas) {
     for (const e of n.empties) if (!e.slide) test(e, 1.08, r * 0.55)
     for (const e of n.shards) test(e, 0.11, r * 0.79)
     for (const e of n.puddles) test(e, 0.11, r * 0.79)
-    if (n.hands.some(Boolean) || n.dirty) test(n.helper, 1.24, r * 0.85)
+    if (n.hands.some(Boolean) || n.dirty || n.toastTarget === n.helper) test(n.helper, 1.24, r * 0.85)
     for (const item of n.loose) test(item, item.y + 0.18, r * 0.56)
     return selected
   }
@@ -429,8 +429,14 @@ export function createScene(canvas) {
     if (!aim) return null
     const { obj, type } = aim
     const height =
-      type === 'person' ? 1.87 + (obj.stand ? 0.31 : 0) : type === 'helper' ? 1.39 : type === 'loose' ? obj.y + 0.17 : obj.y
-    return project(obj, type === 'slot' ? obj.y + (obj.m ? 0.45 : 0.08) : height)
+      type === 'person' || type === 'toast'
+        ? 1.87 + (obj.stand ? 0.31 : 0)
+        : type === 'helper'
+          ? 1.39
+          : type === 'loose'
+            ? obj.y + 0.17
+            : obj.y
+    return project(obj, type === 'slot' ? obj.y + (obj.m ? 0.53 : 0.16) : height)
   }
   const projected = new V()
   function project(g, y) {

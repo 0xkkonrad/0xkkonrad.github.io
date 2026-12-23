@@ -13,7 +13,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
   panel.setAttribute('aria-label', 'Aparat fotograficzny')
   panel.innerHTML = `
     <div class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
-    <div class="finderBrand">Czarny Konwent</div>
+    <div class="finderBrand" aria-label="Czarny Konwent: Pierwsza knajpa">Czarny Konwent <small>Pierwsza knajpa</small></div>
     <button id="leaveCamera" type="button" aria-label="Odłóż aparat">Odłóż <kbd>Esc</kbd></button>
     <div id="finderStick" aria-hidden="true"><i></i></div>
     <div class="finderHelp">WASD · Ruch<br>Przeciągnij · Kadr</div>

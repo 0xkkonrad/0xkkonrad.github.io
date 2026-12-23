@@ -2,7 +2,7 @@ import { draw } from './rules.mjs'
 
 // A postcard is a friendly claim. Only a fixed set of small numbers travels.
 // Refresh these versions when the envelope, scoring rules or song deck change.
-const version = '1.2.1'
+const version = '1.3.1'
 const goals = [
   'served',
   'score',

@@ -5,7 +5,7 @@ const tips = [
   [
     'Pierwszy kufel',
     'Zapamiętaj wąsacza',
-    'Strzałka na bilecie prowadzi do gościa. Przy kranie i przy podaniu przytrzymaj, a potem puść na zielonym polu.',
+    'Strzałka na bilecie prowadzi do gościa. Przy nalewaniu i podaniu cel przesuwa się. Puść na zielonym. W samym złotym środku dostaniesz premię.',
     'Raz obsłużyłem jednego Weletę trzy razy. Trzech innych miało takie same wąsy.',
   ],
   [
@@ -35,7 +35,7 @@ const tips = [
   [
     'Blat',
     'Cztery miejsca przy soku',
-    'Stań przy blacie obok różowego kranu. Naciśnij E lub „Użyj” raz na kufel. Z pustymi rękami odbierzesz napoje. Chcesz konkretny kufel? Kliknij go.',
+    'Podejdź do wybranego miejsca obok różowego kranu. E lub „Użyj” odkłada albo zabiera kufel. Bez ruszania się naciśnij jeszcze raz, żeby od razu obsłużyć drugi.',
     'Gdy filister zaczyna od słów «za moich czasów», zdążysz nalać coś na zapas.',
   ],
   [
@@ -75,16 +75,22 @@ const tips = [
     'Odpowiedź z pamięci liczy się podwójnie.',
   ],
   [
+    'Toast',
+    'Za zdrowie, fuksie!',
+    'Kiedy ktoś Cię zaprosi, podejdź bez napojów i przytrzymaj E lub „Użyj”. Po jednym kuflu szybciej biegasz i łatwiej trafiasz w złoto. Po dwóch dalej posyłasz kufle i masz 13 sekund na szybkie podanie.',
+    'Po trzecim hamuj wcześniej. Po czwartym do kuchni prowadzą już dwie drogi.',
+  ],
+  [
     'Eks',
     'Do dna pod rapierami',
-    'Przytrzymaj, by przechylić kufel. Puść, by go opuścić. Celuj w zielone pole. Wypij w osiem sekund bez zakrztuszenia, a odzyskasz 10 punktów cierpliwości.',
+    'Trzymaj, by unieść kufel, puść, by opuścić. Celuj w zielone. Za trzy zakrztuszenia lub przekroczenie 15 sekund pijesz jeszcze jeden. Bez kaszlu w 8 sekund odzyskasz 10 punktów cierpliwości.',
     'Ci, co się najgłośniej śmieją, sami już zalali koszule.',
   ],
   [
     'Do rana',
     'Pewny krok',
-    'Woda przy pustym zlewie na chwilę wyostrzy wzrok. Raz na noc drzemka na lewej kanapie w sali klubowej odejmie jeden eks. Trzy pieśni z rzędu bez pomyłki też zdejmują eks.',
-    'Po piątym eksie już tylko sufit.',
+    'Co 105 sekund obsługi znika jeden kufel. Trzy pieśni z rzędu lub 10 sekund drzemki na kanapie też zdejmą jeden. Drzemka jest raz na noc. Woda przy pustym zlewie przywraca pewny krok na 21 sekund.',
+    'Po piątym kuflu już tylko sufit.',
   ],
   [
     'Piana',

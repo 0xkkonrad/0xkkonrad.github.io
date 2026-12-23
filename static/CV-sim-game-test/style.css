@@ -130,10 +130,22 @@ dialog footer button:first-child:hover {
   top: var(--pad);
   right: var(--pad);
   display: flex;
-  gap: 4px;
+  gap: 1px;
+  background: var(--ink);
+  color: var(--gold);
+}
+#home nav svg,
+#tools svg,
+#drinks svg,
+.seal svg {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+#tools svg {
+  width: 1em;
+  stroke-width: 1.55;
 }
 #tools button {
-  background: var(--ink);
   width: clamp(44px, 3.8vw, 72px);
   aspect-ratio: 1;
   font-size: 1.14em;
@@ -206,6 +218,30 @@ time {
 }
 #drinks svg {
   width: 1.04em;
+  height: 1.04em;
+}
+#drinks {
+  position: relative;
+}
+#drinks:not(:empty)::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 0;
+  width: 1em;
+  height: 2px;
+  background: currentColor;
+  transform-origin: left;
+  transform: scaleX(var(--left, 1));
+}
+#drinks[data-level='2'] {
+  color: var(--mint);
+}
+#drinks:is([data-level='3'], [data-level='4']) {
+  color: var(--warning);
+}
+#drinks[data-level='0'] {
+  color: var(--aqua);
 }
 #mood > div {
   background: #425353;
@@ -542,9 +578,9 @@ time {
 }
 #foamMark {
   position: absolute;
-  top: 0;
+  height: 0.86em;
   bottom: 0;
-  width: 10%;
+  width: 1.18em;
   background: var(--mint);
   border-inline: 2px solid var(--ink);
   transform: translateX(-50%);
@@ -556,6 +592,7 @@ time {
   height: 100%;
   color: var(--ink);
   font-style: normal;
+  font-size: 0.72em;
 }
 #zone,
 #otherZone {
@@ -563,7 +600,8 @@ time {
   inset: 0 auto 0;
   background: #398664;
 }
-#zone {
+#zone,
+#otherZone {
   background: linear-gradient(
     90deg,
     #1dba79 0% calc(50% - var(--gold)),
@@ -836,6 +874,17 @@ kbd {
   width: min(76vw, 128vh);
   padding: 0.56em 1.15em 0.64em;
   font-size: clamp(17px, min(2.1vw, 3.65vh), 40px);
+}
+#eksWarning {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  letter-spacing: 0.05em;
+  font-size: 0.85em;
+  color: var(--gold);
+  margin-bottom: 0.28em;
+}
+#eksWarning.urgent {
+  color: var(--warning);
 }
 .eksHeading,
 .eksGrip {
@@ -1422,7 +1471,7 @@ kbd {
 .ticket.memory strong::before {
   content: '?';
   display: inline-block;
-  margin-right: .25em;
+  margin-right: 0.25em;
   width: 1.15em;
   border-radius: 50%;
   color: var(--cream);

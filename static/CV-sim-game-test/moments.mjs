@@ -11,7 +11,17 @@ const mugs = (n) => plural(n, 'kufel', 'kufle', 'kufli')
 const passes = (n) => plural(n, 'podanie', 'podania', 'podań')
 const medals = {
   Mleczarz: ['Mleczarz', 'Pięć kufli mleka. Ani jednej krowy na sali.', 'Kto zamówi szóste?'],
-  Abstynent: ['Abstynent', 'Północ, a Ty wciąż bez eksa.', 'Dotrwasz tak do pierwszej?'],
+  Abstynent: ['Abstynent', 'Północ. Ani toastu, ani eksa.', 'Dotrwasz tak do pierwszej?'],
+  'Złoty środek': ['Złoty środek', 'Trzy minuty z dwoma kuflami na liczniku.', 'Wytrzymasz cztery?'],
+  'Jeszcze jeden i idę': ['Jeszcze jeden i idę', 'Czwarty kufel z własnej woli.', 'Trafisz jeszcze do kuchni?'],
+  'Trzeźwy jak filister': ['Trzeźwy jak filister', 'Do północy zdążyło Ci przejść.', 'Gdzie tu się śpi?'],
+  'Nie po mnie widać': ['Nie po mnie widać', 'Pięć idealnych podań po czterech kuflach.', 'Który z Was to złapał?'],
+  'Klin klinem': [
+    'Klin klinem',
+    'Po co najmniej trzech kuflach eks bez jednego kaszlnięcia.',
+    'Też dasz radę w osiem sekund?',
+  ],
+  'Ja prowadzę': ['Ja prowadzę', 'Do północy na trzeźwo i o krok przed drugim fuksem.', 'Ile kufli mu zostawisz?'],
   Fotoreporter: ['Fotoreporter', 'Trzech filistrów przysnęło. Każdy ma zdjęcie.', 'Kto zaśnie czwarty?'],
   'Za moich czasów': ['Za moich czasów', 'Wszystkie opowieści filistrów, do ostatniego słowa.', 'Która była najlepsza?'],
   'Lis w kadrze': ['Lis w kadrze', 'Przecież przed chwilą do mnie mrugnął.', 'Złap go z otwartym okiem.'],
@@ -177,7 +187,11 @@ export function track(roll, snapshot, save) {
       speed++
       add('speed-' + speed, [
         speed === 2 ? 'Raz za razem' : 'Raz, dwa, trzy!',
-        speed === 2 ? 'Drugi kufel w dziewięć sekund.' : 'Trzy szybkie podania z rzędu.',
+        speed === 2
+          ? n.impairment === 2
+            ? 'Drugi kufel w trzynaście sekund.'
+            : 'Drugi kufel w dziewięć sekund.'
+          : 'Trzy szybkie podania z rzędu.',
         'Podasz o jeden więcej?',
       ])
     }
@@ -228,7 +242,7 @@ export function closeNight(roll, n, best, snapshot) {
     )
   }
   highlights.push(
-    card(n, 'end', ['Piąty eks', 'O ' + n.clock + ' zabrakło sił.', 'Ustoisz dłużej?'], last < 0 ? cover : last, 'Finał'),
+    card(n, 'end', ['Piąty kufel', 'O ' + n.clock + ' zabrakło sił.', 'Ustoisz dłużej?'], last < 0 ? cover : last, 'Finał'),
   )
   roll.cards.unshift(...highlights)
   roll.finished = true

@@ -1,3 +1,4 @@
+import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { foley, quietFoley } from './foley.mjs'
 import { crowd, quietRoom } from './applause.js'
 import { challenge } from './challenge.js'
@@ -24,7 +25,7 @@ const canvas = $('world'),
   ending = $('ending')
 const keys = new Set()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-let pan, audioContext
+let pan, audioContext, hallTone, lastLevel
 let room,
   camera,
   night,
@@ -95,6 +96,11 @@ function spatialSound() {
   try {
     if (!audioContext) {
       audioContext = new AudioContext()
+      hallTone = audioContext.createBiquadFilter()
+      hallTone.type = 'lowpass'
+      hallTone.frequency.value = 20000
+      hallTone.connect(audioContext.destination)
+      for (const clip of [sound.sala, sound.walc]) audioContext.createMediaElementSource(clip).connect(hallTone)
       pan = audioContext.createStereoPanner()
       audioContext.createMediaElementSource(sound.stuk).connect(pan).connect(audioContext.destination)
     }
@@ -228,7 +234,12 @@ function ambience() {
   // Step changes avoid rebuilding the media resampler on every frame.
   const rowdy = busy ? Math.round((night.ambience * 0.45 + night.director.intensity * 0.55) * 12) / 12 : 0
   const tempo = busy ? (night.multiplier - 1) * 0.02 + rowdy * 0.05 : 0
-  const rate = lost ? 0.57 : 1 + tempo - (night?.impairment || 0) * 0.057
+  const levelOfDrink = busy ? night.impairment : 0
+  if (hallTone && lastLevel !== levelOfDrink) {
+    lastLevel = levelOfDrink
+    hallTone.frequency.setTargetAtTime([20000, 20000, 20000, 3500, 1000][levelOfDrink], audioContext.currentTime, 0.25)
+  }
+  const rate = lost ? 0.57 : 1 + tempo + [0, 0.025, 0.055, -0.09, -0.21][levelOfDrink]
   if (sound.walc.playbackRate !== rate) sound.walc.playbackRate = rate
   const singing = busy && night.t < choirUntil
   if (!singing && !chorus.paused) chorus.pause()
@@ -252,7 +263,7 @@ function ambience() {
         ? 0.28
         : piano
           ? 0.19
-          : 0.43 + rowdy * 0.38 + (night?.director.state === 'Młyn' ? 0.06 : 0)
+          : 0.43 + rowdy * 0.38 + (levelOfDrink === 2 ? 0.07 : 0) + (night?.director.state === 'Młyn' ? 0.06 : 0)
   const hush = busy && night.t - night.finishAt < 0.36 ? 0.09 : 1
   if (singing && chorus.volume !== level * hush) chorus.volume = level * hush
   if (sound.walc.volume !== music * hush) sound.walc.volume = music * hush
@@ -368,6 +379,8 @@ function hint(aim) {
   const use = touch() ? 'Użyj' : 'Klik lub E'
   const hold = touch() ? 'Przytrzymaj „Użyj”' : 'Przytrzymaj klik lub E'
   if (n.drinking || n.phase !== 'play' || n.pouring >= 0 || n.charge) return ''
+  if (n.toasting) return ''
+  if (aim?.type === 'toast') return n.recovery ? 'Za zdrowie!' : hold + ' · Wznieś toast  +1'
   if (aim?.type === 'guestbook') return use + ' · Wpisz się do księgi'
   if (aim?.type === 'camera') return use + ' · Weź aparat'
   if (n.recovery) {
@@ -400,7 +413,11 @@ function hint(aim) {
   if (aim?.type === 'sink')
     return hold + '  ·  ' + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Umyj zbędne kufle' : 'Napij się wody')
   if (aim?.type === 'sofa')
-    return !n.drinks ? 'Jeszcze się trzymasz.' : n.rested ? 'Drzemka już za Tobą' : hold + '  ·  Drzemka 20 s  ·  −1 eks'
+    return !n.drinks
+      ? 'Jeszcze się trzymasz.'
+      : n.rested
+        ? 'Drzemka już za Tobą'
+        : hold + '  ·  Drzemka ' + napSeconds + ' s  ·  −1 kufel'
   if (aim?.type === 'rapier') return use + '  ·  Rapier'
   if (aim?.type === 'piano') return use + '  ·  Fortepian'
   if (aim?.type === 'loose') return use + '  ·  Podnieś'
@@ -482,10 +499,13 @@ function hud(aim = night.aim) {
   if (time.textContent !== n.clock) time.textContent = n.clock
   runBanner(n)
   scope?.(n)
-  if ($('drinks').childElementCount !== n.drinks) {
-    $('drinks').innerHTML = icon('beer').repeat(n.drinks)
-    $('drinks').setAttribute('aria-label', 'Eksy ' + n.drinks)
+  const drinks = $('drinks')
+  if (drinks.childElementCount !== n.drinks) {
+    drinks.innerHTML = icon('beer').repeat(n.drinks)
+    drinks.setAttribute('aria-label', 'Wypite kufle ' + n.drinks + ' z 5')
   }
+  if (drinks.dataset.level !== String(n.impairment)) drinks.dataset.level = n.impairment
+  if (n.drinks) drinks.style.setProperty('--left', (1 - n.soberTime / soberSeconds).toFixed(2))
   const point = room.aimPoint(aim)
   const marker = $('aim')
   marker.hidden = !point || n.drinking || n.pouring >= 0 || n.phase !== 'play' || !!n.recovery
@@ -519,8 +539,9 @@ function hud(aim = night.aim) {
     const other = $('otherZone')
     other.hidden = !shot.split
     if (shot.split) {
-      other.style.left = shot.half ? '66%' : '37.5%'
-      other.style.width = shot.half ? '29%' : '17%'
+      other.style.setProperty('--gold', (shot.other.gold / shot.other.width) * 50 + '%')
+      other.style.left = (shot.other.center - shot.other.width) * 100 + '%'
+      other.style.width = 2 * shot.other.width * 100 + '%'
     }
     $('needle').style.left = shot.power * 100 + '%'
     const label =
@@ -572,18 +593,25 @@ function announce() {
   eventCard = event
   mentor(null)
   rush.reset()
+  alertScreen.dataset.repeat = String(!!e?.repeat)
   alertScreen.dataset.kind = e ? 'eks' : 'pagina'
-  $('eventName').textContent = e ? 'Eks!' : 'Pagina!'
+  $('eventName').textContent = e ? (e.repeat ? 'Drugi eks!' : 'Eks!') : 'Pagina!'
   $('eventSubject').textContent = e ? e.reason : q.title
   $('pageTime').hidden = !!e
   if (!e) showPageTime(q)
   $('eventHelp').textContent = e
-    ? 'Podejdź pod rapiery. Trzymaj ' +
+    ? (e.repeat ? 'Zostań pod rapierami. ' : 'Podejdź pod rapiery. ') +
+      'Trzymaj ' +
       (touch() ? 'przycisk' : 'E') +
-      ', by unieść kufel. Puść, by go opuścić. Celuj w zielone pole.'
+      ', by unieść kufel. Puść, by go opuścić. ' +
+      (e.last
+        ? 'To ostatni kufel!'
+        : e.repeat
+          ? 'Celuj w zielone pole.'
+          : 'Trzy zakrztuszenia albo ponad 15 s i pijesz drugi!')
     : (q.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik jest w sali klubowej.') +
       ' Na sali podaj stronę i dokończ wers.'
-  $('acknowledge').firstChild.textContent = e ? 'Do ściany' : 'Ruszam'
+  $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Jeszcze raz' : 'Do ściany') : 'Ruszam'
   alertScreen.hidden = false
   $('acknowledge').focus({ preventScroll: true })
 }
@@ -610,9 +638,9 @@ function press(source, point, fixture) {
     consult(night)
     return
   }
-  if (action !== null || night.pouring >= 0) return
+  if (action !== null || night.toasting || night.pouring >= 0) return
   let chosen
-  if (!point && !fixture && atCounter(night.p)) {
+  if (!point && !fixture && (atCounter(night.p) || night.toastTarget)) {
     cursor = night.hover = null
     chosen = target(night, null)
   }
@@ -869,13 +897,14 @@ function frame(now) {
       if (action !== null && !night.charge && !night.recovery && night.pouring < 0) action = null
       advance((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus ? dt * 0.52 : dt)
     }
+    if (cursor && atCounter(night.p) && (joystick || moveKeys.some((k) => keys.has(k)))) cursor = night.hover = null
     const aim = room.frame(dt, night, cursor)
     if (replyCard) {
       album.reply(replyCard)
       replyCard = null
     }
     album.observe(night)
-    const blur = reduced ? 0 : [0, 0.5, 1.35, 2.4, 4.2][night.impairment]
+    const blur = reduced ? 0 : [0, 0.15, 0.22, 2.4, 4.2][night.impairment]
     const filter = night.t > night.lostAt ? 'grayscale(1) contrast(1.25) brightness(.78)' : blur ? 'blur(' + blur + 'px)' : ''
     if (canvas.style.filter !== filter) canvas.style.filter = filter
     rush.update(night, audioContext, muted, reduced)

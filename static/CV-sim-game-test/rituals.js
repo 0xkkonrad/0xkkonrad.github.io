@@ -1,5 +1,5 @@
 import { index, consult, pageSeconds, answerVerse, verseSeconds } from './pagina.mjs'
-import { wall } from './eks.mjs'
+import { wall, coughLimit } from './eks.mjs'
 import { clamp, distance, aisleClear } from './map.mjs'
 
 const $ = (id) => document.getElementById(id)
@@ -105,6 +105,17 @@ grip.onlostpointercapture =
 function balance(n, e, touch) {
   const panel = $('rhythm')
   const done = e.hits === 5
+  const warning = $('eksWarning')
+  const remaining = Math.ceil(e.deadline - n.t)
+  warning.hidden = done || e.last || e.repeat || !Number.isFinite(remaining)
+  if (!warning.hidden) {
+    warning.classList.toggle('urgent', !!e.extra || e.misses === coughLimit - 1 || remaining <= 5)
+    words(
+      warning,
+      e.extra ? 'Po tym kuflu jeszcze jeden!' : 'Kaszel ' + e.misses + '/' + coughLimit + '   ·   ' + remaining + ' s',
+    )
+  }
+  words(panel.querySelector('h2'), e.repeat ? 'Bis!' : 'Eks!')
   const high = e.tilt > e.target + e.width
   const choking = n.t - e.missAt < 0.52 || e.releaseNeeded
   const good = !choking && !high && e.tilt >= e.target - e.width
@@ -124,13 +135,24 @@ function balance(n, e, touch) {
   // Leave time for the wrist to decelerate after the player lets go.
   const lower = e.releaseNeeded || e.tilt > e.target + (e.held ? 0.015 : -0.015)
   words(grip, done ? '✓' : (touch ? '' : 'E · ') + (lower ? 'Puść' : 'Trzymaj'))
-  words($('beatCue'), done ? 'Do dna!' : choking ? 'Khe, khe!' : high ? 'Za wysoko!' : good ? 'Tak jest!' : 'Przechyl kufel')
+  words(
+    $('beatCue'),
+    done
+      ? e.extra
+        ? 'Jeszcze jeden!'
+        : 'Do dna!'
+      : choking
+        ? 'Khe, khe!'
+        : high
+          ? 'Za wysoko!'
+          : good
+            ? 'Tak jest!'
+            : 'Przechyl kufel',
+  )
   words(
     $('beatHelp'),
     done
-      ? e.perfect
-        ? 'Brawo, fuksie! +10 cierpliwości'
-        : 'Wypite!'
+      ? e.extra || (e.perfect ? 'Brawo, fuksie! +10 cierpliwości' : 'Wypite!')
       : e.releaseNeeded
         ? 'Puść i złap oddech'
         : high

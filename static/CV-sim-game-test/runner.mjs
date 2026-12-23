@@ -1,4 +1,5 @@
 import { angle, aisleClear, distance, stopRadius } from './map.mjs'
+import { inviteToast } from './sobriety.mjs'
 import { pick } from './service.mjs'
 
 const tour = [
@@ -103,6 +104,11 @@ function blockedStep(n, target, dx, dz) {
 
 export function runHelper(n, dt) {
   const f = n.helper
+  if (n.toastHost === f || (n.offer?.g === f && n.offer.at + 2.5 > n.t && distance(n.p, f) < 3.2)) {
+    f.speed = 0
+    f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
+    return
+  }
   if (f.sweep) {
     const { obj, at, total } = f.sweep
     if ((obj.spill ? n.puddles : n.shards).includes(obj)) {
@@ -192,6 +198,7 @@ export function runHelper(n, dt) {
         quip(n, ['Szkło lśni! Lej!', 'Nawet ucho umyłem!', 'A teraz moja przerwa… Żartuję!'])
         n.note('Drugi fuks umył kufle!', 1.4)
         errand.returning = true
+        if (distance(n.p, f) < 3.2 && !n.dirty) inviteToast(n, f, 'helper')
       }
       if (errand.wall && errand.route === 1) {
         f.eks = { active: true, started: n.t, beat: n.t + 0.78, hits: 0, hitAt: -80, missAt: -80 }

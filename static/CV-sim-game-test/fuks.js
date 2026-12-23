@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js'
 import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, gold } from './models.js'
 import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
+import { balance, invite, lateralPlant } from './balance.mjs'
 import { shade } from './hall.js'
 
 const V = T.Vector3,
@@ -54,6 +55,8 @@ function makeSide(parent, s, skin, suit) {
     arm = limb(parent, suit, true)
   const boot = group(parent),
     palm = group(parent)
+  boot.name = s > 0 ? 'rightBoot' : 'leftBoot'
+  palm.name = s > 0 ? 'rightPalm' : 'leftPalm'
   ball(boot, 0x15121b, 0, -0.055, -0.065, 0.112, 0.081, 0.209)
   ball(boot, 0x30222a, 0, -0.009, -0.078, 0.109, 0.089, 0.187)
   ball(boot, 0x12141e, 0, 0.01, 0, 0.102, 0.107, 0.099)
@@ -151,7 +154,9 @@ export function fuks(scene, stein, helper = false) {
   const floorShadows = sides.map(() => shade(root, 0, 0.027, 0, 0.55, 0.69))
   function animate(n, m, dt) {
     const { p, t } = n
-    const { phase, stride, run, turn, roll, brake, rest, sip, gulp, drinkTime, fall, brace, cough, wash, sweep } = m
+    const { phase, stride, run, turn, roll, brake, rest, gulp, drinkTime, fall, brace, cough, wash, sweep } = m
+    const gait = balance(n, m)
+    const sip = gait.toast ? gait.sip : m.sip
     if (lastState !== n) {
       lastState = n
       carrying = windup = cross = 0
@@ -164,7 +169,8 @@ export function fuks(scene, stein, helper = false) {
       }
     }
     const amount = m.reduced ? 0.32 : 1
-    const { tip, flourish } = m
+    const { flourish } = m
+    const tip = gait.toast ? 0.21 + 0.41 * gait.tilt : m.tip
     const fidget = Math.sin(t * 3.79)
     const posing = n.photoPose || 0
     const carryingTray = !!n.tray
@@ -178,7 +184,7 @@ export function fuks(scene, stein, helper = false) {
     const teeter = pulse(age, 0, 0.135, 0.035, 0.68) * amount
     const stumble = teeter ? Math.sin(11 * age) * teeter : 0
     const hiccup = pulse(t - (n.hiccupAt ?? -Infinity), 0, 0.055, 0.025, 0.21) * amount
-    const wobble = n.impairment * 0.039 * Math.sin(t * 3.96) * amount + 0.26 * stumble
+    const wobble = n.impairment * 0.024 * Math.sin(t * 3.96) * amount * (1 - sip) + 0.22 * stumble
     const left = passWeight(n.gestures[0], t),
       right = passWeight(n.gestures[1], t)
     const serving = Math.max(left, right)
@@ -187,7 +193,7 @@ export function fuks(scene, stein, helper = false) {
     // follow the torso with a small phase offset.
     const bob = (0.046 + 0.066 * run) * Math.sin(phase - 0.24) ** 2 * stride
     const swing = Math.cos(phase) * stride,
-      bounce = amount * (bob - 0.032 * stride + 0.012 * fidget)
+      bounce = amount * (bob - 0.032 * stride + 0.012 * fidget) + 0.042 * gait.bounce * Math.sin(2 * phase)
     const land = pulse(t - n.lostAt, 0.56, 0.11, 0.015, 0.32)
     const victory =
       n.midnight && n.phase === 'play' && !n.hands[0] && !n.hands[1] && !n.drinking && !n.recovery && !serving
@@ -210,7 +216,8 @@ export function fuks(scene, stein, helper = false) {
       0.19 * rest -
       0.113 * serving -
       0.071 * Math.min(1, Math.abs(brake)) * amount -
-      0.145 * catching -
+      (0.145 + 0.035 * gait.catch) * catching -
+      gait.drop -
       0.075 * cough -
       0.043 * brace +
       0.072 * hiccup +
@@ -222,7 +229,7 @@ export function fuks(scene, stein, helper = false) {
     bodyTurn.rotation.y = m.pose
     const twist = -serving * 0.31 + 0.23 * windup
     hip.position.set(
-      (0.045 * shift - 0.072 * roll + 0.062 * turn) * amount - 0.076 * stumble,
+      (0.045 * shift - 0.072 * roll + 0.062 * turn) * amount - 0.076 * stumble + 0.24 * gait.lean,
       mix(hipY, 0.215 - 0.031 * land, fall),
       0.021 * stride - 0.067 * serving,
     )
@@ -242,18 +249,23 @@ export function fuks(scene, stein, helper = false) {
           0.21 * catching +
           0.13 * gulp -
           0.33 * cough -
-          0.077 * hiccup,
+          0.077 * hiccup +
+          gait.pitch,
         1.49 + 0.146 * land,
         fall,
       ),
-      (0.14 * Math.sin(phase - 0.31) * stride + 0.225 * turn + 0.17 * sweep * scrubStroke) * amount + twist,
-      amount * (roll * 0.21 + 0.058 * shift) - wobble - 0.079 * gulp + 0.071 * catching,
+      (0.14 * Math.sin(phase - 0.31) * stride + 0.225 * turn + 0.17 * sweep * scrubStroke) * amount +
+        twist +
+        0.16 * gait.bounce * swing +
+        0.16 * gait.raise -
+        gait.dodge * 0.24,
+      amount * (roll * 0.21 + 0.058 * shift) - wobble - gait.lean - 0.079 * gulp + (0.071 + 0.107 * gait.catch) * catching,
       'YXZ',
     )
     head.rotation.set(
       0.043 * fidget -
         0.24 +
-        0.067 * n.impairment * Math.sin(t * 3.1) * amount +
+        0.049 * n.impairment * Math.sin(t * 3.1) * amount * (1 - sip) +
         0.22 * stretch -
         (0.12 + 0.38 * tip) * sip +
         0.75 * flourish -
@@ -263,16 +275,21 @@ export function fuks(scene, stein, helper = false) {
         0.15 * catching +
         0.12 * serving +
         0.26 * rest -
-        0.14 * hiccup,
+        0.14 * hiccup -
+        0.087 * gait.swagger +
+        0.084 * gait.trip +
+        0.077 * gait.brake -
+        0.087 * gait.raise +
+        (n.salute || 0) * (0.05 + 0.12 * Math.sin(t * 8)),
       -0.36 * turn + 0.086 * Math.sin(2.4 * t) + 0.21 * m.sideways - twist * 0.67,
-      0.075 * swing - 0.13 * roll + 0.18 * gulp + wobble * 0.6 - 0.13 * cough,
+      0.075 * swing - 0.13 * roll + 0.18 * gulp + wobble * 0.6 - 0.13 * cough + 0.48 * gait.lean + 0.081 * gait.raise,
     )
     head.position.y =
       1.61 + amount * (0.024 * Math.cos(2 * phase - 0.69) * stride + 0.017 * fidget + 0.038 * brake + 0.048 * gulp - 0.05 * cough)
     hat.rotation.x =
       -0.01 + amount * (0.079 * stride * Math.cos(phase * 2 - 0.99) + 0.111 * brake + 0.087 * land - 0.129 * gulp + 0.135 * cough)
     hat.rotation.z = -0.101 + amount * (0.11 * roll - 0.043 * swing + 0.16 * stumble)
-    mouth.scale.y = 0.74 + run * 0.85 + gulp * 1.8 + cough * 2.35 + hiccup * 1.25 + 0.8 * teeter
+    mouth.scale.y = 0.74 + run * 0.85 + gulp * 1.8 + cough * 2.35 + hiccup * 1.25 + 0.8 * teeter + 1.08 * gait.raise
     blush.visible = n.impairment > 0 || (drinkTime >= 0 && m.progress > 0.3)
     blush.scale.y = 0.39 + n.impairment * 0.22
     eyes.scale.y = fall > 0.5 || gulp > 0.4 || cough > 0.38 || rest > 0.9 || t % 3.8 < 0.085 ? 0.09 : 1 + 0.43 * teeter
@@ -332,18 +349,20 @@ export function fuks(scene, stein, helper = false) {
       const high = Math.sin(PI * recovery) * stride
       const reach = m.stepLength * support * stride
       const stroke = u < support ? (2 * u) / support - 1 : 1 - 2 * smooth(recovery) + 0.33 * run * Math.sin(recovery * 2 * PI)
-      const kick = high * (0.132 + 0.183 * run) * (0.69 + 0.31 * Math.cos(recovery * PI))
+      const kick = high * (0.132 + 0.183 * run + 0.108 * gait.bounce) * (0.69 + 0.31 * Math.cos(recovery * PI))
       const pivot = Math.max(0, turn * s) * (1 - stride) * amount
       const footZ = stroke * reach + 0.053 * high
-      const plant = s * windup * 0.165 + (i ? 1 : -1) * 0.177 * serving
+      const correction = Math.max(0, gait.side * s) * Math.max(0, gait.brake)
+      const plant = s * windup * 0.165 + (i ? 1 : -1) * 0.177 * serving + correction * 0.18
+      const stance = 0.139 + 0.038 * stride + 0.042 * teeter + 0.045 * catching + 0.076 * correction + 0.105 * gait.trip
       boot.position.set(
-        s * (0.139 + 0.038 * stride + 0.042 * teeter + 0.045 * catching) - cross * footZ + 0.081 * stumble,
+        lateralPlant(s, stance, cross * stride, footZ) + 0.081 * stumble,
         0.134 + (kick + 0.078 * pivot) * (1 - fall) + 0.106 * land + 0.203 * Math.sin(PI * stretch) * (0.65 + 0.35 * s),
         mix(advance * footZ - plant - 0.286 * rest - 0.101 * pivot - 0.096 * s * scrub, -0.5, fall),
       )
       boot.rotation.set(
         -high * (0.56 + 0.83 * run) * Math.max(0, stroke) + 0.24 * high * Math.max(0, -stroke) + 0.91 * fall,
-        -s * 0.128 - 0.31 * cross * stride + 0.25 * turn,
+        -s * (0.128 + 0.28 * high * gait.bounce) - 0.31 * cross * stride + 0.25 * turn,
         s * 0.056 * high + s * 0.24 * fall,
       )
       l.hip.set(s * 0.132, 0.018, 0).applyMatrix4(hip.matrix)
@@ -358,15 +377,17 @@ export function fuks(scene, stein, helper = false) {
       const cast = g?.kind === 'throw' ? pass : 0
       const pour = i === 0 && n.pouring >= 0
       const hold = i === 0 ? n.hands[0] || n.hands[1] : null
-      const drinkingHand = i === 1 && drinkTime >= 0
+      const drinkingHand = i === 1 && (drinkTime >= 0 || gait.toast)
       const empties = i === 1 && n.dirty > 0 && !drinkingHand
       const loaded = hold || drinkingHand || empties
       const raised = drinkingHand ? sip : 0
       l.pickup += ((pour ? 0 : 1) - l.pickup) * ease(15, dt)
-      const swingArm = (0.323 + 0.16 * run) * stride * Math.cos(step + 0.31)
+      const swingArm = (0.323 + 0.16 * run + 0.042 * gait.swagger) * stride * Math.cos(step + 0.31)
       let x = s * (0.416 + 0.052 * stride),
         y = 0.604 + bounce + 0.24 * Math.abs(swingArm) + 0.117 * run,
         z = 0.038 + swingArm
+      x += s * (0.076 * gait.swagger + 0.177 * gait.trip + 0.19 * Math.abs(gait.brake))
+      y += 0.12 * gait.bounce + 0.33 * gait.trip + 0.16 * Math.abs(gait.dodge)
       // Carry arms counteract most of the vertical stride. Keep an empty
       // hand available to windmill when the liquid reaches the rim.
       l.loaded += ((loaded || pass || (windup > 0.04 && !i) ? 1 : 0) - l.loaded) * ease(21, dt)
@@ -374,7 +395,12 @@ export function fuks(scene, stein, helper = false) {
         x = mix(x, s * (0.415 + 0.052 * run + 0.021 * Math.sin(t * 4.3 + i) + 0.103 * teeter) - 0.074 * roll, l.loaded)
         y = mix(
           y,
-          1.016 + 0.033 * stride + 0.084 * run + amount * (bounce * 0.39 + 0.037 * swing * s + 0.043 * roll * s) + wobble * s,
+          1.016 +
+            0.033 * stride +
+            0.084 * run +
+            amount * (bounce * 0.39 + 0.037 * swing * s + 0.043 * roll * s) +
+            (wobble * 0.57 - 0.27 * gait.lean) * s +
+            0.066 * gait.bounce * swing * s,
           l.loaded,
         )
         z = mix(z, -0.382 + 0.069 * swing * s + 0.094 * turn * s - 0.083 * teeter, l.loaded)
@@ -391,9 +417,9 @@ export function fuks(scene, stein, helper = false) {
       }
       if (catching && !pour && !n.charge) {
         const reaching = i === 1
-        x = mix(x, s * (reaching ? 0.321 : 0.631), catching)
-        y = mix(y, reaching ? 0.815 : 1.196, catching)
-        z = mix(z, reaching ? -0.737 : -0.082, catching)
+        x = mix(x, s * (reaching ? 0.396 + 0.074 * gait.catch : 0.631), catching)
+        y = mix(y, reaching ? 0.807 - 0.09 * gait.catch : 1.196 + 0.131 * gait.catch, catching)
+        z = mix(z, reaching ? -0.707 : -0.082, catching)
       }
       if ((hold || empties) && !pour) {
         x = mix(x, s * 0.63, stretch)
@@ -414,13 +440,18 @@ export function fuks(scene, stein, helper = false) {
       z = mix(z, -0.79, pass)
       y = mix(y, (g?.kind === 'set' ? 0.65 : 1.21) + cast * 0.22, pass)
       if (drinkingHand) {
+        if (gait.toast) {
+          x = mix(x, 0.54, gait.raise)
+          y = mix(y, 1.49, gait.raise)
+          z = mix(z, -0.372, gait.raise)
+        }
         x = mix(x, s * 0.19, raised)
         z = mix(z, -0.496, raised)
         y = mix(y, 1.42 + 0.022 * Math.cos(t * 23) * amount, raised)
         // Lead the empty mug away from the face before inverting it.
-        x = mix(x, 0.17, flourish)
-        y = mix(y, 1.96, flourish)
-        z = mix(z, -0.67, flourish)
+        x = mix(x, 0.32, flourish)
+        y = mix(y, 1.62, flourish)
+        z = mix(z, -0.527, flourish)
       } else if (drinkTime >= 0 && !hold) {
         x = mix(x, s * (0.455 + 0.149 * cough), smooth(drinkTime / 0.26))
         z = mix(z, -0.21, smooth(drinkTime / 0.26))
@@ -431,6 +462,11 @@ export function fuks(scene, stein, helper = false) {
         x = mix(x, s * 0.63, victory)
         y = mix(y, 1.71, victory)
         z = mix(z, -0.21, victory)
+      }
+      if (n.salute && i && !carryingTray && !scrub && !drinkingHand) {
+        x = mix(x, 0.486 + 0.115 * Math.sin(t * 10) * amount, n.salute)
+        y = mix(y, 1.48, n.salute)
+        z = mix(z, -0.294, n.salute)
       }
       if (scrub > 0.001 && !hold) {
         z = mix(z, -0.464 - 0.126 * Math.sin(t * 15 + i * PI), wash)
@@ -469,12 +505,20 @@ export function fuks(scene, stein, helper = false) {
       const angleX = tilt + raised * (0.36 + 1.29 * tip + 0.08 * gulp)
       if (drinkingHand) {
         ritual.root.rotation.set(mix(angleX, PI, flourish), 0, 0.029 + tilt * 0.53)
-        offset.set(0.182, -0.164, 0).applyQuaternion(ritual.root.quaternion)
+        // The right hand grips the +X handle on this side of the glass.
+        // Mirroring it would force the forearm across the face.
+        offset.set(-0.2, -0.166, 0).applyQuaternion(ritual.root.quaternion)
         grip.set(0, 0.361, 0.117).applyQuaternion(ritual.root.quaternion).add(offset)
         palm.position.lerp(grip.negate().add(lip), raised)
       }
-      palm.rotation.set(0.19 + swingArm, 0.23 * s, -0.07 * s)
+      palm.rotation.set(drinkingHand ? angleX : 0.19 + swingArm * (1 - l.loaded), 0.23 * s, -0.07 * s)
       l.shoulder.set(s * 0.256, 0.468, 0).applyMatrix4(hip.matrix)
+      // Protect the shoulder during abrupt reversals, without moving
+      // the glass away from a fixed spout or the drinker's lips.
+      if (!pour && !drinkingHand && !broom.visible && !carryingTray && !fall) {
+        const d = palm.position.distanceTo(l.shoulder)
+        if (d > 0.711) palm.position.lerp(l.shoulder, 1 - 0.711 / d)
+      }
       arm(l.shoulder, palm.position, pole.set(0.58 * s, -1, 0.641))
       if (i === 0) {
         for (let slot = 0; slot < drinks.length; slot++) {
@@ -512,7 +556,7 @@ export function fuks(scene, stein, helper = false) {
       ritual.root.visible = drinkingHand && fall < 0.05
       if (ritual.root.visible) {
         const glass = ritual
-        glass.root.scale.set(-1.073, 1.073, 1.073)
+        glass.root.scale.setScalar(1.073)
         glass.root.position.copy(offset).add(palm.position)
         if (m.slip > 0) {
           // The last empty mug escapes the fingers. Let it bounce onto its
@@ -525,15 +569,17 @@ export function fuks(scene, stein, helper = false) {
           )
           glass.root.rotation.x = mix(glass.root.rotation.x, PI / 2 + 0.22 * bounce, smooth(u))
         }
-        const { hits, hitAt } = n.eks
-        const progress = n.eks.progress ?? (hits ? (hits - 1 + smooth((t - hitAt) / 0.217)) / 5 : 0)
+        const { hits, hitAt } = n.eks || {}
+        const progress = gait.toast
+          ? 0.64 * smooth((t - n.toastAt - 0.64) / 0.52)
+          : (n.eks.progress ?? (hits ? (hits - 1 + smooth((t - hitAt) / 0.217)) / 5 : 0))
         draught.fill = 0.9 * (1 - progress)
         // Counter the mug's rotation in its local frame. Clamp the slope so
         // the far edge stays inside the rim when there is very little left.
         const slope = raised * Math.min(0.34, draught.fill, 1 - draught.fill, 0.4 * angleX)
         draught.sx = -Math.sin(facing) * slope
         draught.sz = Math.cos(facing) * slope
-        glass.fill(draught, facing, -1)
+        glass.fill(draught, facing)
       }
     }
     if (broom.visible) {
@@ -593,6 +639,7 @@ export function helper(scene, stein) {
       previousState = state
     }
     actor.t = state.t
+    actor.salute = invite(state, f)
     actor.recovery = f.sweep
     actor.eks = f.eks
     actor.drinking = !!f.eks?.active

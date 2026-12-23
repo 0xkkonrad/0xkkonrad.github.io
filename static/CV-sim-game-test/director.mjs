@@ -32,7 +32,7 @@ export class Director {
     this.state = 'Spokojnie'
     this.reason = 'Pierwszy kufel'
     this.heat = this.checkAt = this.settleUntil = this.recoverUntil = 0
-    this.songAt = this.blockAt = this.roundAt = this.lastCall = -Infinity
+    this.songAt = this.blockAt = this.strollAt = this.roundAt = this.lastCall = -Infinity
     this.slideAt = this.helperAt = this.refrainAt = -Infinity
     this.deliveredAt = -Infinity
     this.lastStory = -Infinity
@@ -128,7 +128,7 @@ export class Director {
     this.lastGuest = g
     this.deliveredAt = n.t
     if (!byHelper) {
-      this.series = n.streak > 0 && n.t - this.lastPass <= 9 ? this.series + 1 : 1
+      this.series = n.streak > 0 && n.t - this.lastPass <= (n.impairment === 2 ? 13 : 9) ? this.series + 1 : 1
       this.lastPass = n.t
       n.bestRun = Math.max(n.bestRun, this.series)
     }
@@ -167,7 +167,7 @@ export class Director {
       this.draining = false
       // Reserve a beat for a toast, then use the walk back to set up
       // the next trip. Never reopen the queue during a recovery.
-      this.settleUntil = Math.max(this.settleUntil, n.t + (finishedRound ? 2.35 : count >= 2 ? 1.9 : 1.55))
+      this.settleUntil = Math.max(this.settleUntil, n.t + (finishedRound ? 1.85 : count >= 2 ? 1.6 : 1.3))
       if (!left && Number.isFinite(n.next)) n.next = Math.min(n.next, this.settleUntil)
       this.mark(n, 'Oddech', finishedRound ? 'Cały stół' : count >= 2 ? 'Seria podań' : 'Ostatni bilet')
     }
@@ -185,7 +185,7 @@ export class Director {
     return clamp(
       load +
         0.003 * (100 - n.patience) +
-        0.04 * n.impairment +
+        (n.impairment === 2 ? 0 : 0.04 * n.impairment) +
         0.085 * Math.max(0, 3 - n.clean) +
         Math.min(0.13, (n.shards.length + n.puddles.length) * 0.04) +
         (n.block || n.roamer ? 0.08 : 0) +
@@ -196,8 +196,8 @@ export class Director {
   canSing(n, queue) {
     return (
       !n.story &&
-      !n.block &&
-      !n.roamer &&
+      (!n.block || n.block.until - n.t < 1.7) &&
+      (!n.roamer || n.roamer.roaming.returning) &&
       !sliding(n) &&
       !timing(n) &&
       !occupied(n) &&
@@ -205,7 +205,7 @@ export class Director {
       n.t >= this.recoverUntil &&
       n.t >= n.singingUntil &&
       queue.length <= 1 &&
-      queue.every((g) => !g.order.round && g.order.end - n.t > 22)
+      queue.every((g) => !g.order.round && g.order.end - n.t > 17)
     )
   }
 
@@ -233,12 +233,15 @@ export class Director {
       earned &&
       this.dismissed !== this.deliveredAt &&
       sinceSong >= 4 &&
-      n.t - this.songAt >= 64 - 14 * n.pace &&
-      elapsed >= 1.35 &&
+      n.t - this.songAt >= 56 - 13 * n.pace &&
+      elapsed >= 0.9 &&
       elapsed < 6 &&
       this.lastGuest &&
       this.lastGuest.sleepUntil <= n.t
     ) {
+      // The host can issue only one invitation at a time. A delayed
+      // toast must not replace the song call as the page clock starts.
+      n.offer = null
       this.invitation = n.t + 1.9
       this.roundReady = false
       n.say(this.lastGuest, this.finishedRound ? 'Cały stół już ma! Zaśpiewajmy!' : 'A teraz może coś zaśpiewamy?', 2)
@@ -279,7 +282,7 @@ export class Director {
     const elapsed = clamp(n.t - this.lastCheck, 0, 0.35)
     this.lastCheck = n.t
     this.intensity += (energy - this.intensity) * (1 - Math.exp(-elapsed / (energy > this.intensity ? 0.85 : 2.4)))
-    if (n.eks || n.cantus || n.t < n.silence) return
+    if (n.eks || n.cantus || n.toasting || n.t < n.silence) return
     if (this.music(n, queue)) return
     if (n.story || n.t < this.settleUntil) return
     const resting = n.t < this.recoverUntil
@@ -293,42 +296,54 @@ export class Director {
       (n.served < 4 ||
         this.service.form < 0.2 ||
         lesson.soberOnly ||
-        n.t < lesson.at + 3.25 ||
+        n.t < lesson.at + 2.45 ||
         !n.hands.some((m) => m && !m.water && m.kind === lesson.kind && m.fill >= 0.66))
     const room = !urgent && !lesson && !resting && !timing(n) && !sliding(n)
-    if (room && !group && !n.block && !n.roamer && this.heat < 0.73 && n.t - this.lastCall > 1.8) {
-      // A returning fuks has hands free. A loaded fuks still in the kitchen
-      // can see two guests standing up before he commits to an aisle.
-      if (
-        !occupied(n) &&
-        Math.abs(n.p.z) < 6.35 &&
-        n.p.vz > -0.3 &&
-        n.t - this.slideAt > 11 - 4 * tempo &&
-        n.t - this.deliveredAt < 25 &&
-        inviteCatch(n)
-      ) {
-        this.slideAt = n.t
-        this.mark(n, 'Oddech', 'Kufel w drodze do zlewu')
-        n.next = Math.max(n.next, n.t + 1.55)
-        return
-      }
-      if (
-        occupied(n) &&
-        queue.length > 0 &&
-        n.p.z > 4.65 &&
-        n.p.vz < -0.4 &&
-        n.clean > 0 &&
-        n.served - this.lastBlockCount >= (tempo > 0.68 ? 4 : 6) &&
-        n.t - this.blockAt > 48 - 19 * tempo &&
-        n.patience > 44 &&
-        n.startBlock()
-      ) {
-        this.blockAt = n.t
-        this.lastBlockCount = n.served
-        this.mark(n, 'Młyn', 'Spór w przejściu')
-        n.next = Math.max(n.next, n.t + 3)
-        return
-      }
+    if (
+      room &&
+      !group &&
+      (!n.block || n.block.until - n.t < 1.5) &&
+      (!n.roamer || n.roamer.roaming.returning) &&
+      this.heat < 0.82 &&
+      n.t - this.lastCall > 1.3 &&
+      !occupied(n) &&
+      Math.abs(n.p.z) < 6.35 &&
+      n.p.vz > -0.3 &&
+      n.t - this.slideAt > 9 - 3.5 * tempo &&
+      n.t - this.deliveredAt < 25 &&
+      inviteCatch(n)
+    ) {
+      this.slideAt = n.t
+      this.mark(n, 'Oddech', 'Kufel w drodze do zlewu')
+      n.next = Math.max(n.next, n.t + 1.15)
+      return
+    }
+    // Reserve the first metres out of the kitchen for a visible choice of
+    // routes. Alternate arguments and walkers instead of stacking them.
+    if (
+      !urgent &&
+      !resting &&
+      !timing(n) &&
+      !sliding(n) &&
+      !n.block &&
+      !n.roamer &&
+      (!lesson || (!teaching && n.served >= 6)) &&
+      this.heat < 0.95 &&
+      occupied(n) &&
+      queue.length > 0 &&
+      n.p.z > 4.65 &&
+      n.p.vz < -0.34 &&
+      n.served >= 3 &&
+      n.served - this.lastBlockCount >= 2 &&
+      n.t - this.blockAt > (this.blockAt > this.strollAt ? 31 : 21) - 6 * tempo &&
+      n.patience > 32 &&
+      n.startBlock()
+    ) {
+      this.blockAt = n.t
+      this.lastBlockCount = n.served
+      this.mark(n, 'Młyn', 'Spór w przejściu')
+      n.next = Math.max(n.next, n.t + 1.7)
+      return
     }
     if (!n.helper.job && !n.helper.eks && n.t - this.helperAt > 65 && room && !n.block && n.served > 4) {
       if (this.heat > 0.49 && n.clean > 1) {
@@ -342,7 +357,7 @@ export class Director {
       }
     }
     if (n.t < n.next || timing(n) || sliding(n) || (this.draining && queue.length)) return
-    const cap = n.served < 1 ? 1 : tempo < 0.25 ? 2 : tempo < 0.54 || this.service.form < 0.1 ? 3 : 4
+    const cap = n.served < 1 ? 1 : tempo < 0.21 ? 2 : tempo < 0.45 || this.service.form < 0 ? 3 : 4
     if (
       queue.length &&
       (resting ||
@@ -350,7 +365,7 @@ export class Director {
         group ||
         teaching ||
         queue.length >= cap ||
-        this.heat >= 0.59 + tempo * 0.32 ||
+        this.heat >= 0.64 + tempo * 0.34 ||
         (!n.clean && !occupied(n)))
     )
       return
@@ -392,7 +407,10 @@ export class Director {
     // With no clean glass, leave a short opening to wash. A fresh request
     // can follow while at the sink, even if the player is still out of stock.
     if (!queue.length && !n.clean && n.t - this.deliveredAt < 6.5) return
-    const calm = !queue.length && !resting && !n.block && !n.roamer && !sliding(n)
+    // A walker heads home when the first unfamiliar ticket appears. Don't
+    // postpone lessons indefinitely just because the return route is busy.
+    const calm = !queue.length && !resting && !sliding(n) && (!n.block || n.block.until - n.t < 2.5)
+    if (!queue.length && n.block && !calm && !resting && this.eligible(n).some(([id]) => !n.introduced.has(id))) return
     const canTellStory =
       queue.length > 0 && !resting && n.t - this.lastStory > 45 && !queue.some((g) => g.order.lesson || complex.has(g.order.kind))
     const guest = (pool) => choose(n, 'caller', n.spawned, pool)
@@ -447,6 +465,6 @@ export class Director {
     this.lastCall = n.t
     // Extra invitations come sooner during a strong run. Current promises,
     // movement and the player's timing windows are always left intact.
-    n.next = n.t + (resting ? 9 : 3.05 + 6.5 * (1 - this.tempo(n)) ** 2 - 0.95 * this.service.form)
+    n.next = n.t + (resting ? 7 : 2.55 + 5.35 * (1 - this.tempo(n)) ** 2 - 0.85 * this.service.form)
   }
 }

@@ -104,7 +104,7 @@ export function slotHint(n, slot, use) {
   }
   const m = slot.m || n.hands[hand]
   const label = recipes[m.kind].label + (m.head ? ' · ' + foamNames[m.head].toLowerCase() : '')
-  return use + (slot.m ? ' · Weź ' : ' · Odłóż ') + label.toLowerCase()
+  return (use ? use + ' · ' : '') + (slot.m ? 'Weź ' : 'Odłóż ') + label.toLowerCase()
 }
 
 export function recipeHint(n, row) {

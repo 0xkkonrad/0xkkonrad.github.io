@@ -15,6 +15,16 @@ import {
   passReach,
   reachFor,
 } from './map.mjs'
+import {
+  napSeconds,
+  toastDuration,
+  tickSobriety,
+  toastTarget,
+  toastAfterDelivery,
+  acceptToast,
+  lowerDrink,
+} from './sobriety.mjs'
+import { beginTiming, targetBand } from './timing.mjs'
 import { newSeed, choose, nextOpportunity } from './rules.mjs'
 import { celebratePass, forgetStreak, soundCues } from './service-beats.mjs'
 import { updateRoaming } from './traffic.mjs'
@@ -129,6 +139,9 @@ export class Night {
     this.charge = this.hover = null
     this.drinks = 0
     this.penalties = 0
+    this.toasts = this.soberTime = this.sweetTime = this.unsteadyPasses = this.nextToast = 0
+    this.offer = this.toastHost = null
+    this.toastAt = -Infinity
     this.steady = 0
     this.rested = false
     this.recovery = null
@@ -182,6 +195,12 @@ export class Night {
   }
   get impairment() {
     return this.t < this.steady ? 0 : Math.min(4, this.drinks)
+  }
+  get toastTarget() {
+    return toastTarget(this)
+  }
+  get toasting() {
+    return this.t - this.toastAt < toastDuration
   }
   get drinking() {
     return !!this.eks?.active
@@ -268,7 +287,10 @@ export class Night {
       this.cheerUntil = this.t + 1.55
       this.effect('perfect')
       this.medals.add('Do rana')
-      if (!this.penalties) this.medals.add('Abstynent')
+      if (!this.penalties && !this.toasts && !this.drinks) {
+        this.medals.add('Abstynent')
+        if (this.served - this.delegated > this.delegated) this.medals.add('Ja prowadzę')
+      } else if (!this.drinks) this.medals.add('Trzeźwy jak filister')
       this.say(this.people[0], 'Północ! Kto powiedział, że kończymy?', 3.1)
       this.patienceChange(25)
       this.note('Północ!  +25 cierpliwości', 2, 1)
@@ -296,6 +318,7 @@ export class Night {
       }
       if (this.t - last.at > 7.5) {
         if (last.near && !last.interrupted && last.part && distance(this.p, last.g) <= 4 && last.heard >= 5.5) {
+          last.g.storyTold = true
           this.storiesHeard.add(last.story)
           if (this.storiesHeard.size === complaints.length) this.medals.add('Za moich czasów')
         }
@@ -350,7 +373,7 @@ export class Night {
     if (this.helper.job?.g === g) startWash(this, 1)
   }
   penalty(reason) {
-    if (this.pouring >= 0 || this.charge || this.prep) {
+    if (this.pouring >= 0 || this.charge || this.prep || this.toasting) {
       this.pendingEks ||= reason
       return
     }
@@ -490,6 +513,7 @@ export class Night {
     g.cool = Math.max(g.cool, g.glass + 0.4)
     this.served++
     celebratePass(this, g, byHelper, perfect && m.perfect, o)
+    toastAfterDelivery(this, g, byHelper, perfect, bonus)
     this.director.delivered(this, g, byHelper, bonus, o, perfect, m)
     this.chain(1 + (long || rescue ? 1 : 0))
     this.streak++
@@ -599,15 +623,17 @@ export class Night {
       )
     })
     if (!choices.length) return false
-    // Prefer the two filistrzy who remember a different version of the verse.
-    const seniors = choices.filter(([, a, b]) => this.people[a].rank === 'filister' && this.people[b].rank === 'filister')
-    const [x, i, j] = choose(this, 'block', nextOpportunity(this, 'block'), seniors.length ? seniors : choices),
-      pair = [this.people[i], this.people[j]]
+    // Block the likely route, keeping the opposite aisle open. Once the
+    // player commits to an aisle, favour that lane over the original plan.
+    const lane = Math.sign(Math.abs(this.p.x) > 1.16 && this.p.z < 5 ? this.p.x : this.waiting[0]?.x || this.p.x)
+    const preferred = choices.filter(([x]) => Math.sign(x) === lane)
+    const [x, i, j] = choose(this, 'block', nextOpportunity(this, 'block'), preferred.length ? preferred : choices)
+    const pair = [this.people[i], this.people[j]]
     this.block = { at: this.t, until: this.t + 7 + 3 * this.pace, pair, x }
     for (const g of pair) g.blocking = true
     this.say(
       pair[0],
-      seniors.length
+      pair.every((g) => g.rank === 'filister')
         ? 'Dawniej śpiewało się to zupełnie inaczej!'
         : pick(['Ależ ta zwrotka była druga!', 'Fuksie, daj mi wyjaśnić…', 'Nie tak się śpiewa basem!']),
       2.2,
@@ -624,7 +650,7 @@ export class Night {
       if (this.lastCall === pair[0].id)
         this.say(pair[1], pair[1].rank === 'filister' ? 'I znacznie lepiej!' : 'To może jeszcze raz od początku?', 2)
     }
-    let u = clamp(Math.min((this.t - at - 1) / 0.62, (until - this.t) / 0.64))
+    let u = clamp(Math.min((this.t - at - 0.35) / 0.48, (until - this.t) / 0.64))
     u = u * u * (3 - 2 * u)
     for (const [index, g] of pair.entries()) {
       g.x = g.seatX + (x + (index ? 1 : -1) * 0.39 - g.seatX) * u
@@ -645,16 +671,10 @@ export class Night {
     const d = distance(this.p, obj)
     const power = clamp((this.t - at) / 1.08)
     const center = 0.34 + 0.375 * clamp(d / 5.65)
-    const width = 0.235 - 0.05 * clamp(d / passReach)
-    const error = power - center
+    const timing = (this.charge.timing ??= beginTiming(this))
     return {
-      power,
-      center,
-      width,
-      error,
-      gold: 0.065,
-      perfect: Math.abs(error) <= 0.065,
-      inRange: obj.present && d <= reachFor(this.p, obj) + 0.18 && !acrossWall(this.p, obj),
+      ...targetBand(this, timing, power, 'pass', center),
+      inRange: obj.present && d <= reachFor(this.p, obj, timing.stage) + 0.18 && !acrossWall(this.p, obj),
     }
   }
   release() {
@@ -707,7 +727,7 @@ export class Night {
       this.hands[hand] = null
       slot.m = mug
     }
-    this.storage = { taking, until: this.t + 2.2 }
+    this.storage = { taking, x: this.p.x, until: this.t + 2.2 }
     this.gestures[hand] = { kind: 'set', at: this.t }
     this.p.goal = Math.atan2(slot.x - this.p.x, this.p.z - slot.z)
     this.effect(taking ? 'pickup' : 'setdown', 1, slot)
@@ -723,12 +743,16 @@ export class Night {
       return
     }
     if (this.prep) return
-    if (this.phase !== 'play' || this.drinking || this.charge || this.pouring !== -1 || this.recovery) return
+    if (this.phase !== 'play' || this.toasting || this.drinking || this.charge || this.pouring !== -1 || this.recovery) return
     if (!aim) {
       this.note('Podejdź bliżej.', 0.9)
       return
     }
     const { type, obj: g } = aim
+    if (type === 'toast') {
+      if (this.toastTarget === g) this.recovery = { ...aim, at: this.t, total: 0.42 }
+      return
+    }
     if (type === 'slot') {
       this.useSlot(g)
       return
@@ -772,7 +796,11 @@ export class Night {
           this.say(g, 'Nie przerywaj! Jeszcze nie skończyłem.', 2)
           return
         }
-        this.charge = { ...aim, hand: i, at: this.t }
+        if (m.fill < 0.66 || m.foam > 0.19) {
+          this.note(m.fill < 0.66 ? 'Dolej do zielonego pola!' : 'Poczekaj, aż piana opadnie!', 1.35)
+          return
+        }
+        this.charge = { ...aim, hand: i, at: this.t, timing: beginTiming(this) }
         this.notice = null
       } else if (g.order) {
         g.order.revealed = true
@@ -797,7 +825,7 @@ export class Night {
       }
       const wash = type === 'sink' && (this.dirty || this.hands.some(Boolean))
       this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
-      this.recovery = { ...aim, at: this.t, wash, total: type === 'sofa' ? 20 : wash ? 1.05 + this.dirty * 0.14 : 8 }
+      this.recovery = { ...aim, at: this.t, wash, total: type === 'sofa' ? napSeconds : wash ? 1.05 + this.dirty * 0.14 : 8 }
     } else if (type === 'piano' && !this.pianoUsed && !this.cantus) {
       this.pianoUsed = true
       this.silence = this.t + 10
@@ -861,7 +889,8 @@ export class Night {
     if (this.notice?.until <= this.t) this.notice = null
     if (this.t >= this.splash.until || !this.splash.until) this.splash = { hit: false, until: this.t + 1.28 }
     this.ambience = clamp(this.t / 305)
-    if (this.pendingEks && !this.charge && this.pouring < 0 && !this.prep) {
+    tickSobriety(this, dt)
+    if (this.pendingEks && !this.toasting && !this.charge && this.pouring < 0 && !this.prep) {
       callEks(this, this.pendingEks)
       this.pendingEks = null
     }
@@ -889,9 +918,12 @@ export class Night {
       // Holding the broom pins the player, even if a thumb or movement key
       // is still pressed against the obstruction. Release to cancel.
       if (rest.type === 'sweep') input = empty()
-      if (distance(this.p, rest.obj) > (rest.obj.reach || 1.8) || input.x || input.forward) this.release()
+      if (distance(this.p, rest.obj) > (rest.type === 'toast' ? 2.45 : rest.obj.reach || 1.8) || input.x || input.forward)
+        this.release()
       else if (this.t - rest.at >= rest.total) {
-        if (rest.type === 'sweep') {
+        if (rest.type === 'toast') {
+          acceptToast(this, rest.obj)
+        } else if (rest.type === 'sweep') {
           if (this.clearFloor(rest.obj)) this.note(rest.obj.spill ? 'Droga wolna!' : 'Pozamiatane!  +1 zapasowy kufel', 1.45)
         } else if (rest.wash) {
           // A sink also lets you recover from two obsolete or partial orders.
@@ -910,9 +942,9 @@ export class Night {
           this.note(washed ? 'Czyste kufle  +' + washed : 'Te kufle czekają na podanie!', 1.25)
           if (washed) this.effect('wash', 1)
         } else if (rest.type === 'sofa') {
-          this.drinks = Math.max(0, this.drinks - 1)
+          lowerDrink(this)
           this.rested = true
-          this.note('Jak nowy!  −1 eks', 2)
+          this.note('Jak nowy!  −1 kufel', 2)
         } else {
           this.steady = this.t + 21
           this.note('Ręce już nie drżą.', 2)
@@ -920,7 +952,11 @@ export class Night {
         this.release()
       }
     }
-    walk(this, this.drinking || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input, dt)
+    walk(
+      this,
+      this.toasting || this.drinking || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input,
+      dt,
+    )
     droplets(this, dt)
     if (this.phase !== 'play') return
     if (!this.eks) tickPage(this)

@@ -5,19 +5,55 @@ export function mug(water = false, fill = 0, kind = 'light') {
   return { water, fill, kind, foam: 0, sx: 0, sz: 0, dx: 0, dz: 0, trail: 0, ready: false }
 }
 
-// A direct hit lands on the guest before the rest of the spray scatters.
-// Charge a single eks even if both hands are full and the player keeps pushing.
-function bump(state, guest) {
-  if (state.eks || state.pendingEks || state.t - guest.wetAt < 2.5 || guest.roaming?.yielding) return
-  const m = state.hands.find((m, hand) => m && hand !== state.pouring && m.fill >= 0.12)
-  if (!m) return
-  m.fill -= 0.12
-  if (!m.water) state.spilled += 0.06
-  guest.wetKind = m.kind
-  state.splash.hit = true
-  state.splash.until = state.t + 0.8
-  state.wobbleAt = state.t
-  state.soak(guest, true)
+// Resolve one surge per abrupt change of momentum. Every mug loses real
+// contents, but one collision can stain at most one suit and cost one eks.
+function surge(state, speed, nx, nz, force, guest) {
+  const { p, hands, t, impairment } = state
+  const side = Math.sign(p.vx * nz - p.vz * nx) || 1
+  if (guest && (state.eks || state.pendingEks || t - guest.wetAt < 2.5 || guest.roaming?.yielding)) return
+  if (guest && impairment === 2 && (!guest.blocking || guest.roaming)) {
+    // At two drinks a glancing hit becomes a sidestep. Keep the physical
+    // shoulder solid, and never let this bypass a pair closing an aisle.
+    const dx = guest.x - p.x,
+      dz = guest.z - p.z
+    if (nx * dx + nz * dz < 0.83 * Math.hypot(dx, dz)) {
+      state.brushAt = t
+      state.brushSide = Math.sign(nx * dz - nz * dx) || side
+      return
+    }
+  }
+  if (!guest && t - (state.skidAt ?? -1) < 0.33) return
+  state.skidAt = t
+  state.skidSide = side
+  const risk = impairment >= 3 ? 1.28 : 1
+  const strength = force * risk * clamp((speed - 3) / 3.6, 0.55, 1.25)
+  let soaked = null
+  for (let i = 0; i < hands.length; i++) {
+    const m = hands[i]
+    if (!m || i === state.pouring || m.fill < 0.12) continue
+    const lost = Math.min(m.fill, strength * clamp((m.fill - 0.32) * 1.9, 0.15, 1))
+    if (!soaked) {
+      soaked = m
+      state.splash = { hit: !!guest, rushed: true, until: t + 0.88 }
+      state.wobbleAt = state.impactAt = state.sloshAt = t
+    }
+    m.fill -= lost
+    if (!m.water) state.spilled += lost * 0.5
+    m.dx += nx * strength * 27
+    m.dz += nz * strength * 27
+    spray(state, i, lost, nx, nz, 2.6 + strength * 2.5, false, guest)
+  }
+  if (!soaked) return
+  if (guest) {
+    guest.wetKind = soaked.kind
+    state.soak(guest, true)
+  } else state.effect('splash', Math.min(1, 0.55 + strength * 2))
+}
+
+// Both guests reach the centre during the stand animation. The pair
+// closes the whole width only while the alternate route is available.
+export function aisleClosed(block, time) {
+  return !!block && time >= block.at + 0.62 && time < block.until - 0.6
 }
 
 // Constrain the whole step to the near side of each obstacle's tangent
@@ -64,9 +100,12 @@ export function walk(state, input, dt) {
     dx = p.dashX
     dz = p.dashZ
   }
-  // Only walking is impaired. Timing, camera, and the rhythm input stay immediate.
-  if (drunk >= 2 && !state.drinking && !state.cantus?.open) {
-    const delay = [0, 0, 0.065, 0.115, 0.19][drunk]
+  const commandX = dx,
+    commandZ = -dz
+  // At three glasses momentum lingers. At four, steering also lags.
+  // Read the original input above for hard cuts, never a wobble alone.
+  if (drunk >= 3 && !state.drinking && !state.cantus?.open) {
+    const delay = drunk === 3 ? 0.076 : 0.23
     const mix = 1 - Math.exp(-dt / delay)
     p.intendedX = (p.intendedX || 0) + (dx - (p.intendedX || 0)) * mix
     p.intendedZ = (p.intendedZ || 0) + (dz - (p.intendedZ || 0)) * mix
@@ -81,7 +120,8 @@ export function walk(state, input, dt) {
   const length = Math.max(1, Math.hypot(dx, dz))
   dx /= length
   dz /= length
-  const speed = dash ? 9.8 : state.charge ? 2.45 : input.run ? 6.6 : 2.85
+  const sprint = drunk === 1 ? 1.1 : drunk === 2 || drunk === 3 ? 1.15 : 1
+  const speed = dash ? 9.8 : state.charge ? 2.45 : input.run ? 6.6 * sprint : 2.85
   let wantX = dx * speed,
     wantZ = -dz * speed
   // Bevel the two tight door corners: a straight run down either central
@@ -90,7 +130,7 @@ export function walk(state, input, dt) {
     if (dz < 0 && p.z > 4.15 && p.z < 6.65 && Math.abs(p.x) > 1.3) wantX = -Math.sign(p.x) * speed * 0.42
     if (dz > 0 && p.z < 6.26 && p.z > 3.38 && Math.abs(p.x) < 1.86) wantX = Math.sign(p.x) * speed * 0.44
   }
-  wantX += Math.sin(state.t * 2.7) * drunk * 0.29 * Math.min(Math.abs(wantZ), 1)
+  if (drunk >= 3) wantX += Math.sin(state.t * 2.7) * drunk * 0.29 * Math.min(Math.abs(wantZ), 1)
   const oldYaw = p.yaw
   if (state.charge) {
     const g = state.charge.obj
@@ -98,7 +138,8 @@ export function walk(state, input, dt) {
   } else if (dx || dz) p.goal = Math.atan2(dx, dz)
   p.yaw += angle(p.goal - p.yaw) * (1 - Math.exp(-dt * (19 - 3 * drunk)))
   p.spin = clamp(angle(p.yaw - oldYaw) / dt, -10, 10)
-  const factor = 1 - Math.exp(-dt * ((dash ? 37 : dx || dz ? 18 : 24) - drunk * 3.1))
+  const inertia = drunk >= 3 ? drunk * 3.1 : 0
+  const factor = 1 - Math.exp(-dt * ((dash ? 37 : dx || dz ? 18 : 24) - inertia))
   const ox = p.x,
     oz = p.z,
     vx = p.vx,
@@ -111,13 +152,15 @@ export function walk(state, input, dt) {
   p.z += p.vz * dt
   if (state.shards.length) avoid(p, ox, oz, state.shards, true)
   if (state.puddles.length) avoid(p, ox, oz, state.puddles, true)
-  const guest = collide(p, people, helper)
-  if (guest && incomingX ** 2 + incomingZ ** 2 > 4 ** 2) bump(state, guest)
+  let guest = collide(p, people, helper)
   const block = state.block
-  if (block && state.t >= block.at + 1 && state.t < block.until - 0.6 && Math.abs(p.x - block.x) < 1.86) {
+  if (aisleClosed(block, state.t) && Math.abs(p.x - block.x) < 1.86) {
     const line = (block.pair[0].seatZ + block.pair[1].seatZ) * 0.5
     // Close the entire gap from table to table, even when dashing diagonally.
-    p.z = oz < line ? Math.min(p.z, line - 0.37) : Math.max(p.z, line + 0.37)
+    const stop = oz < line ? Math.min(p.z, line - 0.37) : Math.max(p.z, line + 0.37)
+    if (stop !== p.z && !guest && Math.abs(incomingZ) > 3.6)
+      guest = Math.abs(p.x - block.pair[0].x) < Math.abs(p.x - block.pair[1].x) ? block.pair[0] : block.pair[1]
+    p.z = stop
   }
   // A moving guest or a second barrier can push back into the first.
   // Shorten that final step along the same segment, preserving all contacts.
@@ -135,19 +178,23 @@ export function walk(state, input, dt) {
     p.speed = along
   }
   p.stride += p.speed * dt * 2.2
-  // The fuks braces for a straight run, including the pivot away from the tap
-  // and a smooth change down to walking. Only a sudden stop, hard cut or
-  // collision at speed sends the beer over the rim.
+  // A straight run and a shift down to walking are safe. Compare the
+  // pre-collision speed against the intended step, so an obstacle does
+  // not grant a free stop. Ignore a stationary player's push against it.
   const previous = Math.hypot(vx, vz)
-  const dot = vx * wantX + vz * wantZ
-  const hardTurn = dot <= 0.5 * previous * Math.hypot(wantX, wantZ)
-  const blocked = (incomingX - p.vx) ** 2 + (incomingZ - p.vz) ** 2 > 3.2 ** 2
-  let impact = 0
-  if (!guest && previous > 3.1 && (hardTurn || blocked)) {
-    // Only the momentum above a walk is unbraced, even when a low frame
-    // rate squeezes the whole stop into a single step.
-    const brake = previous - (vx * p.vx + vz * p.vz) / previous
-    if (brake > 0) impact = Math.min(1, (previous - 3.1) / brake) * ((dot < 0 ? 1.69 : 1.36) + drunk * 0.14)
+  const incoming = Math.hypot(incomingX, incomingZ)
+  const deflection = Math.hypot(incomingX - p.vx, incomingZ - p.vz)
+  if (guest && incoming > 3.85) {
+    surge(state, incoming, incomingX / incoming, incomingZ / incoming, 0.29, guest)
+  } else if (previous > 3.6 && deflection > 3.35) {
+    surge(state, previous, vx / previous, vz / previous, 0.23)
+  } else if (previous > 3.6 && !state.drinking && !state.cantus?.open && !state.toasting) {
+    const command = Math.hypot(commandX, commandZ)
+    const cosine = command ? (vx * commandX + vz * commandZ) / (previous * command) : 0
+    if (cosine < 0.6) {
+      const force = command ? 0.17 - cosine * 0.052 : 0.135
+      surge(state, previous, vx / previous, vz / previous, force)
+    }
   }
   for (let i = 0; i < 2; i++) {
     const m = state.hands[i]
@@ -157,8 +204,8 @@ export function walk(state, input, dt) {
     const s = i ? 1 : -1
     // Damped oscillator in world space. Slopes are fractions of mug depth.
     const stiffness = 144 + s * 7
-    m.dx -= impact * (p.vx - vx) + (stiffness * m.sx + 6.6 * m.dx) * dt
-    m.dz -= impact * (p.vz - vz) + (stiffness * m.sz + 6.6 * m.dz) * dt
+    m.dx -= (stiffness * m.sx + 6.6 * m.dx) * dt
+    m.dz -= (stiffness * m.sz + 6.6 * m.dz) * dt
     m.sx = clamp(m.sx + m.dx * dt, -0.45, 0.45)
     m.sz = clamp(m.sz + m.dz * dt, -0.45, 0.45)
     const surge = Math.hypot(m.sx, m.sz)
@@ -182,7 +229,7 @@ export function walk(state, input, dt) {
   }
 }
 
-export function spray(state, i, amount, nx, nz, speed, thrown) {
+export function spray(state, i, amount, nx, nz, speed, thrown, suit) {
   const { p } = state,
     si = Math.sin(p.yaw),
     co = Math.cos(p.yaw),
@@ -192,24 +239,27 @@ export function spray(state, i, amount, nx, nz, speed, thrown) {
     forward = pair ? (inner ? 0.57 : 0.29) : 0.39
   const x = p.x + si * forward + side * co,
     z = p.z - co * forward + side * si
-  const count = thrown ? 24 : 7
+  const count = thrown ? 24 : amount >= 0.06 ? 28 : 7
   const batch = thrown ? { hit: false } : state.splash
   const water = state.hands[i].water
+  const spread = batch.rushed ? 1.65 : 0.83
   // Fixed collision samples belong to the simulation. A renderer may show
   // any subset of the spray without affecting landing points or wet suits.
   const sprayId = nextOpportunity(state, 'spray')
   let sample = 0
   const random = () => draw(state, 'spray', sprayId, sample++) - 0.5
   for (let k = 0; k < count; k++) {
+    // At arm's length part of the fan has already reached the jacket.
+    const contact = suit && k % 3 === 0
     state.drops.push({
-      x,
+      x: contact ? suit.x - nx * 0.35 : x,
       y: 1.43,
       born: state.t,
-      offset: pair ? -0.47 : -0.35,
+      offset: contact ? 0 : pair ? -0.47 : -0.35,
       yaw: p.yaw,
-      z,
-      vx: p.vx * 0.48 + nx * speed + random() * 0.83,
-      vz: p.vz * 0.48 + nz * speed + random() * 0.83,
+      z: contact ? suit.z - nz * 0.35 : z,
+      vx: p.vx * 0.48 + nx * speed + random() * spread,
+      vz: p.vz * 0.48 + nz * speed + random() * spread,
       vy: (thrown ? 1.24 + p.pitch * 3 : 1.23) + random() * 0.93,
       water,
       kind: state.hands[i].kind,
@@ -229,6 +279,12 @@ export function droplets(state, dt) {
     d.x += d.vx * dt
     d.z += d.vz * dt
     d.y += d.vy * dt
+    if (d.reboundUntil) {
+      // Already absorbed by the suit, these bright flecks cannot stain
+      // another guest or leave a second pool.
+      if (state.t >= d.reboundUntil) drops.splice(i, 1)
+      continue
+    }
     if (acrossWall(prev, d) || d.y < 0.03 || Math.abs(d.x) > 6.48 || Math.abs(d.z) > 11.28) {
       if (d.y < 0.03 && !d.batch.landed) {
         // A single slosh throws dozens of particles. They form one pool,
@@ -253,12 +309,15 @@ export function droplets(state, dt) {
       if (hit.splash > 0.043 && !d.batch.hit && state.t - hit.wetAt > 2.5) {
         d.batch.hit = true
         hit.wetKind = d.kind
-        state.soak(hit)
+        state.soak(hit, !!d.batch.rushed && !state.eks && !state.pendingEks)
       }
-      drops.splice(i, 1)
-    } else if (
-      tables.some(([x, z, w, l, y]) => height >= y && d.y < y && Math.abs(d.x - x) < w / 2 && Math.abs(d.z - z) < l / 2)
-    )
+      if (d.batch.rushed && state.t - hit.wetAt < 0.28) {
+        d.reboundUntil = state.t + 0.38
+        d.vx = (d.x - hit.x) * 3.2 - d.vx * 0.4
+        d.vz = (d.z - hit.z) * 3.2 - d.vz * 0.4
+        d.vy = 0.9 + Math.abs(d.vy)
+      } else drops.splice(i, 1)
+    } else if (tables.some(([x, z, w, l, y]) => height >= y && d.y < y && Math.abs(d.x - x) < w / 2 && Math.abs(d.z - z) < l / 2))
       drops.splice(i, 1)
   }
 }

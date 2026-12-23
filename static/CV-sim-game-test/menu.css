@@ -6,7 +6,7 @@
   position: relative;
   height: 100%;
   width: 43%;
-  border-right: 3px solid #e6b96d;
+  border-right: 1px solid #e6b96d;
   background: #071d20;
 }
 #home::before,
@@ -16,8 +16,6 @@
   pointer-events: none;
   inset: clamp(8px, 1.8vmin, 32px);
   border: 1px solid #d6aa63;
-  outline: 1px solid #796743;
-  outline-offset: -5px;
 }
 .poster {
   container-type: inline-size;
@@ -60,12 +58,22 @@ h1 span {
   letter-spacing: 0.051em;
   margin-top: 0.09em;
 }
+h1 small {
+  display: block;
+  font:
+    550 5.2cqw/1.1 jost,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+  margin-top: 3cqw;
+}
 .signature {
-  margin: 3cqw 0;
+  margin: 2cqw 0 3cqw;
   gap: 2%;
 }
 .signature i {
-  width: 13cqw;
+  width: 10cqw;
   aspect-ratio: 1;
   background: var(--gold);
   mask: url('./assets/cyrkiel.svg') no-repeat center / contain;
@@ -76,8 +84,8 @@ h1 span {
 .seal::after {
   content: '';
   width: 39%;
-  height: 0.2em;
-  border-block: 1px solid #d4ae69;
+  height: 1px;
+  background: #d4ae69;
 }
 #home nav {
   display: grid;
@@ -93,7 +101,7 @@ h1 span {
 }
 #home nav svg {
   color: var(--gold);
-  stroke-width: 1.6;
+  stroke-width: 1.45;
 }
 #home nav button:hover,
 #home nav button:focus-visible {
@@ -106,8 +114,9 @@ h1 span {
   background: var(--gold);
   color: var(--ink);
   font-size: 1.33em;
-  font-weight: 800;
-  min-height: 1.88em;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  min-height: 1.78em;
   padding-inline: 0.64em;
   margin-bottom: 0.34em;
 }
@@ -117,7 +126,7 @@ h1 span {
 #home #play svg {
   color: inherit;
   width: 1em;
-  stroke-width: 2.6;
+  stroke-width: 1.7;
 }
 #record {
   position: fixed;
@@ -308,7 +317,7 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
 .seal svg {
   height: clamp(38px, 11vmin, 140px);
   width: auto;
-  stroke-width: 3.3;
+  stroke-width: 1.3;
 }
 [data-kind='eks'] .songbook,
 [data-kind='pagina'] .tankard {
@@ -318,6 +327,9 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   color: var(--gold);
   font-size: min(19.2cqw, 19vh);
   margin: 0.075em 0 0.1em;
+}
+#alertScreen[data-repeat='true'] #eventName {
+  font-size: min(13cqw, 16vh);
 }
 #eventSubject {
   display: block;

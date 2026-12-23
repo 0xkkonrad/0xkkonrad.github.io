@@ -1,5 +1,5 @@
 import { recipes, drinks, recipeHint, prepPlan } from './service.mjs'
-import { clamp, stations } from './map.mjs'
+import { atCounter, clamp, stations } from './map.mjs'
 
 const $ = (id) => document.getElementById(id)
 const words = (el, text) => {
@@ -213,14 +213,17 @@ export function orders(n, room, aim) {
   const available = n.taps
   for (const [tap, el] of tags) {
     const show = !n.eks && n.p.z > 5.85 && n.pouring < 0 && (tap === stations.sink || available.includes(tap))
-    const pos = show && room.project({ x: tap.x, z: 10.18 }, 1.06)
+    const syrup = tap.id === 'berry'
+    const pos = show && room.project({ x: tap.x + (syrup ? 0.18 : 0), z: 10.18 }, 1.06)
     const top = innerWidth <= 620 ? 110 : innerHeight <= 500 ? 48 : 68
     el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top
+    // Don't pull a clipped syrup tag inwards over the rightmost mug.
+    const margin = (!syrup && tap.label?.length > 6 ? 3900 : 2400) / innerWidth
+    if (syrup && atCounter(n.p) && pos?.x > 100 - margin) el.hidden = true
     if (!el.hidden) {
-      const margin = (tap.label?.length > 6 ? 3900 : 2400) / innerWidth
       at(el, { x: clamp(pos.x, margin, 100 - margin), y: pos.y })
       el.classList.toggle('selected', aim?.obj === tap)
-      if (tap.id === 'berry')
+      if (syrup)
         el.classList.toggle(
           'needed',
           plan.some((r) => !r.ready && r.hand >= 0),

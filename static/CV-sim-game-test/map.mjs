@@ -1,20 +1,20 @@
 // Positions in metres. North (negative Z) is the green room.
 import { affiliation, isFilister } from './regalia.mjs'
-import { drinks, drinkHand, riskyHand, storageHand, prepPlan } from './service.mjs'
+import { drinks, drinkHand, riskyHand, storageHand } from './service.mjs'
 const PI = Math.PI
 export const rows = [-4, 0, 4]
-// The whole sideboard is one station. The lower tier faces the camera
-// from the kitchen. Number the four positions down each column.
-export const counter = { x: -4.85, z: 10.17, width: 3.26, depth: 2.06 }
+// Each pad has its own walk-up lane. Keep the two end positions inside
+// the player's bounds, clear of the syrup bottle on the right.
+export const counter = { x: -4.54, z: 10.14, width: 4.18, depth: 1.78, spacing: 1.04 }
 export const coasters = Array.from({ length: 4 }, (_, i) => ({
-  x: counter.x + (i < 2 ? -0.76 : 0.76),
-  z: counter.z + (i % 2 ? 0.515 : -0.515),
-  y: i % 2 ? 1.16 : 1.35,
+  x: counter.x + (i - 1.5) * counter.spacing,
+  z: counter.z,
+  y: 1.2,
 }))
-// Keep keyboard focus on the syrup bottle when standing at the last tap.
-// A deliberate click from alongside it can still reach the whole board.
+// The syrup bottle has its own keyboard zone. A deliberate click from
+// alongside it can still reach a specific drink on the counter.
 export const canReachCounter = (p) => p.x >= -6.64 && p.x < -2.04 && p.z > 7.3 && p.z < 11.38
-export const atCounter = (p) => p.x < -3.08 && canReachCounter(p)
+export const atCounter = (p) => p.x < -2.65 && canReachCounter(p)
 
 export const stations = {
   tap: drinks[0],
@@ -158,10 +158,11 @@ export function collide(p, people, helper) {
 
 // Mouse, keyboard and touch share the same reach and line-of-sight rules.
 export const passReach = 3.45
-export function reachFor(p, g) {
+export function reachFor(p, g, level = 0) {
+  const bonus = level === 2 ? 1.45 : 0
   // A clear line down a table lets the server skip a trip down the aisle.
-  if (g.id < 3 && Math.abs(p.z + 4.4) < 1.32) return 5.85
-  if (g.id >= 3 && g.id < 17 && Math.abs(p.x - Math.round(g.x / 4) * 4) < 1.86 && p.z < 4.96 && p.z > -3.5) return 5.65
+  if (g.id < 3 && Math.abs(p.z + 4.4) < 1.32) return 5.85 + bonus
+  if (g.id >= 3 && g.id < 17 && Math.abs(p.x - Math.round(g.x / 4) * 4) < 1.86 && p.z < 4.96 && p.z > -3.5) return 5.65 + bonus
   return passReach
 }
 // Curve long passes onto the centre line of the recipient's table.
@@ -178,39 +179,46 @@ export function slidePoint(from, guest, end, u, long) {
   return { x, z }
 }
 export function canSign(n) {
-  return n.phase === 'play' && !n.eks && !n.pendingEks && !n.cantus && !n.charge && !n.prep && n.pouring < 0 && !n.recovery
+  return (
+    n.phase === 'play' &&
+    !n.toasting &&
+    !n.eks &&
+    !n.pendingEks &&
+    !n.cantus &&
+    !n.charge &&
+    !n.prep &&
+    n.pouring < 0 &&
+    !n.recovery
+  )
 }
 export function canPhotograph(n) {
   return canSign(n) && !n.hands.some(Boolean)
 }
 function counterSlot(n, pointed) {
+  // A click names the exact pad. Never turn a blocked pickup into a
+  // deposit somewhere else or take a different drink behind the pointer.
+  if (pointed) return pointed
   const deposit = storageHand(n) >= 0
   const take = n.hands.includes(null)
-  // A deliberate click picks a particular drink, even with one mug held.
-  if (pointed && (pointed.m ? take : deposit)) return pointed
-  const nearest = (occupied) => {
+  const nearest = (x, occupied) => {
     let best
-    for (const slot of n.slots) if (!!slot.m === occupied && (!best || distance(n.p, slot) < distance(n.p, best))) best = slot
+    for (const slot of n.slots) {
+      if (occupied !== undefined && !!slot.m !== occupied) continue
+      if (!best || Math.abs(slot.x - x) < Math.abs(best.x - x)) best = slot
+    }
     return best
   }
-  const empty = nearest(false)
-  const repeatPickup = take && n.storage?.taking && n.storage.until > n.t
-  if (deposit && empty && !repeatPickup) return empty
-  if (take) {
-    // Serve the next unanswered order first. A second E picks another
-    // pending drink rather than putting the first one straight back down.
-    const filled = nearest(true)
-    if (filled) {
-      const mugs = n.slots.map((slot) => slot.m)
-      for (const row of prepPlan(n)) {
-        if (row.ready) continue
-        const index = drinkHand(mugs, row.order, true)
-        if (index !== -1) return n.slots[index]
-      }
-      return filled
-    }
+  const x = n.p.x
+  const here = nearest(x)
+  const last = n.storage
+  // A second press without moving can park or collect a pair. Crossing
+  // into a new lane immediately restores direct choice, even mid-pair.
+  if (last?.until > n.t && Math.abs(last.x - x) < 0.22 && nearest(last.x) === here) {
+    const next = (last.taking ? take : deposit) && nearest(x, last.taking)
+    if (next) return next
   }
-  return pointed || empty || nearest(true)
+  if (here.m ? take : deposit) return here
+  return (deposit && nearest(x, false)) || (take && nearest(x, true)) || here
 }
 export function offers(state, hover = state.hover) {
   const { p, people, helper, loose, hands } = state
@@ -253,7 +261,7 @@ export function offers(state, hover = state.hover) {
     if (warning) {
       if (distance(p, person) < 2.65 && !acrossWall(p, person))
         list.push({ obj: person, type: 'person', d: distance(p, person), rank: 6, warning: true })
-    } else add(person, 'person', carrying ? reachFor(p, person) : 1.55, carrying ? 0 : 0.75)
+    } else add(person, 'person', carrying ? reachFor(p, person, state.impairment) : 1.55, carrying ? 0 : 0.75)
   }
   if ((carrying || state.dirty) && !helper.job && !helper.eks)
     add(helper, 'helper', 1.85, state.dirty && !carrying ? -0.5 : 0.78)
@@ -264,7 +272,11 @@ export function target(state, hover = state.hover) {
   if (state.charge) return state.charge
   if (state.pouring >= 0) return { type: 'tap', obj: state.spout }
   if (state.recovery) return state.recovery
+  if (state.toasting) return null
   const options = offers(state, hover)
+  const host = state.toastTarget
+  if (host && (!hover || hover === host) && !options.some((o) => o.type === 'sweep' || o.type === 'person'))
+    return { type: 'toast', obj: host }
   const hovered = hover && options.find((a) => a.obj === hover || (a.type === 'slot' && state.slots.includes(hover)))
   // An explicit click or walking right up to a barrier must work even
   // with two full hands. Farther away, preserve normal guest selection.

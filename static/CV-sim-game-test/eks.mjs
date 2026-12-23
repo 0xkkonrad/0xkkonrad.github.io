@@ -1,17 +1,25 @@
 import { clamp, distance } from './map.mjs'
 import { forgetStreak } from './service-beats.mjs'
+import { addDrink } from './sobriety.mjs'
 import { pick } from './service.mjs'
 export const wall = { x: -5.4, z: -3.4, y: 0.1, reach: 1.04 }
 
-export function callEks(n, reason) {
+export const eksLimit = 15
+export const coughLimit = 3
+
+export function callEks(n, reason, repeat = false) {
   if (n.phase !== 'play' || n.eks) return
   n.release()
   if (n.cantus) n.cantus.open = false
+  n.offer = null
   n.steady = 0
   n.combo = n.streak = 0
   forgetStreak(n)
   n.eks = {
     reason,
+    repeat,
+    deadline: Infinity,
+    extra: null,
     active: false,
     last: n.drinks === 4,
     laughAt: Infinity,
@@ -30,9 +38,9 @@ export function callEks(n, reason) {
     knockAt: -100,
     knockPhase: 0,
   }
-  n.say(n.people[0], 'Fuksie, do ściany! Eks!', 3)
+  n.say(n.people[0], repeat ? 'Jeszcze jeden, fuksie!' : 'Fuksie, do ściany! Eks!', 3)
   n.effect('stuk', 1)
-  n.note(reason + '  ·  Eks pod rapierami!', 2.6, 3)
+  if (!repeat) n.note(reason + '  ·  Eks pod rapierami!', 2.6, 3)
 }
 
 // All inputs set one continuous control. Letting go lowers the mug.
@@ -42,10 +50,12 @@ export function gulp(n, held = true) {
   if (!e?.active || e.hits === 5) return
   if (!held) e.releaseNeeded = false
   e.held = held && !e.releaseNeeded
+  if (e.held && !e.repeat && !e.last && !Number.isFinite(e.deadline)) e.deadline = n.t + eksLimit
 }
 
 function choke(n, e) {
   e.misses++
+  if (!e.repeat && !e.last && e.misses >= coughLimit) e.extra ??= 'Trzy razy się zakrztusiłeś!'
   e.missAt = n.t
   e.strain = 0
   e.releaseNeeded = e.held
@@ -65,18 +75,18 @@ function choke(n, e) {
 
 function finish(n, e) {
   n.eks = null
-  n.drinks++
-  n.penalties++
+  if (e.perfect && n.drinks >= 3) n.medals.add('Klin klinem')
+  addDrink(n, false)
+  if (n.phase !== 'play') return
+  // Only the original round can earn a second one. Both count towards the limit.
+  if (e.extra) {
+    callEks(n, e.extra, true)
+    return
+  }
   n.director.recover(n, 12, 'Po eksie')
   if (!n.waiting.length && Number.isFinite(n.next)) n.next = n.t + 3.4
   n.grace = n.t + 6
   if (e.perfect) n.patienceChange(10)
-  n.note((e.perfect ? 'Do dna! +10 cierpliwości' : 'Do dna!') + '  ·  Eks ' + n.drinks + '/5', 2, 2)
-  if (n.drinks === 5) {
-    n.phase = 'fall'
-    n.lostAt = n.t
-    n.lastClock = n.clock
-  }
 }
 
 export function tickEks(n, dt) {
@@ -101,6 +111,7 @@ export function tickEks(n, dt) {
     if (n.t - e.hitAt >= 1.35) finish(n, e)
     return
   }
+  if (n.t >= e.deadline) e.extra ??= 'Minęło 15 sekund!'
   const elapsed = n.t - e.started
   // The crowd gets faster as the glass empties. The knocking is only
   // accompaniment, independent of the player's button cadence.
@@ -141,6 +152,11 @@ export function tickEks(n, dt) {
   if (e.hits === 5) {
     e.held = false
     e.perfect = !e.misses && elapsed <= 8
+    if (e.extra) {
+      n.effect('laugh', 0.94)
+      n.say(n.people[0], 'Od początku, fuksie!', 1.8)
+      return
+    }
     if (e.perfect) {
       n.ovationUntil = n.t + 2.15
       n.perfectEksAt = n.t

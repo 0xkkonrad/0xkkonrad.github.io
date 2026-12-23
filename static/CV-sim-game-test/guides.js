@@ -3,6 +3,7 @@ import { wall } from './eks.mjs'
 import * as T from './vendor/three.module.min.js'
 import {
   stations,
+  counter,
   canPhotograph,
   canSign,
   distance,
@@ -15,8 +16,54 @@ import {
 } from './map.mjs'
 import { inventory, drinkHand, recipes } from './service.mjs'
 
+// A single strip of four nameplates sits on the lip of the cabinet.
+// Redraw only on a change of drink or selection, even with a moving camera.
+function counterLabels(scene) {
+  const panel = document.createElement('canvas')
+  panel.width = 768
+  panel.height = 72
+  const ctx = panel.getContext('2d')
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const map = new T.CanvasTexture(panel)
+  map.colorSpace = T.SRGBColorSpace
+  map.minFilter = T.LinearFilter
+  map.generateMipmaps = false
+  const labels = new T.Mesh(
+    new T.PlaneGeometry(counter.spacing * 4, 0.39),
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+  )
+  labels.rotation.x = -Math.PI / 2
+  labels.position.set(counter.x, 1.206, counter.z + 0.625)
+  scene.add(labels)
+  const kinds = []
+  let previous
+  return (n, aim) => {
+    labels.visible = !!n && n.p.z > 5.85 && n.p.x < 0 && n.pouring < 0
+    if (!labels.visible) return
+    const active = aim?.type === 'slot' ? aim.obj : null
+    if (active === previous && n.slots.every((s, i) => s.m?.kind === kinds[i])) return
+    previous = active
+    ctx.clearRect(0, 0, panel.width, panel.height)
+    for (const [i, slot] of n.slots.entries()) {
+      const centre = 96 + 192 * i
+      const kind = (kinds[i] = slot.m?.kind)
+      const name = kind ? recipes[kind].label : String(i + 1)
+      ctx.fillStyle = slot === active ? (kind ? '#75eeff' : '#fff4c8') : '#072526'
+      ctx.fillRect(centre - 87, 0, 174, 72)
+      ctx.fillStyle = slot === active ? '#072526' : kind ? '#fffaeb' : '#f2c877'
+      const split = name.lastIndexOf(' ')
+      const lines = name.length > 10 && split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name]
+      ctx.font = 'bold ' + (lines.length > 1 ? 34 : 50) + 'px jost, sans-serif'
+      lines.forEach((text, j) => ctx.fillText(text, centre, 38 + (j - (lines.length - 1) / 2) * 34, 160))
+    }
+    map.needsUpdate = true
+  }
+}
+
 // Wayfinding lives on the floor, leaving the tables and people's faces clear.
 export function guides(scene, reduced) {
+  const labels = counterLabels(scene)
   const paint = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide, depthWrite: false })
   const glint = paint(0xffda73)
   const ring = new T.Mesh(new T.RingGeometry(0.91, 1, 44), glint)
@@ -58,6 +105,7 @@ export function guides(scene, reduced) {
   }
   let lastPool, lastGlass
   return (n, aim) => {
+    labels(n, aim)
     ring.visible = false
     ping.count = trail.count = arrows.count = shelf.count = 0
     hazard.visible = !!n
@@ -146,7 +194,7 @@ export function guides(scene, reduced) {
     if (!aim && !toTap) return
     const obj = aim?.obj || stations.tap
     const type = aim?.type || 'tap'
-    const person = type === 'person' || type === 'helper'
+    const person = type === 'person' || type === 'helper' || type === 'toast'
     const shot = n.shot
     const tint = shot ? (shot.error > shot.width ? 0xff5232 : shot.error >= -shot.width ? 0x71ffab : 0xffdb71) : 0xffdc78
     ring.visible = true

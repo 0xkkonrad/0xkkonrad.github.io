@@ -164,11 +164,7 @@ function capCloth(cap, kind, distant) {
       const t = (i * 2 * PI) / n
       const front = Math.max(0, Math.cos(t))
       const crease = folds * (0.006 * Math.sin(5 * t + 0.6) + 0.004 * Math.cos(7 * t))
-      return [
-        (width + crease) * Math.sin(t),
-        y + lift * front ** 2 + crease * 0.66,
-        (depth + crease) * Math.cos(t),
-      ]
+      return [(width + crease) * Math.sin(t), y + lift * front ** 2 + crease * 0.66, (depth + crease) * Math.cos(t)]
     })
   let last = rim(0.252, 0.258, -0.035, 0.053)
   const lining = []
@@ -653,6 +649,7 @@ export function person(p, id, player = false) {
     lower = group(elbow, -0.195, 0.27, -0.152)
   rod(lower, suit, [0.195, -0.27, 0.152], [0.255, -0.026, 0.33], 0.09, 0.071)
   rod(lower, shirt, [0.255, -0.026, 0.33], [0.265, 0.008, 0.356], 0.07)
+  rod(lower, skin, [0.265, 0.008, 0.356], [0.278, 0.078, 0.382], 0.054)
   const hand = group(lower, 0.278, 0.078, 0.382)
   ball(hand, skin, 0, 0, 0, 0.081, 0.098, 0.048)
   for (let i = -1.5; i < 2; i++) {
@@ -666,10 +663,20 @@ export function person(p, id, player = false) {
   rod(other, suit, [-0.121, -0.306, 0.235], [0.036, -0.32, 0.477], 0.092, 0.075)
   rod(other, shirt, [0.035, -0.32, 0.477], [0.072, -0.32, 0.513], 0.076)
   ball(other, skin, 0.13, -0.32, 0.565, 0.109, 0.063, 0.078)
+  // The coffee-room reader starts seated too. Keep his knees in front
+  // of the seat even when he isn't receiving live crowd animation.
+  const thighs = sides.map((s) => {
+    const thigh = group(body, s * 0.147, 0.661, 0)
+    cyl(thigh, suit, 0, -0.2, 0, 0.133, 0.114, 0.413, 8)
+    thigh.rotation.x = -1.43
+    bake(thigh)
+    return thigh
+  })
   const legs = sides.map((s) => {
-    const leg = group(body, s * 0.147, 0.661, 0)
-    cyl(leg, suit, 0, -0.339, 0, 0.137, 0.101, 0.807, 8)
-    ball(leg, black, 0, -0.757, 0.073, 0.127, 0.097, 0.207)
+    const leg = group(body, s * 0.147, 0.605, 0.396)
+    cyl(leg, suit, 0, -0.227, 0, 0.114, 0.092, 0.466, 8)
+    ball(leg, suit, 0, 0, 0, 0.114)
+    ball(leg, black, 0, -0.465, 0.073, 0.127, 0.097, 0.207)
     bake(leg)
     return leg
   })
@@ -686,23 +693,23 @@ export function person(p, id, player = false) {
   bake(stain)
   stain.visible = false
   for (const part of [eyes, mouth, head, hand, elbow, arm, other, body]) bake(part)
-  const skinMesh = packJoints(body, [body, head, eyes, mouth, hand, elbow, arm, other, ...legs])
+  const skinMesh = packJoints(body, [body, head, eyes, mouth, hand, elbow, arm, other, ...legs, ...thighs])
   const detail = skinMesh.geometry
   const crowd = crowdGeometry(id, kind)
   const setDistant = (distant) => {
     skinMesh.geometry = distant ? crowd : detail
   }
-  return { id, profile: f, body, head, eyes, mouth, arm, other, hand, elbow, legs, stain, setDistant }
+  return { id, profile: f, body, head, eyes, mouth, arm, other, hand, elbow, legs, thighs, stain, setDistant }
 }
 
 // Share the live skeleton between both meshes. Keep the distinctive hair,
 // moustache, spectacles, bands, crest and waving hand even at table distance.
-// The limbs use local coordinates of the same ten joints as the close mesh.
+// The limbs use local coordinates of the same joints as the close mesh.
 function crowdGeometry(id, kind) {
   const [hair, suit, tie, style, specs, skin] = cast[id]
   const f = characters[id]
-  const parts = Array.from({ length: 10 }, () => new T.Group())
-  const [body, head, eyes, mouth, hand, elbow, arm, other, ...legs] = parts
+  const parts = Array.from({ length: 12 }, () => new T.Group())
+  const [body, head, eyes, mouth, hand, elbow, arm, other] = parts
   const limb = (p, colour, from, to, w, end = w) => rod(p, colour, from, to, w, end, 5)
   const facet = (p, colour, x, y, z, w, h, d) => shape(p, fleck, colour, x, y, z, w, h, d)
   cyl(body, suit, 0, 0.999, 0, 0.365, 0.324, 0.797, 9).scale.z = 0.56
@@ -723,15 +730,17 @@ function crowdGeometry(id, kind) {
   const cap = dekiel(face, kind, 0, 0.171, -0.015, true)
   cap.rotation.set(-0.035, 0, f.tilt)
   limb(arm, suit, [0, 0, 0], [0.195, -0.27, 0.152], 0.114, 0.101)
-  limb(elbow, suit, [0, 0, 0], [0.068, 0.3, 0.2], 0.114, 0.076)
+  limb(elbow, suit, [0, 0, 0], [0.083, 0.348, 0.23], 0.108, 0.065)
   ball(hand, skin, 0, 0.047, 0, 0.087, 0.165, 0.052)
   facet(hand, skin, 0.089, 0.031, 0, 0.049, 0.059, 0.035)
   limb(other, suit, [0, 0, 0], [-0.121, -0.306, 0.235], 0.128, 0.102)
   limb(other, suit, [-0.121, -0.306, 0.235], [0.072, -0.32, 0.513], 0.104, 0.079)
   ball(other, skin, 0.13, -0.32, 0.565, 0.108, 0.065, 0.079)
-  for (const leg of legs) {
-    limb(leg, suit, [0, 0, 0], [0, -0.758, 0], 0.139, 0.109)
-    facet(leg, black, 0, -0.757, 0.071, 0.147, 0.105, 0.207)
+  for (let j = 0; j < 2; j++) {
+    const leg = parts[8 + j]
+    limb(parts[10 + j], suit, [0, 0, 0], [0, -0.424, 0], 0.136, 0.118)
+    limb(leg, suit, [0, 0.039, 0], [0, -0.465, 0], 0.117, 0.098)
+    facet(leg, black, 0, -0.465, 0.071, 0.147, 0.105, 0.207)
   }
   for (const part of parts) bake(part)
   return jointGeometry(parts)

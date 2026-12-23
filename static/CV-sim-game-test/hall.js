@@ -535,23 +535,19 @@ function pantry(p, lights) {
   }
   box(g, wood, -4.85, 0.54, -3.1, 3.29, 1.08, 1.26)
   box(g, oak, -4.85, 1.089, -3.1, 3.379, 0.066, 1.28)
-  // Two stepped felt trays separate the glass silhouettes in the overhead
-  // view. Everything, including the brass trim, bakes with the kitchen.
-  const { x: cx, z: cz, width, depth } = sideboard
-  box(p, wood, cx, 0.54, cz, width, 1.08, depth)
-  box(p, oak, cx, 1.089, cz, width + 0.054, 0.066, depth + 0.025)
-  for (const slot of coasters.slice(0, 2)) {
-    const h = slot.y - 0.055 - 1.08
-    box(p, walnut, cx, 1.08 + h / 2, slot.z, width - 0.07, h, depth / 2 - 0.012)
-    box(p, 0x185745, cx, slot.y - 0.04, slot.z, width - 0.164, 0.028, depth / 2 - 0.089)
-    box(p, gold, cx, slot.y - 0.022, slot.z + 0.45, width - 0.159, 0.018, 0.02)
-    box(p, gold, cx, slot.y - 0.022, slot.z, 0.018, 0.018, 0.77)
-  }
+  // The brass-edged pads line up with the walkable strip in front of the
+  // cabinet. Leave the near lip free for the changing drink names.
+  const { x: cx, z: cz, width, depth, spacing } = sideboard
+  box(p, wood, cx - 0.275, 0.54, cz, width - 0.55, 1.08, depth)
+  box(p, walnut, cx, 1.103, cz, width, 0.064, depth)
+  box(p, oak, cx, 1.139, cz, width, 0.017, depth - 0.04)
   for (const { x, y, z } of coasters) {
+    box(p, walnut, x, y - 0.045, z, spacing - 0.04, 0.06, depth - 0.1)
+    box(p, 0x185745, x, y - 0.024, z, spacing - 0.09, 0.025, depth - 0.16)
+    box(p, gold, x, y - 0.01, z - 0.74, spacing - 0.14, 0.012, 0.029)
     cyl(p, gold, x, y - 0.016, z, 0.375, 0.385, 0.021, 24)
     cyl(p, 0x092a2d, x, y - 0.006, z, 0.327, 0.33, 0.013, 24)
     for (const angle of [0, PI / 2]) box(p, linen, x, y + 0.002, z, 0.288, 0.007, 0.054).rotation.y = angle
-    for (const s of sides) box(p, gold, x + s * 0.53, y - 0.023, z, 0.075, 0.015, 0.075).rotation.y = PI / 4
   }
   const sink = group(g, -3.86, 1.145, -2.82)
   box(sink, silver, 0, 0.012, 0, 1.192, 0.031, 0.798)
@@ -639,9 +635,7 @@ function counter(g, lights) {
   box(g, walnut, 0, 0.972, -2.92, 6.01, 0.18, 1.29)
   box(g, oak, 0, 1.054, -2.92, 6, 0.037, 1.286)
   for (let i = 0; i < 8; i++) box(g, oak, (i - 3.5) * 0.72, 0.504, -2.268, 0.607, 0.72, 0.036)
-  for (const s of sides) {
-    candle(g, s * 2.85, 1.075, -3.28, 0.37, lights)
-  }
+  candle(g, -2.85, 1.075, -3.28, 0.37, lights)
   return drinks.map((d) => {
     const tap = group(g, -d.x, 1.074, -2.847)
     const handle = group(tap, 0, 0.63, 0.184)

@@ -1,4 +1,5 @@
 import { cues } from './reactions.js'
+import { invite } from './balance.mjs'
 import { liquidColor } from './glassware.js'
 import { recipes } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
@@ -118,15 +119,56 @@ function wetJacket(a, g, age, wipe) {
   a.stain.scale.set(spread, spread * (1 + 0.26 * smooth(age / 0.8) - 0.16 * wipe), 1)
 }
 
+// Rotate about the hips while keeping both feet on the floor. A seated
+// guest folds at the knees, a walker swings each foot below its own hip.
+const downAxis = new V(0, -1, 0),
+  upAxis = new V(0, 1, 0),
+  deltaLeg = new V(),
+  flat = new T.Quaternion(),
+  pivot = new V()
+const tableNormal = new V()
+function plant(a, g, step) {
+  const b = a.body,
+    h = 0.661 * b.scale.y
+  const stand = smooth((a.height - 0.08) / 0.227)
+  const aisle = g.blocking ? smooth((Math.abs(g.x - g.seatX) - 0.17) / 0.44) : 0
+  const shift = (1 - aisle) * stand * 0.095
+  pivot.set(0, h, 0).applyQuaternion(b.quaternion)
+  const hipY = b.position.y + h
+  b.position.x += Math.sin(b.rotation.y) * shift - pivot.x
+  b.position.z += Math.cos(b.rotation.y) * shift - pivot.z
+  b.position.y = hipY - pivot.y
+  flat.copy(b.quaternion).invert()
+  tableNormal.copy(upAxis).applyQuaternion(flat).multiply(b.scale)
+  flat.multiply(rotation.setFromAxisAngle(upAxis, b.rotation.y))
+  for (let j = 0; j < 2; j++) {
+    const leg = a.legs[j],
+      upper = a.thighs[j],
+      stride = j ? step : -step
+    const z = lerp(0.418 - 0.089 * stand, 0.075 - 0.164 * stride, aisle)
+    const y = 0.625 - 0.085 * stand + 0.053 * Math.max(0, stride)
+    leg.position
+      .set(upper.position.x * b.scale.x, y - hipY, z)
+      .applyQuaternion(flat)
+      .divide(b.scale)
+    leg.position.y += 0.661
+    upper.scale.y = deltaLeg.subVectors(leg.position, upper.position).length() / 0.4
+    upper.quaternion.setFromUnitVectors(downAxis, deltaLeg.normalize())
+    deltaLeg
+      .set(0, 0.122 + 0.104 * Math.max(0, stride) - y, -0.023 - 0.11 * stride)
+      .applyQuaternion(flat)
+      .divide(b.scale)
+    leg.scale.y = deltaLeg.length() / 0.465
+    leg.quaternion.setFromUnitVectors(downAxis, deltaLeg.normalize())
+  }
+}
+
 // Preserve the interpolated live pose, including any airborne delivery.
 // The finder is free to move and animate without nudging that pose forward.
 function keepPose(a) {
-  const transforms = [a.body, a.head, a.arm, a.elbow, a.hand, a.other, a.eyes, a.mouth, a.beer, ...a.legs].map((o) => [
-    o,
-    o.position.clone(),
-    o.quaternion.clone(),
-    o.scale.clone(),
-  ])
+  const transforms = [a.body, a.head, a.arm, a.elbow, a.hand, a.other, a.eyes, a.mouth, a.beer, ...a.legs, ...a.thighs].map(
+    (o) => [o, o.position.clone(), o.quaternion.clone(), o.scale.clone()],
+  )
   const flags = {}
   for (const key of ['entering', 'posed', 'inGame', 'height', 'lift', 'fury', 'cheer', 'lookAtFuks', 'nod']) flags[key] = a[key]
   return () => {
@@ -145,7 +187,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   if (photo && !a.restore) {
     a.frozenBeer = a.beer.visible
     a.restore = keepPose(a)
-  } else if (a.restore) {
+  } else if (!photo && a.restore) {
     a.restore()
     a.restore = null
   }
@@ -171,6 +213,10 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const story = state?.story?.g === g
   const talking = p && g.until > t
   const sleeping = g.sleepUntil > t && !g.dropped && !b.cup
+  a.nod = lerp(a.nod || 0, sleeping ? 1 : 0, snap ? 1 : ease(4, dt))
+  const down = a.nod * (1 - 0.98 * b.sing)
+  const hosting = p && !sleeping ? invite(state, g) : 0
+  const hostMug = hosting && g.glass > t
   const singing = state?.singingUntil > t && !sleeping
   const ovation = state?.ovationUntil > t && !sleeping
   const applause = g.applaudUntil > t && !sleeping && !o && !g.blocking
@@ -203,7 +249,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const energy = elder ? 0.54 : reserved ? 0.74 : 1
   // A pair of neighbours trade a remark. Stagger the pairs so the whole
   // room never gestures at once. Keep these low and clear of raised hands.
-  const social = p && !sleeping && !o && !story && !talking && !g.blocking && !eks && !celebrating && !singing && !send
+  const social =
+    p && !hosting && !sleeping && !o && !story && !talking && !g.blocking && !eks && !celebrating && !singing && !send
   const turn = (t + Math.floor(i / 2) * 3.78 - (i % 2) * 2.3 + 13) % 13
   const chat = social ? pulse(turn, 0, 0.32, 0.96, 0.48) * energy * evening : 0
   const gesture = chat * (0.65 + 0.35 * Math.sin(turn * 7))
@@ -212,12 +259,17 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const songSway = singing && !o && !g.blocking ? Math.sin(cadence) * energy * (0.89 + 0.44 * evening) : 0
   const downbeat = singing && !o ? Math.max(0, Math.cos(cadence * 2)) ** 4 : 0
   const knock = applause ? Math.max(0, Math.cos((g.applaudUntil - t) * 13.6 - (i % 4) * 0.13)) ** 5 : 0
-  const cheer = Math.max(b.clear * 0.79, b.guard, (singing || celebrating || (eks && i % 2)) && g.glass > t && !o ? 0.88 : 0)
+  const cheer = Math.max(
+    hostMug ? hosting * 0.94 : 0,
+    b.clear * 0.79,
+    b.guard,
+    (singing || celebrating || (eks && i % 2)) && g.glass > t && !o ? 0.88 : 0,
+  )
   a.cheer = lerp(a.cheer, cheer, glide)
 
   // At-rest conversation faces the table. Only someone who has ordered
   // tracks the player, with a little hysteresis at the edge of the aisle.
-  a.lookAtFuks = !b.cup && !!(eks || (p && o && distance(p, g) < (a.lookAtFuks ? 3.3 : 2.85)))
+  a.lookAtFuks = !b.cup && !!(eks || hosting || (p && o && distance(p, g) < (a.lookAtFuks ? 3.3 : 2.85)))
   const look = g.roaming
     ? g.walkYaw
     : g.blocking
@@ -236,7 +288,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const wait = !!o && !eks
   const stand = g.stand || (ovation && !b.cup)
   a.height = lerp(a.height, stand ? 0.307 : wait ? 0.095 : 0, glide)
-  a.lift = lerp(a.lift, !b.cup && (wait || ovation || shock > 0.25) ? 1 : 0, quick)
+  a.lift = lerp(a.lift, !b.cup && (wait || ovation || shock > 0.25) ? 1 : hostMug ? 0 : hosting, quick)
   a.fury = lerp(a.fury, wait && o.level === 2 ? 1 : 0, glide)
   const lift = a.lift
   const wave = Math.sin(time * (elder ? 4.1 : reserved ? 5.3 : 7.2) + i * 2.39)
@@ -268,12 +320,6 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
       sway,
     'YXZ',
   )
-  for (let j = 0; j < a.legs.length; j++) {
-    const leg = a.legs[j]
-    const stride = j ? step : -step
-    leg.rotation.x = stride * 0.51
-    leg.scale.y = clamp(((a.height + seat) / a.profile.height + 0.65) / 0.85, 0.65, 1.21) - 0.072 * Math.max(0, stride)
-  }
   wetJacket(a, g, wetAge, wipe)
   const glance = (0.27 + evening * 0.11) * Math.sin(0.84 * time + i * 2.7) * (1 - lift) + 0.26 * gesture
   const headTurn = posing ? cameraAngle * 0.56 : a.lookAtFuks ? clamp(angle(look - yaw), -0.48, 0.48) : glance * sway
@@ -317,6 +363,27 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   a.head.rotation.z += 0.17 * b.lean + 0.105 * b.wring * beat
   a.eyes.scale.y += 0.62 * b.gasp + 1.12 * b.startle + 0.43 * b.innocent
   a.mouth.scale.y += 2.06 * b.gasp + 3.1 * b.startle + 1.13 * b.wave
+  // The head lags the shoulder sway. After a drop the guest folds towards the table.
+  if (g.buzz >= 2 && !sleeping) {
+    const phase = t * 2.45 + i
+    const tip = Math.sin(phase) * sway
+    const dip = (0.5 + 0.5 * Math.sin(phase * 2 - 0.8)) * sway
+    a.body.rotation.z += 0.255 * tip
+    a.body.rotation.x += 0.12 * dip
+    a.head.rotation.z += 0.3 * Math.sin(phase - 0.75) * sway
+    a.head.rotation.x += 0.21 * dip
+  }
+  if (a.nod > 0.005) {
+    a.body.rotation.x += 0.93 * down
+    a.body.position.y -= down * (0.012 + 0.007 * breath * sway)
+    a.head.rotation.x += down * 0.84
+    a.head.rotation.z += down * 0.26
+    a.eyes.scale.y = 1 - 0.96 * down
+    a.mouth.scale.y = 0.7 + 0.3 * breath + 4.3 * b.sing
+    a.head.rotation.x -= 0.33 * b.sing
+  }
+  plant(a, g, step)
+  const atTable = p && !g.roaming && !g.blocking
   if (!p) {
     // Leave the opening portrait arranged around the raised hand.
     const flail = proud ? 0.095 * wave * sway : 0
@@ -411,12 +478,19 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
       target.lerp(hand.set(lerp(0.308, -0.191, dab) + 0.05 * wave, lerp(-0.22, 0.096, dab), lerp(0.625, 0.408, dab)), b.wipe)
     }
     const pitch = lerp(lerp(1.48, wristPitch, flourish), -0.41, lift) - 0.81 * wipe
+    if (down) target.lerp(hand.set(0.045, 0.469, 0.293), down)
+    // Keep the palm above the actual tabletop when a tipsy guest leans
+    // sideways or stands up. Only the shoulder target changes.
+    if (atTable) {
+      const gap = 0.946 - a.body.position.y - tableNormal.dot(hand.addVectors(a.arm.position, target))
+      if (gap > 0) target.addScaledVector(tableNormal, gap / tableNormal.lengthSq())
+    }
     rightArm(
       a,
       target.x,
       target.y,
       target.z,
-      lerp(pitch, -0.195, extra),
+      lerp(lerp(pitch, -0.195, extra), 0.46, down),
       -0.46 * lift * wave * sway +
         0.98 * wipe +
         wristRoll * flourish +
@@ -434,30 +508,14 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const liftOther = lerp(-salute * (1.09 + (0.085 * beat + 0.14 * songSway) * sway), -1.96 + 2.54 * jab * sway, hammer)
   const rotationX = g.roaming ? 0.78 + 0.48 * step : liftOther - 0.126 * scold * sway + 0.15 * send
   a.other.rotation.set(
-    lerp(a.other.rotation.x, rotationX - 0.26 * b.wring - 0.49 * b.clap, quick),
+    lerp(a.other.rotation.x, lerp(rotationX - 0.26 * b.wring - 0.49 * b.clap, -1.56, down), quick),
     lerp(a.other.rotation.y, -0.23 * toastPose + 0.39 * wipe - 0.57 * b.guard - 0.42 * b.wring + 0.28 * b.clap, quick),
     lerp(a.other.rotation.z, -0.81 * shock - 0.36 * toastPose - 0.71 * hammer * (1 - jab * sway) + 0.24 * wipe, quick),
   )
-  // The head lags the shoulder sway. After a drop the guest folds towards the table.
-  a.nod = lerp(a.nod || 0, sleeping ? 1 : 0, snap ? 1 : ease(4, dt))
-  if (g.buzz >= 2) {
-    const phase = t * 2.45 + i
-    const tip = Math.sin(phase) * sway
-    const dip = (0.5 + 0.5 * Math.sin(phase * 2 - 0.8)) * sway
-    a.body.rotation.z += 0.255 * tip
-    a.body.rotation.x += 0.12 * dip
-    a.head.rotation.z += 0.3 * Math.sin(phase - 0.75) * sway
-    a.head.rotation.x += 0.21 * dip
-  }
-  if (a.nod > 0.005) {
-    const down = a.nod * (1 - 0.98 * b.sing)
-    a.body.rotation.x += 0.52 * down
-    a.body.position.y -= down * (0.18 + 0.017 * breath * sway)
-    a.head.rotation.x += down * 0.74
-    a.head.rotation.z += down * 0.26
-    a.eyes.scale.y = 1 - 0.96 * down
-    a.mouth.scale.y = 0.7 + 0.3 * breath + 4.3 * b.sing
-    a.head.rotation.x -= 0.33 * b.sing
+  if (atTable) {
+    hand.set(0.13, -0.32, 0.565).applyQuaternion(a.other.quaternion).add(a.other.position)
+    const gap = 0.947 - a.body.position.y - tableNormal.dot(hand)
+    if (gap > 0) a.other.rotation.x -= Math.min(0.46, gap / 0.49)
   }
   if (!photo || !g.toastFrom || toastAge >= g.toastFrom.duration || !a.frozenBeer) toast(a, g, toastAge, a.cheer, time, sway)
 }

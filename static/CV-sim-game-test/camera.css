@@ -87,7 +87,16 @@
   gap: 0.65em;
   padding: 0.42em 0.68em;
 }
+.finderBrand small {
+  font:
+    600 0.6em jost,
+    sans-serif;
+  letter-spacing: 0.19em;
+  color: var(--cream);
+}
 .finderBrand {
+  flex-direction: column;
+  gap: 0;
   left: calc(var(--frame) + 10px);
   font: 400 1.17em var(--display);
   text-transform: uppercase;

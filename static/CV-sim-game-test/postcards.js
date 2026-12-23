@@ -59,6 +59,7 @@ function details(n) {
     ['Rozlane napoje', decimal(n.spilled, 2) + ' l'],
     ['Oblani goście', n.soaked, 'splashed'],
     ['Stłuczone kufle', n.broken],
+    ['Toasty', n.toasts],
     ['Eksy', n.penalties],
     ['Koniec knajpy', n.clock],
   ])
@@ -69,7 +70,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
   ending.innerHTML = `
     <div class="finalSpread">
       <section class="finalScore">
-        <div class="lastCall">${cap}<span>Piąty eks</span><i></i>${n.clock}</div>
+        <div class="lastCall">${cap}<span>Piąty kufel</span><i></i>${n.clock}</div>
         <h2 class="wasted">WASTED</h2>
         <div class="resultScore">${points(n.score)}</div>
         <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : 'Koniec knajpy'}</div>
@@ -271,7 +272,7 @@ function browse(box, rolls, requested, retake, remember) {
     try {
       await navigator.share({
         files: [file],
-        title: 'Czarny Konwent',
+        title: 'Czarny Konwent: Pierwsza knajpa',
         text: ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
           ? card.dare
           : card.dare + ' ' + location.origin + location.pathname,

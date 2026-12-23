@@ -128,6 +128,12 @@ const lessons = {
     'Aparat przy fortepianie · Stuknij „Użyj”',
   ],
   berry: ['Raz przyniosłem sok osobno. Do dziś za mną wołają „Kompot”!', 'Dolej sok do tego samego kufla'],
+  dizzy: ['Fuksie, popatrz na mnie. Na tego pośrodku.', 'Kanapa w sali klubowej · Drzemka 10 s'],
+  toast: [
+    'Po jednym szybciej biegasz. Po dwóch kufle dalej jadą po stole.',
+    'Przytrzymaj E, żeby wznieść toast',
+    'Przytrzymaj „Użyj”, żeby wznieść toast',
+  ],
   chain: ['Połowa stołu już Ci kibicuje, fuksie!', 'Dwa podania w 9 sekund dają premię'],
   sweep: [
     'Motyla noga! Jeszcze ktoś tu zatańczy na szkle.',
@@ -138,6 +144,8 @@ const lessons = {
 }
 function tip(n, aim) {
   if (aim?.type === 'slot') return
+  if (n.impairment === 4 && !n.rested) return 'dizzy'
+  if (aim?.type === 'toast') return 'toast'
   if (n.served === 0) {
     if (n.people[2].order?.kind !== 'light' || n.t > 59 || n.slots.some((s) => s.m)) return
     const ready = n.hands.some((m) => m?.kind === 'light' && m.fill >= 0.66 && m.foam <= 0.19)
@@ -177,6 +185,7 @@ export function mentor(n, touch, aim) {
     n.charge ||
     n.prep ||
     n.recovery ||
+    n.toasting ||
     n.notice ||
     n.run?.until > n.t ||
     n.story
@@ -200,7 +209,8 @@ export function mentor(n, touch, aim) {
   hud.classList.toggle('barAdvice', n.p.z > 6.7)
   const control =
     step === 'welcome' && Math.abs(n.p.orbit) > 0.08 ? 'Za strzałkami do kuchni' : touch && mobile ? mobile : keyboard
-  if (cue.textContent !== control) cue.textContent = control
+  const instruction = step === 'chain' && n.impairment === 2 ? 'Dwa podania w 13 sekund dają premię' : control
+  if (cue.textContent !== instruction) cue.textContent = instruction
   if (card.hidden) {
     card.hidden = false
     hud.classList.add('mentoring')

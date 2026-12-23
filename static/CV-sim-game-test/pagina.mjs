@@ -1,3 +1,4 @@
+import { lowerDrink, toastAfterSong } from './sobriety.mjs'
 import { forgetStreak } from './service-beats.mjs'
 import { shuffle, draw } from './rules.mjs'
 import { nextVerse } from './verses.mjs'
@@ -25,7 +26,7 @@ export const tableBook = { x: 1.63, y: 0.67, z: -8.84, reach: 2.05 }
 export const borrowedBook = { x: 4.93, y: 1.15, z: -9.66, reach: 2.05 }
 
 export function requestPage(n) {
-  if (n.eks || n.cantus) return
+  if (n.eks || n.toasting || n.cantus) return
   if (!n.deck.length) {
     const first = [54, 93, 35, 79, 56, 51]
     const deck = Math.floor(n.asked / index.length)
@@ -139,6 +140,7 @@ export function answerVerse(n, choice) {
   n.score += bonus
   n.patienceChange(q.consulted ? 6 : 10)
   n.sung++
+  toastAfterSong(n)
   n.songStreak++
   n.singingUntil = n.t + 17.9
   n.effect('choir', 1, q.id)
@@ -146,8 +148,8 @@ export function answerVerse(n, choice) {
   if (n.songStreak === 3) {
     n.songStreak = 0
     if (n.drinks > 0) {
-      n.drinks--
-      n.note('Czysty tercet!  −1 eks', 2.3, 2)
+      lowerDrink(n)
+      n.note('Czysty tercet!  −1 kufel', 2.3, 2)
     }
     n.medals.add('Cantus')
   }
