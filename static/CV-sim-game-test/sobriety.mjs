@@ -1,5 +1,5 @@
 import { acrossWall, distance } from './map.mjs'
-import { open, opens } from './curve.mjs'
+import { open } from './curve.mjs'
 
 export const soberSeconds = 105
 export const toastDuration = 1.65
@@ -89,7 +89,7 @@ export function toastAfterDelivery(n, g, byHelper, perfect, table) {
   if (n.impairment === 4 && perfect && ++n.unsteadyPasses === 5) n.medals.add('Nie po mnie widać')
   if (table) inviteToast(n, g, 'table')
   else if (g.storyTold) inviteToast(n, g, 'story')
-  else if (perfect || n.served === Math.max(2, opens.toast) || n.served % 4 === 0) inviteToast(n, g, 'service')
+  else if (perfect || n.served === 2 || n.served % 4 === 0) inviteToast(n, g, 'service')
   g.storyTold = false
 }
 

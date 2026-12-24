@@ -5,7 +5,7 @@ import { inviteCatch } from './returns.mjs'
 import { choose } from './rules.mjs'
 import { pick } from './service.mjs'
 import { index as songs } from './pagina.mjs'
-import { open } from './curve.mjs'
+import { earn, open, slip } from './curve.mjs'
 
 // A cooldown only makes something eligible. The actual cue must come from
 // service, the player's route, a musical invitation, or a gap at the bar.
@@ -50,6 +50,9 @@ export class Director {
     this.series = 0
     this.lastPass = -Infinity
     this.history = []
+    // The learning curve: extras opened so far, and attention shown since the last.
+    this.rung = this.spare = 0
+    this.opened = {}
   }
 
   tempo(n) {
@@ -134,6 +137,7 @@ export class Director {
     this.wave = 0
     this.draining = false
     this.service.record(-1.5)
+    slip(this)
     this.recoverUntil = Math.max(this.recoverUntil, n.t + seconds)
     this.settleUntil = n.t + Math.min(seconds, 3.2)
     this.mark(n, 'Spokojnie', why)
@@ -160,7 +164,10 @@ export class Director {
   }
 
   delivered(n, g, byHelper, finishedRound, order, perfect, mug) {
-    if (!byHelper && order) this.service.delivery(n, order, perfect, mug)
+    if (!byHelper && order) {
+      this.service.delivery(n, order, perfect, mug)
+      earn(n, this.service.samples.at(-1).value)
+    }
     const neighbour = this.lastGuest && this.lastGuest !== g && table(this.lastGuest) === table(g)
     const close = n.t - this.deliveredAt <= 14
     this.lastGuest = g
