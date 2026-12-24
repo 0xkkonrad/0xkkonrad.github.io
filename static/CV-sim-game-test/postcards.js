@@ -362,7 +362,9 @@ export function postcards(onChange) {
     get open() {
       return !!box?.isConnected
     },
-    start(capture) {
+    // A postcard earned in play develops after its frame. Until then the roll
+    // holds a placeholder, which stays the cap picture if developing fails.
+    start(capture, develop = capture) {
       snapshot = () => {
         try {
           return capture()
@@ -370,8 +372,26 @@ export function postcards(onChange) {
           return null
         }
       }
-      roll = newNight()
-      observe = track(roll, snapshot, store.save)
+      const night = (roll = newNight())
+      let developing = 0
+      const later = () => {
+        let image
+        try {
+          image = develop()
+        } catch {
+          return null
+        }
+        if (typeof image?.then !== 'function') return image
+        const mark = './assets/dekiel.svg#developing-' + ++developing
+        image.then((url) => {
+          const frame = night.frames.indexOf(mark)
+          if (!url || frame < 0) return
+          night.frames[frame] = url
+          store.save(night)
+        })
+        return mark
+      }
+      observe = track(roll, later, store.save)
       until = 0
     },
     observe(n) {

@@ -531,6 +531,7 @@ export function accents(scene) {
   const dummy = new T.Object3D(),
     color = new T.Color()
   dots.frustumCulled = false
+  dots.setColorAt(0, color)
   scene.add(dots)
   const scuffs = []
   let last

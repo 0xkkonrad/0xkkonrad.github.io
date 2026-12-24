@@ -845,6 +845,12 @@ export function hall(scene) {
       board.scale.set(0.28, far - near, 1)
     }
   }
+  // Board ends meet a neighbour's long edge mid-span, and rasterisation leaves
+  // pinholes along those seams. Show dark wood through them, not the background.
+  const underlay = put(floor, new T.Mesh(square), 0, 0.016, 0)
+  underlay.userData.tint = new T.Color(0x80482a)
+  underlay.rotation.x = -PI / 2
+  underlay.scale.set(13.44, 22.76, 1)
   const ceiling = group(scene)
   box(ceiling, 0x816956, 0, 3.58, 0, 13.35, 0.143, 23)
   bake(floor)

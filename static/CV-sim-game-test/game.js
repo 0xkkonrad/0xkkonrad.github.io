@@ -459,7 +459,7 @@ function play(dare) {
   choirUntil = 0
   night = new Night(fx, dare?.seed)
   challenge.start(night, dare)
-  album.start(() => room.snapshot(850))
+  album.start(() => room.snapshot(850), () => room.develop(850))
   lastReaction = -Infinity
   show('play')
   hud()

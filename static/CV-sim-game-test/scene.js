@@ -11,6 +11,7 @@ import { guides } from './guides.js'
 import { glassware, liquidColor } from './glassware.js'
 import { recipes } from './service.mjs'
 import { glance } from './staging.mjs'
+import { pixelBudget } from './resolution.mjs'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const V = T.Vector3
 const amber = 0xe99118
@@ -150,6 +151,8 @@ export function createScene(canvas) {
     direction = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0)
   const color = new T.Color()
+  // A colour buffer added later would switch the mesh to a new program mid-play.
+  drops.setColorAt(0, color)
   const specks = new Float32Array(400 * 3)
   for (let i = 0; i < specks.length; i++) specks[i] = Math.random() * (i % 3 === 1 ? 3.3 : 12) - (i % 3 === 1 ? 0 : 6)
   const geo = new T.BufferGeometry()
@@ -161,11 +164,9 @@ export function createScene(canvas) {
       new T.PointsMaterial({ color: 0xffdd94, size: 0.011, transparent: true, opacity: 0.43, depthWrite: false }),
     ),
   )
-  const maxPixels = 640000
+  const adapt = pixelBudget(640000, 185000)
   let time = 0,
-    fast = 0,
-    slow = 0,
-    budget = maxPixels,
+    budget = 640000,
     lastState = null,
     lastLens = null,
     caller = null,
@@ -179,19 +180,10 @@ export function createScene(canvas) {
   function frame(dt, state, cursor, lens = null, trip = null) {
     lastState = state
     lastLens = lens
-    // Lower resolution promptly on sustained slow frames. Wait for a long
-    // stretch of spare capacity before raising it to avoid oscillations.
     if (state && dt > 0) {
-      slow = dt > 0.021 ? slow + 1 : Math.max(0, slow - 1)
-      fast = dt < 0.018 ? fast + 1 : 0
-      if (slow >= 5 && budget > 185000) {
-        const scale = dt > 0.045 ? 0.55 : 0.76
-        budget = Math.max(185000, Math.min(canvas.width * canvas.height, budget) * scale)
-        slow = fast = 0
-        resize()
-      } else if (fast > 240 && budget < maxPixels) {
-        budget = Math.min(maxPixels, budget * 1.15)
-        fast = 0
+      const next = adapt(dt, canvas.width * canvas.height)
+      if (next !== budget) {
+        budget = next
         resize()
       }
     }
@@ -374,6 +366,61 @@ export function createScene(canvas) {
       else renderer.render(ghost.screen, ghost.lens)
     }
   }
+  // An album capture during service: one extra draw into a small target of its
+  // own, then a readback and JPEG encode that finish after the frame. The sRGB
+  // target encodes the linear colours, as the double-vision pass does.
+  const film = new T.WebGLRenderTarget(1, 1, { colorSpace: T.SRGBColorSpace })
+  const print = document.createElement('canvas')
+  function develop(longEdge = 850) {
+    const gl = renderer.getContext()
+    if (gl.isContextLost()) return Promise.resolve(null)
+    const scale = longEdge / Math.max(innerWidth, innerHeight)
+    const width = Math.round(innerWidth * scale),
+      height = Math.round(innerHeight * scale)
+    const show = markers.visible
+    const live = screenPass.value
+    let pixels
+    try {
+      markers.visible = false
+      screenPass.value = false
+      film.setSize(width, height)
+      renderer.setRenderTarget(film)
+      renderer.render(scene, camera)
+      // The pixels are copied into a GPU buffer now, so the target is free again.
+      pixels = renderer.readRenderTargetPixelsAsync(film, 0, 0, width, height, new Uint8Array(width * height * 4))
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    } catch {
+      return Promise.resolve(null)
+    } finally {
+      renderer.setRenderTarget(null)
+      markers.visible = show
+      screenPass.value = live
+    }
+    return pixels
+      .then((rgba) => {
+        const image = new ImageData(width, height)
+        // GL rows run bottom up. The target's alpha carries blending, not coverage.
+        for (let y = 0; y < height; y++) {
+          image.data.set(rgba.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4)
+        }
+        for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255
+        print.width = width
+        print.height = height
+        print.getContext('2d').putImageData(image, 0, 0)
+        return new Promise((resolve) => print.toBlob(resolve, 'image/jpeg', 0.89))
+      })
+      .then(
+        (blob) =>
+          blob &&
+          new Promise((resolve) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(reader.result)
+            reader.onerror = () => resolve(null)
+            reader.readAsDataURL(blob)
+          }),
+      )
+      .catch(() => null)
+  }
   function showMug(item, i, scale = 1) {
     const mug = (spare[i] ??= stein(scene))
     mug.root.visible = true
@@ -472,10 +519,28 @@ export function createScene(canvas) {
     caller = guest
     lean = reduced ? 0 : amount
   }
+  // Programs compile on first use, and each draw into a render target needs a
+  // linear-output copy of every program. Build them all, hidden rooms included,
+  // before the title screen instead of in the frame where they first appear.
+  function warm() {
+    const hidden = []
+    scene.traverse((o) => {
+      if (o.visible) return
+      hidden.push(o)
+      o.visible = true
+    })
+    renderer.compile(scene, camera)
+    renderer.setRenderTarget(ghost.target)
+    renderer.compile(scene, camera)
+    renderer.setRenderTarget(null)
+    renderer.compile(ghost.screen, ghost.lens)
+    for (const o of hidden) o.visible = false
+  }
+  warm()
   resize()
   addEventListener('resize', () => {
     resize()
     frame(0, lastState, null, lastLens)
   })
-  return { frame, screenPoint, aimPoint, floorPoint, pick, project, snapshot, lookTo }
+  return { frame, screenPoint, aimPoint, floorPoint, pick, project, snapshot, develop, lookTo }
 }

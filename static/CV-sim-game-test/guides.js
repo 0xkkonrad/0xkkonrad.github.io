@@ -100,6 +100,7 @@ export function guides(scene, reduced) {
     poolCapacity + inventory,
   )
   const spot = new T.InstancedMesh(new T.RingGeometry(0.78, 1, 36), paint(0xfff4c8), 3)
+  shelf.setColorAt(0, swatch)
   for (const m of [ping, hazard, shelf, spot]) {
     m.frustumCulled = false
     scene.add(m)
