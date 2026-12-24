@@ -146,8 +146,38 @@ function stands(state, gaps, obj) {
   }
   return null
 }
+// The Sala Klubowa lies north of this line, through one doorway: its
+// centre, the half width between the jambs and the underside of the lintel.
+const sill = -6.7
+const doorway = { x: 4.27, half: 1.04, top: 2.7 }
+// From the hall a tap is meant for the Sala Klubowa only when the ray from
+// the eye passes clear of the frame, and the floor it reaches lies well past
+// the threshold: by a metre close to the door, more from farther away, where
+// a metre of that floor is fewer pixels. Anything short of that, the sign
+// and the wall around the door included, means the hall floor in front.
+const frame = 0.3
+const margin = (p) => Math.min(2, 1 + 0.1 * (p.z - sill))
+export function threshold(p, { x, z, eye = null }) {
+  if (p.z < sill) return { x, z, hall: false }
+  if (z >= sill) return { x, z, hall: true }
+  let at = x,
+    through = true
+  if (eye && eye.z > sill) {
+    // Where the ray crosses the line of the wall, and how high.
+    const u = (eye.z - sill) / (eye.z - z)
+    at = eye.x + (x - eye.x) * u
+    through = Math.abs(at - doorway.x) < doorway.half - frame && eye.y * (1 - u) < doorway.top - frame
+  }
+  return through && z < sill - margin(p) ? { x, z, hall: false } : { x: at, z: sill, hall: true }
+}
+// A walk that starts and ends in the hall keeps out of the Sala Klubowa.
+function fence(gaps) {
+  for (let k = 0; k < size && nodeZ(k) < sill; k++) gaps[k] = -1
+}
 // A tap on a table, a wall or a chair means the nearest floor beside it.
-function floor(gaps, x, z) {
+// From the hall side of the doorway the nearest floor is on that side, a
+// step back from the threshold.
+function floor(gaps, x, z, hall) {
   x = clamp(x, -6, 6)
   z = clamp(z, -10.8, 10.8)
   const reach = 2.4
@@ -160,7 +190,7 @@ function floor(gaps, x, z) {
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++) {
       const k = j * cols + i
-      if (gaps[k] < 0.06) continue
+      if (gaps[k] < 0.06 || (hall && nodeZ(k) < sill + 0.2)) continue
       const d = Math.hypot(west + i * cell - x, north + j * cell - z) + (gaps[k] < snug ? 0.5 : 0)
       if (d < least) {
         least = d
@@ -345,7 +375,9 @@ function stamp(state, trip) {
 }
 function chart(state, trip) {
   const map = survey(state)
-  const goal = trip.obj ? stands(state, map.gaps, trip.obj) : floor(map.gaps, trip.spot.x, trip.spot.z)
+  const hall = trip.obj ? state.p.z >= sill && trip.obj.z >= sill : trip.spot.hall
+  if (hall) fence(map.gaps)
+  const goal = trip.obj ? stands(state, map.gaps, trip.obj) : floor(map.gaps, trip.spot.x, trip.spot.z, hall)
   const { p } = state
   const nodes = goal && search(map, footing(map.gaps, p), goal)
   // Nothing to use there any more, or no way through.
@@ -365,11 +397,12 @@ function chart(state, trip) {
   return true
 }
 
-// Start a trip to a usable thing (obj) or to a spot on the floor (x, z).
+// Start a trip to a usable thing (obj) or to a spot on the floor (x, z),
+// seen from the eye of the camera when the spot comes from a tap.
 // Null when the thing cannot be used from anywhere nearby right now, or
 // when every way there is blocked.
-export function begin(state, { obj = null, x, z, pointer = null }) {
-  const spot = obj ? null : { x, z }
+export function begin(state, { obj = null, x, z, eye = null, pointer = null }) {
+  const spot = obj ? null : threshold(state.p, { x, z, eye })
   const trip = { obj, spot, pointer, phase: 'go', result: null, pace: state.p.speed, retried: false }
   return chart(state, trip) ? trip : null
 }

@@ -272,7 +272,10 @@ export function offers(state, hover = state.hover) {
   }
   for (const person of people) {
     if (!person.present || !person.order) continue
-    const warning = carrying && drinkHand(hands, person.order, true) < 0
+    // A mug of the right kind that is still settling or short makes him the
+    // guest to serve. The press says what the mug still needs.
+    const ready = drinkHand(hands, person.order, true) >= 0
+    const warning = carrying && drinkHand(hands, person.order) < 0
     if (warning && riskyHand(hands, person.order) < 0) continue
     // A close neighbour stays eligible when the camera clips his head.
     if (distance(p, person) > 2.6 && !inServiceView(p, person)) continue
@@ -280,11 +283,32 @@ export function offers(state, hover = state.hover) {
       if (distance(p, person) < 2.65 && !acrossWall(p, person))
         list.push({ obj: person, type: 'person', d: distance(p, person), rank: 6, warning: true })
     } else add(person, 'person', carrying ? reachFor(p, person, state.impairment) : 1.55, carrying ? 0 : 0.75)
+    if (list.at(-1)?.obj === person) list.at(-1).ready = ready
   }
   if ((carrying || state.dirty) && !helper.job && !helper.eks)
     add(helper, 'helper', 1.85, state.dirty && !carrying ? -0.5 : 0.78)
   if (hands.includes(null)) for (const item of loose) add(item, 'loose', 1.94, -0.44)
   return list
+}
+// The guest to hand a mug to: a ready mug before a settling one, then the
+// one he faces or stands nearest to. The last pick keeps a lead, so a small
+// step or turn never swaps him. Near-equal guests go by patience left.
+export function pickGuest(p, options, last) {
+  const valid = options.filter((a) => a.type === 'person' && !a.warning)
+  const ready = valid.filter((a) => a.ready)
+  const scored = (ready.length ? ready : valid).map((a) => ({
+    a,
+    score: a.d - 0.6 * Math.cos(bearing(p, a.obj)) - (a.obj === last ? 0.2 : 0),
+  }))
+  if (!scored.length) return null
+  const low = Math.min(...scored.map((s) => s.score))
+  let best = null
+  for (const s of scored) {
+    if (s.score > low + 0.15) continue
+    const sooner = best && s.a.obj.order.end - best.a.obj.order.end
+    if (!best || sooner < 0 || (sooner === 0 && s.score < best.score)) best = s
+  }
+  return best.a
 }
 export function target(state, hover = state.hover) {
   if (state.charge) return state.charge
@@ -305,15 +329,14 @@ export function target(state, hover = state.hover) {
   // A spill behind the server shouldn't steal a handoff. Walk into the
   // rim to clear it without pointing, even if a guest could take the mug.
   if (blocked && !hovered && Math.abs(bearing(state.p, blocked.obj)) < PI / 3) return blocked
-  // Prefer the nearest valid recipient. A deliberate point at another valid
-  // face chooses between matching orders. A bystander never wins the snap.
+  // A matching recipient in reach always wins the snap, never a bystander.
+  // A deliberate point at another valid face chooses between matching orders.
   if (state.hands.some(Boolean)) {
-    let guest = null
-    for (const a of options) {
-      if (a.type !== 'person' || a.warning) continue
-      if (!guest || a.d < guest.d || (a.d === guest.d && a.obj.order.end < guest.obj.order.end)) guest = a
+    const guest = Math.abs(state.p.z) <= 6.7 && pickGuest(state.p, options, state.snapped)
+    if (guest) {
+      state.snapped = guest.obj
+      return hovered?.type === 'person' && !hovered.warning ? hovered : guest
     }
-    if (guest && Math.abs(state.p.z) <= 6.7) return hovered?.type === 'person' && !hovered.warning ? hovered : guest
   }
   if (hovered) return hovered
   if (blocked) return blocked

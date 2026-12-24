@@ -6,6 +6,7 @@ import * as T from './vendor/three.module.min.js'
 import { person, bake, tankard, PI } from './models.js'
 import { angle, clamp, distance, slidePoint } from './map.mjs'
 import { smooth, pulse, ease, passOrigin } from './motion.mjs'
+import { attending, towards } from './attention.mjs'
 
 const V = T.Vector3,
   lerp = T.MathUtils.lerp
@@ -271,16 +272,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   )
   a.cheer = lerp(a.cheer, cheer, glide)
 
-  // At-rest conversation faces the table. Only someone who has ordered
-  // tracks the player, with a little hysteresis at the edge of the aisle.
-  a.lookAtFuks = !b.cup && !!(eks || hosting || calling || (p && o && distance(p, g) < (a.lookAtFuks ? 3.3 : 2.85)))
-  const look = g.roaming
-    ? g.walkYaw
-    : g.blocking
-      ? (Math.sign(g.debate) * PI) / 2
-      : a.lookAtFuks
-        ? Math.atan2(p.x - g.x, p.z - g.z)
-        : g.look
+  a.lookAtFuks = attending(state, g, { cup: b.cup, eks, hosting, calling })
+  const look = g.roaming ? g.walkYaw : g.blocking ? (Math.sign(g.debate) * PI) / 2 : a.lookAtFuks ? towards(g, p) : g.look
   // A nearby photographer gets a posed portrait. In service idle guests
   // keep their attention on the table and reserve hand signals for orders.
   const cameraAngle = photo ? angle(Math.atan2(p.x - g.x, p.z - g.z) - g.look) : 0

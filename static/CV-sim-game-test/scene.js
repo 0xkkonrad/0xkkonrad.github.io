@@ -489,7 +489,8 @@ export function createScene(canvas) {
     const { origin, direction } = pointerRay.ray
     if (direction.y > -0.05) return null
     const d = -origin.y / direction.y
-    return { x: origin.x + d * direction.x, z: origin.z + d * direction.z }
+    const eye = { x: origin.x, y: origin.y, z: origin.z }
+    return { x: origin.x + d * direction.x, z: origin.z + d * direction.z, eye }
   }
   function aimPoint(aim) {
     if (!aim) return null
