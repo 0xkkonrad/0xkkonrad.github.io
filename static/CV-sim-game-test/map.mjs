@@ -88,6 +88,9 @@ export function aisleClear(n, x) {
   }
   return !n.shards.some(blocks) && !n.puddles.some(blocks)
 }
+// Nobody stands behind the bar, so a broom cannot reach the strip along the back wall.
+const [, barZ, barWidth, barDepth] = tables[4]
+const behindBar = [0, (barZ - barDepth / 2 + 11) / 2, barWidth, 11 - barZ + barDepth / 2]
 // A dropped mug can land inside a chair, a wall or a table leg. Move the
 // debris to exposed floor near the landing point, within broom reach.
 export function floorMark(pos, at) {
@@ -96,7 +99,7 @@ export function floorMark(pos, at) {
   const clear = (x, z) =>
     Math.abs(x) <= 6.03 &&
     Math.abs(z) <= 10.87 &&
-    !solids.some(([a, b, w, h]) => Math.abs(x - a) < w / 2 + 0.32 && Math.abs(z - b) < h / 2 + 0.32) &&
+    ![...solids, behindBar].some(([a, b, w, h]) => Math.abs(x - a) < w / 2 + 0.32 && Math.abs(z - b) < h / 2 + 0.32) &&
     !guests.some((g) => (g.x - x) ** 2 + (g.z - z) ** 2 < 0.69 ** 2)
   if (clear(x, z)) return { x, z, y: 0.12, at }
   for (let r = 0.22; r <= 4; r += 0.22) {
@@ -150,7 +153,20 @@ export function collide(p, people, helper) {
   }
   for (const a of people) if (a.present) push(a.x, a.z, a.stand ? 0.75 : 0.65, a)
   push(helper.x, helper.z, 0.54)
-  for (const [x, z, w, d] of solids) push(clamp(p.x, x - w / 2, x + w / 2), clamp(p.z, z - d / 2, z + d / 2), 0.225)
+  for (const [x, z, w, d] of solids) {
+    const west = p.x - x + w / 2,
+      east = x + w / 2 - p.x,
+      north = p.z - z + d / 2,
+      south = z + d / 2 - p.z
+    const depth = Math.min(west, east, north, south)
+    // A shove can carry the centre inside. Leave through the nearest face,
+    // never across the whole table or along a wall.
+    if (depth < 0) push(clamp(p.x, x - w / 2, x + w / 2), clamp(p.z, z - d / 2, z + d / 2), 0.225)
+    else if (depth === west) p.x -= west + 0.225
+    else if (depth === east) p.x += east + 0.225
+    else if (depth === north) p.z -= north + 0.225
+    else p.z += south + 0.225
+  }
   p.x = clamp(p.x, -6.14, 6.14)
   p.z = clamp(p.z, -11, 11)
   return guest
@@ -277,7 +293,9 @@ export function target(state, hover = state.hover) {
   if (state.toasting) return null
   const options = offers(state, hover)
   const host = state.toastTarget
-  if (host && (!hover || hover === host) && !options.some((o) => o.type === 'sweep' || o.type === 'person'))
+  // A waiting neighbour only takes the key when he is nearer and the host isn't pointed at.
+  const nearer = (o) => o.type === 'person' && hover !== host && o.d < distance(state.p, host)
+  if (host && (!hover || hover === host) && !options.some((o) => o.type === 'sweep' || nearer(o)))
     return { type: 'toast', obj: host }
   const hovered = hover && options.find((a) => a.obj === hover || (a.type === 'slot' && state.slots.includes(hover)))
   // An explicit click or walking right up to a barrier must work even
@@ -303,6 +321,9 @@ export function target(state, hover = state.hover) {
   for (const a of options) if (!best || a.rank < best.rank) best = a
   return best
 }
+const openFloor = (p, spot, pad, from = tables.length) =>
+  !acrossWall(p, spot) &&
+  !solids.slice(from).some(([a, b, w, d]) => Math.abs(spot.x - a) < w / 2 + pad && Math.abs(spot.z - b) < d / 2 + pad)
 export function restingPlace(p) {
   const x = p.x + Math.sin(p.yaw) * 1.02,
     z = p.z - Math.cos(p.yaw) * 1.02
@@ -311,5 +332,17 @@ export function restingPlace(p) {
     const [cx, cz, w, d, y] = surface
     return { x: clamp(x, cx - w / 2 + 0.14, cx + w / 2 - 0.14), z: clamp(z, cz - d / 2 + 0.14, cz + d / 2 - 0.14), y }
   }
-  return { x: clamp(x, -6.12, 6.12), z: clamp(z, -10.96, 10.96), y: 0.035 }
+  const spot = { x: clamp(x, -6.12, 6.12), z: clamp(z, -10.96, 10.96), y: 0.035 }
+  if (distance(p, spot) >= 0.45 && openFloor(p, spot, 0)) return spot
+  // A wall or furniture ahead: a shorter reach, then around him, front first.
+  // Never under his feet, where his body hides the mug from the camera.
+  const around = Array.from({ length: 15 }, (_, i) => (((i >> 1) + 1) / 8) * (i & 1 ? -1 : 1))
+  for (const [r, turns] of [[0.7, [0]], [0.45, [0]], ...[0.6, 0.9, 1.2, 1.5, 1.8].map((r) => [r, around])])
+    for (const t of turns) {
+      const a = p.yaw + t * PI
+      const near = { x: p.x + Math.sin(a) * r, z: p.z - Math.cos(a) * r, y: 0.035 }
+      if (Math.abs(near.x) <= 6.12 && Math.abs(near.z) <= 10.96 && openFloor(p, near, 0.1, 0)) return near
+    }
+  const { x: fx, z: fz } = floorMark(p)
+  return { x: fx, z: fz, y: 0.035 }
 }

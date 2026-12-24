@@ -156,7 +156,7 @@
 /* Keep the longest answer clear of the touch action button. */
 @media (orientation: landscape) {
   body.touch #pagina {
-    max-width: min(72vw, 92vw - 154px);
+    max-width: min(72vw, 100vw - 2 * (var(--edge-r) + var(--action) + 10px));
   }
 }
 /* A guest who wants to sing shares the ticket rail without reading as a drink. */
@@ -165,6 +165,11 @@
   color: var(--cream);
   border-color: var(--gold);
   max-width: 32%;
+}
+/* Without a drink he keeps his two lines beside the face where icons.css lays order tickets out on a grid. */
+#tickets .ticket.song,
+#tickets .ticket.song > div {
+  display: flex;
 }
 .ticket.song strong::before {
   content: '♪';

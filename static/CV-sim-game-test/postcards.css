@@ -109,9 +109,11 @@
   background: var(--gold);
   color: var(--ink);
 }
-:is(.finalActions, #printButtons, #breakdown) button:hover {
-  color: var(--ink) !important;
-  background: var(--cream) !important;
+@media (hover: hover) {
+  :is(.finalActions, #printButtons, #breakdown) button:hover {
+    color: var(--ink) !important;
+    background: var(--cream) !important;
+  }
 }
 #details {
   margin-top: 0.9em;
@@ -119,10 +121,12 @@
   font-size: 0.96em;
   min-height: 2em;
 }
-#details:hover,
-#openPrints:hover,
-#postcards button:hover {
-  color: var(--gold);
+@media (hover: hover) {
+  #details:hover,
+  #openPrints:hover,
+  #postcards button:hover {
+    color: var(--gold);
+  }
 }
 #openPrints {
   flex-direction: column;
@@ -149,6 +153,11 @@
   align-items: center;
   gap: 0.45em;
 }
+#openPrints .icon,
+#albumNotice .icon {
+  width: 1.6em;
+  height: 1.6em;
+}
 #openPrints b {
   color: var(--gold);
   font-variant-numeric: tabular-nums;
@@ -157,20 +166,31 @@
   .cover {
     transition: transform 0.23s;
   }
-  #openPrints:hover .cover {
-    transform: rotate(0deg) scale(1.035);
+  @media (hover: hover) {
+    #openPrints:hover .cover {
+      transform: rotate(0deg) scale(1.035);
+    }
   }
 }
-#breakdown {
+#breakdown[open] {
+  display: flex;
+  flex-direction: column;
   width: min(92vw, 43em);
   text-align: left;
   font-size: clamp(16px, min(1.8vw, 3.4dvh), 30px);
+}
+/* Only the numbers scroll, so Wróć stays on a short screen. */
+#breakdown > button {
+  flex: none;
+  align-self: flex-start;
 }
 #breakdown article {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2em;
   margin: 1.2em 0;
+  min-height: 0;
+  overflow: auto;
 }
 #breakdown h2 {
   font-size: 1.75em;
@@ -368,6 +388,13 @@
   padding: 0.4em 0.6em;
   font-size: 0.87em;
 }
+/* On a phone held sideways the tools stand in a column at the right edge, so the card goes below them. */
+@media (max-height: 540px) and (orientation: landscape) {
+  #albumNotice {
+    top: 146px;
+    right: max(5px, env(safe-area-inset-right));
+  }
+}
 @media (max-aspect-ratio: 1/1) {
   .finalSpread {
     display: flex;
@@ -496,4 +523,10 @@
 .duet b {
   color: var(--gold);
   font-variant-numeric: tabular-nums;
+}
+@media (max-height: 700px) {
+  #breakdown dl {
+    gap: 0.3em 0.5em;
+    margin: 0.5em 0;
+  }
 }

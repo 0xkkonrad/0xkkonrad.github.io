@@ -123,6 +123,8 @@ export function tickSobriety(n, dt) {
       n.offer = null
     } else if (!offer.spoken && n.t >= offer.at && !n.cantus && !n.hands.some(Boolean) && distance(n.p, g) < 5.5) {
       offer.spoken = true
+      // The invitation stands as long as his words do, however late he says them.
+      offer.until = Math.max(offer.until, n.t + 3.1)
       n.nextToast = n.t + 19
       if (g === n.helper) {
         g.words = calls.helper

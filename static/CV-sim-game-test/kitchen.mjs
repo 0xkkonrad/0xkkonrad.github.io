@@ -6,6 +6,13 @@ import { recipes, foamNames, prepPlan, syrupHint, syrupStep } from './service.mj
 
 const headTargets = { flat: 0.748, tall: 0.862 }
 
+// The hand a tap would fill: a mug still waiting for this drink, else a free one.
+export function pourHand(n, kind) {
+  let i = kind === 'dark' ? n.hands.findIndex((m) => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < 0.66)) : -1
+  if (i < 0)
+    i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
+  return i < 0 ? n.hands.indexOf(null) : i
+}
 export function startTap(n, tap) {
   const kind = tap.id
   const plan = prepPlan(n)
@@ -20,10 +27,7 @@ export function startTap(n, tap) {
     i = step.hand
     n.mixture = step.order.kind
   } else {
-    i = kind === 'dark' ? n.hands.findIndex((m) => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < 0.66)) : -1
-    if (i < 0)
-      i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
-    if (i < 0) i = n.hands.indexOf(null)
+    i = pourHand(n, kind)
     if (i < 0) {
       n.note(n.slots.some((s) => !s.m) ? 'Odłóż kufel na blat' : 'Zanieś kufel albo opróżnij go w zlewie', 1.5)
       return
@@ -40,7 +44,11 @@ export function startTap(n, tap) {
               ? 'Zbierz puste kufle ze stołów.'
               : n.shards.length
                 ? 'Pozamiataj szkło.'
-                : 'Poczekaj na puste kufle.',
+                : n.loose.length > 1
+                  ? 'Podnieś odstawione kufle.'
+                  : n.loose.length
+                    ? 'Podnieś odstawiony kufel.'
+                    : 'Poczekaj na puste kufle.',
         1.55,
       )
       return

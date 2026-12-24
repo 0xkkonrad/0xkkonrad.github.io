@@ -122,9 +122,11 @@
 #prevDare svg {
   transform: rotate(180deg);
 }
-#guestbook nav button:hover {
-  color: var(--ink);
-  background: var(--gold);
+@media (hover: hover) {
+  #guestbook nav button:hover {
+    color: var(--ink);
+    background: var(--gold);
+  }
 }
 #guestbook .bindingRight {
   background: var(--paper);
@@ -206,9 +208,11 @@
   color: var(--paper);
   padding-inline: 0.85em;
 }
-#guestbook .bindingRight button:enabled:hover {
-  background: var(--gold);
-  color: var(--inked);
+@media (hover: hover) {
+  #guestbook .bindingRight button:enabled:hover {
+    background: var(--gold);
+    color: var(--inked);
+  }
 }
 #guestbook .inkActions svg {
   width: 1em;

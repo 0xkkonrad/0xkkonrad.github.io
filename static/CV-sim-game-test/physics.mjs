@@ -60,14 +60,25 @@ export function aisleClosed(block, time) {
 // plane. A dash cannot tunnel through. If a glass lands underfoot, allow
 // outward movement immediately, without shoving the player into furniture.
 function avoid(p, ox, oz, marks, slide) {
+  let held = false
   for (const o of marks) {
     const x = ox - o.x,
       z = oz - o.z,
       dx = p.x - ox,
       dz = p.z - oz
     const inward = -(x * dx + z * dz)
-    if (inward <= 0) continue
     const d = Math.sqrt(x * x + z * z)
+    // Inside the rim he may only step straight back out, so a push onto
+    // the debris never lets him circle round to its far side.
+    if (d > 1e-9 && d < stopRadius - 1e-6) {
+      const out = Math.max(0, -inward) / (d * d)
+      if (Math.abs(ox + x * out - p.x) + Math.abs(oz + z * out - p.z) < 1e-12) continue
+      p.x = ox + x * out
+      p.z = oz + z * out
+      held = true
+      continue
+    }
+    if (inward <= 0) continue
     const room = d * Math.max(0, d - stopRadius)
     if (inward <= room) continue
     if (slide) {
@@ -77,8 +88,10 @@ function avoid(p, ox, oz, marks, slide) {
     } else {
       p.x = ox + dx * (room / inward)
       p.z = oz + dz * (room / inward)
+      held = true
     }
   }
+  return held
 }
 
 export function walk(state, input, dt) {
@@ -164,8 +177,11 @@ export function walk(state, input, dt) {
   }
   // A moving guest or a second barrier can push back into the first.
   // Shorten that final step along the same segment, preserving all contacts.
-  if (state.shards.length) avoid(p, ox, oz, state.shards, false)
-  if (state.puddles.length) avoid(p, ox, oz, state.puddles, false)
+  let held = state.shards.length && avoid(p, ox, oz, state.shards, false)
+  if (state.puddles.length) held = avoid(p, ox, oz, state.puddles, false) || held
+  // Someone leaning in still moves him onto the debris. Holding him back
+  // would let the body sink through him and then pop him off in one tick.
+  if (held) collide(p, people, helper)
   p.vx = (p.x - ox) / dt
   p.vz = (p.z - oz) / dt
   p.speed = Math.hypot(p.vx, p.vz)
@@ -184,11 +200,17 @@ export function walk(state, input, dt) {
   const previous = Math.hypot(vx, vz)
   const incoming = Math.hypot(incomingX, incomingZ)
   const deflection = Math.hypot(incomingX - p.vx, incomingZ - p.vz)
+  // The lyric choice holds the fuks still, as the open songbook does.
+  const choosing = state.cantus?.verse?.active && !state.eks
+  // After the game itself took the controls, the stop that follows is not the
+  // player's. It lasts until he steers again or has slowed to a walk. Read his own keys,
+  // because a dash in flight keeps steering after the game took them.
+  if (p.coast && (input.x || input.forward || previous <= 3.6)) p.coast = false
   if (guest && incoming > 3.85) {
     surge(state, incoming, incomingX / incoming, incomingZ / incoming, 0.29, guest)
   } else if (previous > 3.6 && deflection > 3.35) {
     surge(state, previous, vx / previous, vz / previous, 0.23)
-  } else if (previous > 3.6 && !state.drinking && !state.cantus?.open && !state.toasting) {
+  } else if (previous > 3.6 && !state.drinking && !state.cantus?.open && !choosing && !state.toasting && !p.coast) {
     const command = Math.hypot(commandX, commandZ)
     const cosine = command ? (vx * commandX + vz * commandZ) / (previous * command) : 0
     if (cosine < 0.6) {
@@ -237,8 +259,13 @@ export function spray(state, i, amount, nx, nz, speed, thrown, suit) {
     inner = i === 1 && pair,
     side = inner ? -0.184 : -0.26,
     forward = pair ? (inner ? 0.57 : 0.29) : 0.39
-  const x = p.x + si * forward + side * co,
+  let x = p.x + si * forward + side * co,
     z = p.z - co * forward + side * si
+  // Pressed against a wall, the mugs reach past it. Pour from his own side.
+  if (acrossWall(p, { x, z })) {
+    x = p.x
+    z = p.z
+  }
   const count = thrown ? 24 : amount >= 0.06 ? 28 : 7
   const batch = thrown ? { hit: false } : state.splash
   const water = state.hands[i].water

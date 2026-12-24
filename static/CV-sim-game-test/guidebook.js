@@ -33,13 +33,13 @@ const tips = [
   [
     'Bieg',
     'Zwolnij przed zakrętem',
-    'Na prostej możesz biec. Przed skrętem wyhamuj łagodnie, bo rozlejesz piwo. Za oblanie gościa czeka Cię eks.',
+    'Na prostej możesz biec: trzymaj Shift albo przycisk „Bieg”. Przed skrętem puść i wyhamuj łagodnie, bo rozlejesz piwo. Za oblanie gościa czeka Cię eks. Możesz też kliknąć albo stuknąć cel: fuks pobiegnie sam i sam zwolni przed zakrętem.',
     'Kamizelka wyschła w godzinę. Historię tej kamizelki znam już na pamięć.',
   ],
   [
     'Blat',
     'Cztery miejsca przy soku',
-    'Podejdź do wybranego miejsca. Naciśnij E lub „Użyj”, żeby odłożyć albo zabrać kufel. Chcesz dwa? Naciśnij dwa razy bez ruszania się.',
+    'Podejdź do wybranego miejsca. Naciśnij E lub przycisk akcji, żeby odłożyć albo zabrać kufel. Chcesz dwa? Naciśnij dwa razy bez ruszania się.',
     'Gdy filister zaczyna od «za moich czasów», zdążysz nalać coś na zapas.',
   ],
   [
@@ -62,7 +62,7 @@ const tips = [
   [
     'Zmywanie',
     'Osiem kufli na całą salę',
-    'Przy zlewie przytrzymaj E lub „Użyj”. Umyjesz do czterech kufli naraz. Możesz też oddać puste drugiemu fuksowi.',
+    'Przy zlewie przytrzymaj E lub przycisk akcji. Umyjesz do czterech kufli naraz. Wystarczy też kliknąć albo stuknąć zlew. Możesz też oddać puste drugiemu fuksowi.',
     'Jak nie masz pustych, weźmie pełny i sam go zaniesie.',
   ],
   [
@@ -80,7 +80,7 @@ const tips = [
   [
     'Toast',
     'Po jednym czy po dwóch?',
-    'Po zaproszeniu odłóż pełne kufle i przytrzymaj E lub „Użyj”. Po jednym szybciej biegasz i łatwiej trafiasz w sam środek. Po dwóch dalej posyłasz kufle po stole.',
+    'Po zaproszeniu odłóż pełne kufle i przytrzymaj E lub przycisk akcji. Po jednym szybciej biegasz i łatwiej trafiasz w sam środek. Po dwóch dalej posyłasz kufle po stole.',
     'Po trzecim trudniej wyhamować. Po czwartym trudniej trafić do kuchni.',
   ],
   [
@@ -133,17 +133,19 @@ const tips = [
 function controls(touch) {
   return touch
     ? [
-        ['Lewy kciuk', 'Przeciągnij, żeby iść. Przesuń dalej, żeby biec.'],
-        ['Użyj', 'Weź lub odłóż kufel.'],
+        ['Lewy kciuk', 'Przeciągnij, żeby iść. Im dalej, tym szybszy krok.'],
+        ['Bieg', 'Trzymaj, żeby biec. Puść, żeby zwolnić.'],
+        ['Stuknij cel', 'Po prawej: gość, kran albo podłoga. Fuks sam tam pobiegnie.'],
+        ['Przycisk akcji', 'Mówi, co teraz zrobisz: „Nalej”, „Podaj”, „Weź”. Przygasa, gdy nic nie ma w zasięgu.'],
         ['Trzymaj i puść', 'Nalewanie i podanie. Puść na zielonym.'],
         ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
         ['Pagina', 'Podejdź do wołającego. Stuknij tytuł, wpisz stronę i wybierz dalsze słowa.'],
-        ['Aparat', 'Przy fortepianie stuknij „Użyj”.'],
+        ['Aparat', 'Przy fortepianie stuknij „Weź”.'],
       ]
     : [
-        ['WASD', 'Ruch'],
-        ['Shift / Spacja', 'Bieg / zryw'],
-        ['E lub lewy przycisk', 'Weź lub odłóż kufel.'],
+        ['WASD / Shift / Spacja', 'Ruch / bieg / zryw'],
+        ['Kliknij cel', 'Gość, kran, podłoga. Fuks pobiegnie sam.'],
+        ['E lub klik w cel', 'Weź lub odłóż kufel.'],
         ['Trzymaj i puść', 'Nalewanie i podanie. Puść na zielonym.'],
         ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
         ['Prawy przycisk', 'Kliknij, żeby odłożyć kufel. Przeciągnij, żeby rozejrzeć się po sali.'],
@@ -193,16 +195,24 @@ export function showGuide(dialog, view, ctx) {
   } else {
     article.innerHTML = '<nav aria-label="Tematy"></nav><section aria-live="polite"></section>'
     let current = 0
+    const topics = article.querySelector('nav')
+    // A turned phone lays the topics out again, so bring the current one back into view.
+    const reveal = () => {
+      if (!dialog.open || !topics.isConnected) return removeEventListener('resize', reveal)
+      topics.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    addEventListener('resize', reveal)
     function open(i) {
       current = (i + tips.length) % tips.length
       const [, title, how, tip] = tips[current]
-      article.querySelector('section').innerHTML =
+      const section = article.querySelector('section')
+      section.innerHTML =
         `<h3>${title}</h3><p>${how}</p>` + (tip ? `<div class="advice">${portrait}<span>„${tip}”</span></div>` : '')
-      const topics = article.querySelector('nav')
+      section.scrollTop = 0
       for (const [j, el] of [...topics.children].entries()) el.setAttribute('aria-current', String(j === current))
       topics.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
-    tips.forEach(([label], i) => button(label, () => open(i), article.querySelector('nav')))
+    tips.forEach(([label], i) => button(label, () => open(i), topics))
     open(0)
     button('Wróć', back)
     for (const [label, direction] of [

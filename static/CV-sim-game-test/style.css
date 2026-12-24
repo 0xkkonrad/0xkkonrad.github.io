@@ -121,9 +121,11 @@ dialog footer button:first-child {
   color: var(--ink);
   font-weight: 750;
 }
-.menu button:first-child:hover,
-dialog footer button:first-child:hover {
-  background: var(--cream);
+@media (hover: hover) {
+  .menu button:first-child:hover,
+  dialog footer button:first-child:hover {
+    background: var(--cream);
+  }
 }
 #tools {
   position: absolute;
@@ -135,8 +137,7 @@ dialog footer button:first-child:hover {
   color: var(--gold);
 }
 #home nav svg,
-#tools svg,
-#drinks svg {
+#tools svg {
   stroke-linecap: square;
   stroke-linejoin: miter;
 }
@@ -149,9 +150,11 @@ dialog footer button:first-child:hover {
   aspect-ratio: 1;
   font-size: 1.14em;
 }
-#tools button:hover {
-  color: var(--gold);
-  background: var(--green);
+@media (hover: hover) {
+  #tools button:hover {
+    color: var(--gold);
+    background: var(--green);
+  }
 }
 dialog,
 .binding {
@@ -183,12 +186,14 @@ dialog footer button,
   background: var(--green);
   font-size: 1.08em;
 }
-dialog footer button:hover,
-.menu button:hover,
-.pageTabs button:hover,
-#closeBook:hover {
-  color: var(--ink);
-  background: var(--aqua);
+@media (hover: hover) {
+  dialog footer button:hover,
+  .menu button:hover,
+  .pageTabs button:hover,
+  #closeBook:hover {
+    color: var(--ink);
+    background: var(--aqua);
+  }
 }
 #pocket,
 #chain {
@@ -213,10 +218,6 @@ time {
 #drinks {
   display: flex;
   color: var(--gold);
-}
-#drinks svg {
-  width: 1.04em;
-  height: 1.04em;
 }
 #drinks {
   position: relative;
@@ -374,64 +375,6 @@ time {
   background-size: 500% 400%;
   border: 1px solid var(--ink);
 }
-.cup {
-  display: inline-block;
-  width: 1em;
-  height: 1.15em;
-  border-radius: 0.1em 0.1em 0.23em 0.23em;
-  background: var(--drink);
-  border: solid 2px #4d2e1d;
-  position: relative;
-  font-size: 1.13em;
-  margin-right: 0.22em;
-}
-.cup:after,
-.cup:before {
-  content: '';
-  position: absolute;
-  display: block;
-}
-.cup:after {
-  top: 0.12em;
-  right: -0.43em;
-  width: 0.26em;
-  height: 0.46em;
-  border: 2px solid #4d2e1d;
-  border-left: 0;
-  border-radius: 0 0.2em 0.2em 0;
-}
-.cup:before {
-  background: #fffcea;
-  border: 1.6px solid #4d2e1d;
-  top: -0.17em;
-  left: -0.18em;
-  right: -0.18em;
-  height: 0.29em;
-  border-radius: 0.3em;
-}
-.cup.milk {
-  border-radius: 1px;
-  background: #fff;
-  border-color: #153763;
-}
-.cup.milk:before {
-  border-radius: 0;
-  background: #4376b5;
-  border-color: #153763;
-}
-.cup.milk:after {
-  border: 0;
-  top: 0.3em;
-  left: 0;
-  right: 0;
-  width: 100%;
-  height: 0.3em;
-  background: #4887cb;
-}
-
-.cup.blend {
-  background: linear-gradient(#693021 50%, #ffb738 50%);
-}
 .badge,
 .tapName {
   position: absolute;
@@ -448,16 +391,24 @@ time {
   border: 2px solid var(--ink);
   border-radius: 1em;
 }
+/* A thumb that lands on a label may be steering, so the page must not pan. */
 .tapName {
   border-bottom: 0.25em solid var(--swatch);
   font-size: clamp(17px, 1.65vw, 32px);
+  touch-action: none;
 }
-.tapName.selected,
-.tapName:hover {
+.tapName.selected {
   background: var(--cream);
   color: var(--ink);
 }
-#aim {
+@media (hover: hover) {
+  .tapName:hover {
+    background: var(--cream);
+    color: var(--ink);
+  }
+}
+#aim,
+#dest {
   position: absolute;
   width: clamp(29px, 3vw, 60px);
   aspect-ratio: 1.32;
@@ -465,12 +416,20 @@ time {
   background: var(--ink);
   clip-path: polygon(0 0, 50% 14%, 100% 0, 50% 100%);
 }
-#aim:after {
+#aim:after,
+#dest:after {
   content: '';
   position: absolute;
   inset: 12% 13% 17%;
   background: #ffd144;
   clip-path: inherit;
+}
+/* The thing a tap or a click is taking the fuks to, until it is in reach. */
+#dest {
+  width: clamp(23px, 2.4vw, 48px);
+}
+#dest:after {
+  background: var(--cream);
 }
 #call,
 #hint,
@@ -556,6 +515,24 @@ time {
   top: 45%;
   background: #972e2a;
   z-index: 6;
+}
+noscript {
+  position: fixed;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  max-width: 86vw;
+  padding: 0.6em 1em;
+  text-align: center;
+  background: #972e2a;
+  color: var(--cream);
+  font-weight: 700;
+}
+@media (min-aspect-ratio: 1/1) {
+  noscript {
+    left: 71.5%;
+  }
 }
 #hud #meter {
   width: min(72vw, 1250px);
@@ -706,50 +683,162 @@ time {
 }
 #hud:has(#run:not([hidden])) #call,
 #hud:has(#notice:not([hidden])) #hint,
-#hud:has(#meter:not([hidden])) :is(#call, #hint, #notice, #way, #run, #aim, #chain),
+#hud:has(#meter:not([hidden])) :is(#call, #hint, #notice, #way, #run, #aim, #dest, #chain),
 #hud:has(#way:not([hidden])) :is(#hint, #notice) {
   display: none;
 }
 #touch {
   display: none;
 }
+/* One size for both thumbs. The safe-area terms keep the controls clear of
+   a notch and of the home indicator. */
+body.touch {
+  --action: clamp(80px, 22vmin, 100px);
+  --sprint: calc(var(--action) * 0.76);
+  --edge-l: max(4vw, env(safe-area-inset-left));
+  --edge-r: max(4vw, env(safe-area-inset-right));
+  --edge-b: max(3.4vh, 14px, env(safe-area-inset-bottom));
+}
 body.touch #touch {
+  display: block;
+}
+#use,
+#sprint,
+#stickHome {
   position: absolute;
-  display: flex;
-  right: 4vw;
-  bottom: 5vh;
+  bottom: var(--edge-b);
+  border-radius: 50%;
+}
+#use,
+#sprint {
+  touch-action: none;
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    opacity 0.15s,
+    scale 0.08s;
 }
 #use {
-  width: clamp(70px, 9vw, 115px);
-  aspect-ratio: 1;
+  right: var(--edge-r);
+  width: var(--action);
+  height: var(--action);
+  flex-direction: column;
+  gap: 0.2em;
   border: 2px solid var(--gold);
-  border-radius: 50%;
   background: var(--ink);
-  touch-action: none;
-  font-size: 1.15em;
+  font-size: clamp(16px, 4.6vmin, 20px);
 }
-#use:active {
+#use.long {
+  font-size: clamp(13.5px, 3.8vmin, 17px);
+}
+#use > * {
+  pointer-events: none;
+}
+#use small {
+  color: var(--gold);
+  font-size: 0.66em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#use small:empty {
+  display: none;
+}
+#use[data-state='idle'] {
+  opacity: 0.4;
+  border-color: var(--cream);
+}
+#use.pressed,
+#use[data-state='busy'] {
   color: var(--ink);
   background: var(--gold);
+  opacity: 1;
+  scale: 0.94;
 }
-#stick {
-  position: fixed;
-  transform: translate(-50%, -50%);
-  height: 104px;
-  width: 104px;
+#use:is(.pressed, [data-state='busy']) small {
+  color: inherit;
+}
+/* A held chore fills the rim: washing, sweeping, a nap, a toast. */
+#use::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: conic-gradient(var(--mint) calc(var(--done, 0) * 1turn), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  pointer-events: none;
+}
+#sprint {
+  right: calc(var(--edge-r) + var(--action) + 12px);
+  bottom: calc(var(--edge-b) + (var(--action) - var(--sprint)) / 2);
+  width: var(--sprint);
+  height: var(--sprint);
+  border: 2px solid var(--cream);
+  background: var(--ink);
+  font-size: clamp(14px, 4vmin, 17px);
+}
+#touch[data-run='true'] #sprint {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--gold);
+  scale: 0.94;
+}
+@media (orientation: landscape) {
+  #sprint {
+    right: calc(var(--edge-r) + (var(--action) - var(--sprint)) / 2);
+    bottom: calc(var(--edge-b) + var(--action) + 10px);
+  }
+  body.touch #chain {
+    bottom: calc(var(--edge-b) + var(--action) + 10px);
+  }
+}
+#stick,
+#stickHome {
   border: 2px solid var(--cream);
   border-radius: 50%;
-  background: #001e2388;
+  pointer-events: none;
 }
-#stick i {
+#stick {
+  --reach: 60px;
+  position: fixed;
+  transform: translate(-50%, -50%);
+  width: calc(2 * var(--reach));
+  height: calc(2 * var(--reach));
+  background: #001e2388;
+  z-index: 2;
+}
+#stick i,
+#stickHome i {
   display: block;
-  width: 40px;
-  height: 40px;
   position: absolute;
-  top: 30px;
-  left: 30px;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
   background: var(--cream);
   border-radius: 50%;
+}
+/* Where the left thumb goes. The live ring opens wherever it lands. */
+#stickHome {
+  left: var(--edge-l);
+  width: var(--action);
+  height: var(--action);
+  opacity: 0.4;
+}
+#stickHome i {
+  width: 34px;
+  height: 34px;
+  margin: -17px;
+}
+#stick:not([hidden]) + #stickHome {
+  visibility: hidden;
+}
+#touch[data-run='true'] #stick {
+  border-color: var(--gold);
+}
+#touch[data-run='true'] #stick i {
+  background: var(--gold);
 }
 body.touch :is(#meter, #hint, #notice, #way) {
   max-width: 62vw;
@@ -892,6 +981,7 @@ kbd {
 .pageTabs button {
   background: var(--green);
   padding: 0.4em 0.84em;
+  white-space: nowrap;
 }
 .pageTabs .here,
 #closeBook {
@@ -1100,7 +1190,7 @@ kbd {
 }
 @media (max-width: 1000px) {
   #tickets {
-    width: 63%;
+    width: min(63%, 100% - 2 * (var(--pad) + 140px));
     font-size: 16px;
   }
   .ticket {
@@ -1111,16 +1201,13 @@ kbd {
     width: 2.35em;
     height: 2.35em;
   }
-  .ticket .cup {
-    font-size: 0.92em;
-  }
   #pocket,
   #chain {
     font-size: 14px;
     width: 10em;
   }
   #tools button {
-    width: 39px;
+    width: 44px;
     font-size: 18px;
   }
   #call {
@@ -1148,9 +1235,6 @@ kbd {
   .ticket small {
     font-size: 0.87em;
   }
-  .ticket .cup {
-    display: none;
-  }
   .face {
     width: 2.4em;
     height: 2.4em;
@@ -1163,11 +1247,8 @@ kbd {
     grid-template-columns: auto auto;
     gap: 3px 8px;
     width: auto;
-    max-width: 63%;
+    max-width: calc(100% - 142px);
     height: 72px;
-  }
-  #drinks svg {
-    width: 0.9em;
   }
   #mood {
     min-width: 76px;
@@ -1182,7 +1263,7 @@ kbd {
   }
   #chain {
     left: auto;
-    top: 46px;
+    top: 50px;
     bottom: auto;
     right: 0;
     padding: 2px;
@@ -1193,7 +1274,7 @@ kbd {
     top: 4px;
   }
   #tools button {
-    width: 34px;
+    width: 44px;
   }
   #call {
     font-size: 16px;
@@ -1204,8 +1285,8 @@ kbd {
   #way {
     font-size: 17px;
   }
-  .touch :is(#hint, #notice, #way, #meter) {
-    bottom: calc(6vh + 72px);
+  body.touch :is(#hint, #notice, #way, #meter) {
+    bottom: calc(var(--edge-b) + var(--action) + 10px);
     max-width: 91vw;
   }
   #pagina {
@@ -1237,6 +1318,12 @@ kbd {
   .leaves > div + div {
     border: 0;
   }
+  .pageTabs {
+    gap: 0.3em;
+  }
+  .pageTabs button {
+    padding: 0.4em 0.45em;
+  }
   dialog {
     font-size: 16px;
   }
@@ -1246,17 +1333,47 @@ kbd {
   #hud:has(#digits:not([hidden])) #pagina {
     bottom: calc(12vh + 11em);
   }
+  body.touch #digits {
+    bottom: calc(var(--edge-b) + var(--action) + 10px);
+  }
+  body.touch #hud:has(#digits:not([hidden])) #pagina {
+    bottom: calc(var(--edge-b) + var(--action) + 10px + 11em);
+  }
   .tapName {
     font-size: 14px;
   }
 }
+/* Four drinks and the patience bar still fit beside the thumb-sized tools on the narrowest phones. */
+@media (max-width: 350px) and (orientation: portrait) {
+  #pocket {
+    padding: 5px 6px;
+    column-gap: 4px;
+  }
+  .clock {
+    gap: 0.25em;
+  }
+  #pocket time {
+    font-size: 1.3em;
+  }
+  #drinks svg {
+    width: 0.78em;
+  }
+  #mood {
+    min-width: 64px;
+  }
+  #mood span {
+    font-size: 12px;
+  }
+}
+/* A phone held sideways puts its notch on one side and its home bar below. */
 @media (max-height: 540px) and (orientation: landscape) {
   #tools {
+    flex-direction: column;
     top: 4px;
-    right: 5px;
+    right: max(5px, env(safe-area-inset-right));
   }
   #tools button {
-    width: 35px;
+    width: 44px;
     font-size: 17px;
   }
   #pocket,
@@ -1264,22 +1381,20 @@ kbd {
     font-size: 13px;
     width: 9.55em;
     padding: 0.35em 0.44em;
-    left: 5px;
+    left: max(5px, env(safe-area-inset-left));
     top: 4px;
   }
   #chain {
     top: auto;
+    bottom: max(var(--pad), env(safe-area-inset-bottom));
   }
   #tickets {
     font-size: 14px;
-    width: 63%;
+    width: min(63%, 100% - 2 * max(145px, 140px + env(safe-area-inset-left), 140px + env(safe-area-inset-right)));
   }
   .ticket {
     flex-direction: row;
     padding: 0.26em 0.16em 0.5em;
-  }
-  .ticket .cup {
-    display: none;
   }
   .ticket .face {
     width: 2.27em;
@@ -1298,7 +1413,7 @@ kbd {
   #call,
   #meter {
     font-size: 16px;
-    bottom: 3vh;
+    bottom: max(3vh, env(safe-area-inset-bottom));
   }
   #call {
     bottom: auto;
@@ -1313,6 +1428,9 @@ kbd {
     bottom: 6vh;
     font-size: 4.7vh;
     width: 69vw;
+  }
+  body.touch #hud #meter {
+    width: min(69vw, 100vw - 2 * (var(--edge-r) + var(--action) + 8px));
   }
   #power {
     height: 7.8vh;
@@ -1359,8 +1477,10 @@ kbd {
   color: var(--ink);
   font-weight: 750;
 }
-#acknowledge:hover {
-  background: var(--cream);
+@media (hover: hover) {
+  #acknowledge:hover {
+    background: var(--cream);
+  }
 }
 #hud:has(#volume:not([hidden])) ~ #tools {
   display: none;
@@ -1371,6 +1491,9 @@ kbd {
     width: 94vw;
     font-size: clamp(16px, 4.85vw, 36px);
     padding-inline: 0.64em;
+  }
+  body.touch #hud #meter {
+    bottom: max(16vh, 110px, var(--edge-b) + var(--action) + 8px);
   }
   #meter .action {
     font-size: 0.7em;
@@ -1520,9 +1643,6 @@ kbd {
   .ticket {
     flex-direction: row;
     min-width: 22%;
-  }
-  .ticket .cup {
-    display: none;
   }
 }
 .ticket.memory .cup {

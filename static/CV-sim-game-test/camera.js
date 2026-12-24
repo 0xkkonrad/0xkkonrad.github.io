@@ -1,5 +1,6 @@
 import { aimLens, atCamera, firstPerson, focus, moveLens } from './camera.mjs'
 import { clamp } from './map.mjs'
+import { icon } from './icons.mjs'
 
 const css = document.createElement('link')
 css.rel = 'stylesheet'
@@ -18,7 +19,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
     <div id="finderStick" aria-hidden="true"><i></i></div>
     <div class="finderHelp">WASD · Ruch<br>Przeciągnij · Kadr</div>
     <button id="shutter" type="button" aria-label="Zrób zdjęcie" title="Zrób zdjęcie (Spacja)">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h6l3-4h8l3 4h6v17H3z"/><circle cx="16" cy="17" r="6"/></svg>
+      ${icon('camera')}
     </button>
     <div class="zoomDial">
       <button id="zoomOut" type="button" aria-label="Oddal">−</button>

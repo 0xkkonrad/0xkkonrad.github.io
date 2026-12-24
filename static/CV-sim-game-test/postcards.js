@@ -1,10 +1,11 @@
 import { challenge } from './challenge.js'
 import { newNight, track, closeNight, takePhoto, signPage, recordSubjects, points, decimal } from './moments.mjs'
 import { printCard, asFile, canSend, download } from './print.js'
+import { icon as picture } from './icons.mjs'
 
 const arrow = '<svg aria-hidden="true"><use href="#nextIcon"/></svg>'
 const cap = '<img src="./assets/dekiel.svg" alt="">'
-const icon = '<svg aria-hidden="true"><use href="#albumIcon"/></svg>'
+const icon = picture('album')
 const el = (tag, copy) => {
   const item = document.createElement(tag)
   item.textContent = copy
@@ -301,6 +302,13 @@ export function postcards(onChange) {
   tag.hidden = true
   document.getElementById('hud').append(tag)
   let until = 0
+  function notify(n, unlocked) {
+    if (unlocked?.category !== 'Odznaka') return unlocked
+    tag.innerHTML = icon
+    tag.append(unlocked.title)
+    until = n.t + 2.8
+    return unlocked
+  }
   async function show(mode, requested, retake) {
     if (box?.open) return
     const closeLabel =
@@ -350,8 +358,9 @@ export function postcards(onChange) {
     browse(sheet, rolls, requested, retake, store.save)
   }
   return {
+    // Still open until the close event has told the game: a frame may run in between.
     get open() {
-      return !!box?.open
+      return !!box?.isConnected
     },
     start(capture) {
       snapshot = () => {
@@ -366,12 +375,7 @@ export function postcards(onChange) {
       until = 0
     },
     observe(n) {
-      const unlocked = observe(n)
-      if (unlocked?.category === 'Odznaka') {
-        tag.innerHTML = icon
-        tag.append(unlocked.title)
-        until = n.t + 2.8
-      }
+      notify(n, observe(n))
       const hidden = n.t >= until || !!n.eks || !!n.cantus || n.phase !== 'play' || !!n.charge || n.pouring >= 0
       if (tag.hidden !== hidden) tag.hidden = hidden
     },
@@ -383,13 +387,13 @@ export function postcards(onChange) {
     },
     guestbook(n, entry) {
       const page = signPage(roll, n, entry)
-      if (!observe(n, entry.image)) store.save(roll)
+      if (!notify(n, observe(n, entry.image))) store.save(roll)
       return page
     },
     photo(n, image, again, subjects) {
       const card = takePhoto(roll, n, image)
       recordSubjects(n, subjects)
-      observe(n, image)
+      notify(n, observe(n, image))
       store.save(roll)
       show('play', card, again)
     },

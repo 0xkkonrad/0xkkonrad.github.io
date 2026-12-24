@@ -1,5 +1,7 @@
-import { angle, aisleClear, clamp, distance } from './map.mjs'
+import { angle, aisleClear, clamp, distance, stopRadius } from './map.mjs'
 import { choose, nextOpportunity } from './rules.mjs'
+
+const homeWait = 4
 
 // A guest leaves a long table to visit a neighbour. Choose the aisle while the
 // fuks can still change course at one of its ends. The other route stays clear.
@@ -79,17 +81,35 @@ export function updateRoaming(n, dt) {
   // Finishing a delivery ends the outgoing detour. A guest who only
   // started walking on the return trip should still take his full walk.
   const delivered = n.director.deliveredAt > n.director.strollAt && !n.hands.some(Boolean) && Math.abs(n.p.z) < 6.35
-  if (busy || !aisleClear(n, -trip.lane) || delivered) {
+  const across = Math.abs(trip.lane - g.seatX)
+  const total = across + Math.abs(trip.endZ - g.seatZ)
+  const at = (u) => ({
+    x: g.seatX + Math.sign(trip.lane - g.seatX) * Math.min(u, across),
+    z: g.seatZ + Math.sign(trip.endZ - g.seatZ) * Math.max(0, u - across),
+  })
+  // He stops at the rim of glass or beer in his own lane, as the fuks does.
+  const blocked = (u) => {
+    const ahead = at(clamp(u, 0, total))
+    const debris = (o) => distance(ahead, o) < stopRadius && distance(ahead, o) < distance(g, o)
+    return n.shards.some(debris) || n.puddles.some(debris)
+  }
+  const debrisAhead = !trip.returning && blocked(trip.progress + trip.speed * dt)
+  if (busy || !aisleClear(n, -trip.lane) || delivered || debrisAhead) {
     trip.yielding = trip.returning = true
     trip.start = n.t
   }
-  const across = Math.abs(trip.lane - g.seatX)
-  const total = across + Math.abs(trip.endZ - g.seatZ)
   const speed = trip.yielding ? 2.1 : trip.speed
+  // On the way home he waits there for a cleanup, then steps over it to reach his chair.
+  if (trip.returning && n.t >= trip.start && blocked(trip.progress - speed * dt)) {
+    trip.waitFrom ??= n.t
+    if (n.t - trip.waitFrom < homeWait) {
+      g.walkSpeed = 0
+      return
+    }
+  }
   const step = n.t < trip.start ? 0 : (trip.returning ? -1 : 1) * speed * dt
   const next = clamp(trip.progress + step, 0, total)
-  const x = g.seatX + Math.sign(trip.lane - g.seatX) * Math.min(next, across)
-  const z = g.seatZ + Math.sign(trip.endZ - g.seatZ) * Math.max(0, next - across)
+  const { x, z } = at(next)
   const near = Math.hypot(n.p.x - x, n.p.z - z)
   if (!trip.returning && near < 0.9 && near < distance(n.p, g)) {
     trip.returning = true

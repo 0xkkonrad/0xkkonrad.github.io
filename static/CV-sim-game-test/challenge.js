@@ -10,6 +10,7 @@ import {
   freeDare,
   invitationFor,
   dailyDare,
+  dayInWarsaw,
   startDare,
   stepDare,
 } from './challenge.mjs'
@@ -17,19 +18,31 @@ import { guestbookDares } from './guestbook.mjs'
 
 const $ = (id) => document.getElementById(id)
 const dailyKey = 'czarny-konwent.daily.v1'
-let play, box, tag, last, message
-function readDaily() {
-  const d = dailyDare()
+let play, box, tag, last, message, began, kept
+let dated = ''
+function stored() {
   try {
-    const saved = decodeDare(localStorage.getItem(dailyKey))
-    if (saved?.day === d.day) return saved
-  } catch {}
+    return decodeDare(localStorage.getItem(dailyKey))
+  } catch {
+    return null
+  }
+}
+// The tab keeps its own copy for when the browser refuses to store one.
+function readDaily() {
+  let d = dailyDare()
+  for (const saved of [stored(), kept]) if (saved?.day === d.day && saved.best >= d.best) d = saved
   return d
 }
+// Only today's result is kept. A run that began on its dare's day and passed Warsaw midnight says whose day it was.
 function rememberDaily(d) {
+  const today = dayInWarsaw()
+  if (d.day === began && today > began) dated = ' · ' + date(d.day)
+  if (d.day !== today) return
+  if (kept?.day !== today || kept.best < d.best) kept = d
   try {
-    const previous = readDaily()
-    if (previous.day === d.day && previous.best < d.best) localStorage.setItem(dailyKey, encodeDare(d))
+    const saved = stored()
+    if (saved?.day === today && saved.best >= d.best) return
+    localStorage.setItem(dailyKey, encodeDare(d))
   } catch {
     message = 'Wynik dnia tylko w tej karcie.'
   }
@@ -50,10 +63,11 @@ function describe(d) {
   return 'Za moich czasów ten wynik dało się pobić jedną ręką!'
 }
 const target = (d) => [challengeTarget(d), deadline(d)].join(' ').trim()
-function title(d) {
-  const date = String(d.day)
-  return d.day ? 'Knajpa dnia · ' + date.slice(6) + '.' + date.slice(4, 6) + '.' + date.slice(0, 4) : 'Zagraj mój wieczór'
+function date(day) {
+  const d = String(day)
+  return d.slice(6) + '.' + d.slice(4, 6) + '.' + d.slice(0, 4)
 }
+const title = (d) => (d.day ? 'Knajpa dnia · ' + date(d.day) : 'Zagraj mój wieczór')
 function dialog(label, html) {
   box?.close()
   const panel = document.createElement('dialog')
@@ -207,7 +221,8 @@ export const challenge = {
   },
   start(n, d) {
     last = -1
-    message = ''
+    message = dated = ''
+    began = dayInWarsaw()
     startDare(n, d)
     tag.hidden = !n.challenge
     tag.textContent = challengeProgress(n)
@@ -258,7 +273,7 @@ export const challenge = {
     again.onclick = () => launch(next)
     container.innerHTML =
       '<strong></strong><button id="replyDare">Odpowiedz</button><button id="freshDare">Inny wieczór</button>'
-    container.querySelector('strong').textContent = message || result?.title || seedCode(next.seed)
+    container.querySelector('strong').textContent = (message || result?.title || seedCode(next.seed)) + dated
     $('replyDare').hidden = !result
     $('replyDare').onclick = () => shareDare(result)
     $('freshDare').onclick = () => launch()

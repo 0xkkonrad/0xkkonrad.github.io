@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./menu.css" />
     <link rel="stylesheet" href="./recipes.css" />
+    <link rel="stylesheet" href="./icons.css" />
     <link rel="stylesheet" href="./rush.css" />
     <link rel="stylesheet" href="./verse.css" />
     <link rel="stylesheet" href="./summons.css" />
@@ -24,23 +25,10 @@
         <path d="M5 10h14m-7 0V2" />
         <path d="M5 10V9a7 7 0 0 1 7-7v8Z" fill="currentColor" />
       </symbol>
-      <symbol id="beer" viewBox="0 0 24 24">
-        <path d="M3 4h13v15l-2 2H5l-2-2ZM3 8h13m0 1h4l2 2v4l-2 2h-4M7.5 11v6m4-6v6" />
-      </symbol>
       <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM7 9v6m10-6v6m4-9v12" /></symbol>
       <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM7 9v6m10-5 5 5m0-5-5 5" /></symbol>
       <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 3l6 6m6 6 6 6" /></symbol>
       <symbol id="bars" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3" /></symbol>
-      <symbol id="bookIcon" viewBox="0 0 24 24">
-        <path d="M2 4h5l5 3 5-3h5v14h-5l-5 3-5-3H2zM12 7v14M6 9v5m12-5v5" />
-      </symbol>
-      <symbol id="keysIcon" viewBox="0 0 24 24">
-        <path d="M2 7l2-2h16l2 2v10l-2 2H4l-2-2ZM6 9v2m4-2v2m4-2v2m4-2v2M8 15h8" />
-      </symbol>
-      <symbol id="albumIcon" viewBox="0 0 24 24">
-        <path d="M3 2h18v20H3zM3 16h18M3 14l6-6 8 8m-3-3 3-3 4 4" />
-        <path fill="currentColor" stroke="none" d="m16 4 2 2-2 2-2-2z"/>
-      </symbol>
       <symbol id="nextIcon" viewBox="0 0 24 24"><path d="M2 12h20m-7-7 7 7-7 7M10 8l4 4-4 4" /></symbol>
     </svg>
     <canvas id="world" aria-hidden="true"></canvas>
@@ -55,16 +43,16 @@
               Graj<svg><use href="#nextIcon" /></svg>
             </button>
             <button id="challenge">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v8l-5 5-5-5ZM7 6H2v3l4 4m11-7h5v3l-4 4M12 8v3m0 5v5m-5 0h10"/></svg>Wyzwania
+              <img class="icon" src="./assets/icons/trophy.webp" alt="" draggable="false" />Wyzwania
             </button>
             <button id="tips">
-              <svg><use href="#bookIcon" /></svg>Poradnik
+              <img class="icon" src="./assets/icons/guidebook.webp" alt="" draggable="false" />Poradnik
             </button>
             <button id="rules">
-              <svg><use href="#keysIcon" /></svg>Sterowanie
+              <img class="icon" src="./assets/icons/keys.webp" alt="" draggable="false" />Sterowanie
             </button>
             <button id="album">
-              <svg><use href="#albumIcon" /></svg>Pocztówki
+              <img class="icon" src="./assets/icons/album.webp" alt="" draggable="false" />Pocztówki
             </button>
           </nav>
         </div>
@@ -118,6 +106,7 @@
           </div>
         </section>
         <div id="aim" hidden></div>
+        <div id="dest" hidden></div>
         <div id="meter" hidden>
           <div class="action"><span id="doing"></span><span id="headHint" hidden></span></div>
           <div id="power"><i id="otherZone" hidden></i><i id="zone"></i> <i id="foamMark" hidden></i><b id="needle"></b></div>
@@ -129,7 +118,9 @@
         <div id="notice" role="status"></div>
         <div id="touch">
           <div id="stick" hidden><i></i></div>
-          <button id="use">Użyj</button>
+          <div id="stickHome" aria-hidden="true"><i></i></div>
+          <button id="sprint">Bieg</button>
+          <button id="use" data-state="idle" aria-label="Nic w zasięgu"><b></b><small></small></button>
         </div>
       </section>
       <section id="summons" hidden>

@@ -1,13 +1,16 @@
 import { recipes, drinks, recipeHint, prepPlan } from './service.mjs'
 import { atCounter, clamp, stations } from './map.mjs'
+import { icon, iconFile, iconNames } from './icons.mjs'
+import { fitTags, syrupAtCounter } from './tags.mjs'
 
 const $ = (id) => document.getElementById(id)
 const words = (el, text) => {
   if (el.textContent !== text) el.textContent = text
 }
-function cup(d) {
-  return '<span class="cup ' + d.id + '" style="--drink:' + d.rim + '"><i></i></span>'
-}
+// Fetch every picture before the first ticket or tap tag needs it.
+for (const name of iconNames) new Image().src = iconFile(name)
+// recipes.css stacks a narrow ticket by the drink named here.
+const cup = (d) => icon(d.id, 'cup ' + d.id)
 // Where a guest's portrait sits on the shared sheet of faces.
 export const faceAt = (g) => (g.model % 5) * 25 + '% ' + (Math.floor(g.model / 5) * 100) / 3 + '%'
 function portrait(g) {
@@ -32,6 +35,8 @@ new ResizeObserver(() => {
   ticketBottom = row.getBoundingClientRect().bottom
 }).observe(row)
 const safeTop = () => Math.max(ticketBottom + 6, innerHeight <= 500 ? 70 : 102)
+// A pill stands on its point over a guest: a drink of 2em in 0.2em of padding and a 2px border (icons.css).
+const pillHeight = () => 2.4 * clamp(innerWidth * 0.0152, 18, 30) + 4
 const nap = document.createElement('span')
 nap.className = 'state sleepy nap'
 nap.innerHTML = '<b>Zzz</b>'
@@ -128,7 +133,8 @@ for (const tap of [...drinks, stations.sink]) {
   el.type = 'button'
   el.className = 'tapName'
   el.dataset.recipe = tap.id || 'sink'
-  el.textContent = tap.id === 'berry' ? 'Sok' : tap.label || 'Zlew'
+  const syrup = tap.id === 'berry'
+  el.innerHTML = icon(syrup ? 'syrup' : tap.id || 'sink') + (syrup ? 'Sok' : tap.label || 'Zlew')
   el.style.setProperty('--swatch', tap.rim || '#b7e5df')
   el.hidden = true
   $('tags').append(el)
@@ -136,6 +142,37 @@ for (const tap of [...drinks, stations.sink]) {
 }
 export function stationFor(button) {
   return recipes[button.dataset.recipe] || stations.sink
+}
+// On a short landscape screen the taps stand too close together: only the tap in use shows its picture.
+const tight = matchMedia('(max-height: 540px) and (orientation: landscape)')
+// How far each tag reaches to the left and right of its tap, with its picture and without. The tags scale with the
+// window, so a new size measures them again.
+let reach = null
+const forget = () => (reach = null)
+addEventListener('resize', forget)
+document.fonts.ready.then(forget)
+function measure() {
+  const all = [...tags.values()]
+  const read = (bare) => {
+    for (const el of all) {
+      el.hidden = false
+      el.classList.toggle('bare', bare)
+    }
+    return all.map((el) => {
+      const box = el.getBoundingClientRect()
+      const picture = el.firstElementChild.getBoundingClientRect()
+      const middle = (box.left + box.right) / 2
+      const shown = picture.width ? picture : box
+      return box.width && [middle - Math.min(box.left, shown.left), Math.max(box.right, shown.right) - middle]
+    })
+  }
+  const before = all.map((el) => el.classList.contains('bare'))
+  const wide = read(false),
+    bare = read(true)
+  for (const [i, el] of all.entries()) el.classList.toggle('bare', before[i])
+  // Nothing has a size while the HUD is not laid out. Try again on the next frame.
+  if (!bare.every(Boolean)) return null
+  return new Map(all.map((el, i) => [el, { wide: wide[i], bare: bare[i] }]))
 }
 let previousCombo = -1,
   lastAnnouncement
@@ -258,7 +295,7 @@ export function orders(n, room, aim) {
       o.soberOnly ||
       !!n.eks ||
       !point ||
-      (point.y * innerHeight) / 100 < safeTop() + 46 ||
+      (point.y * innerHeight) / 100 < safeTop() + pillHeight() ||
       n.t < 0.5 ||
       selected ||
       (g.until > n.t && g.id === n.lastCall) ||
@@ -267,24 +304,34 @@ export function orders(n, room, aim) {
   }
   showSinger(n, room)
   const available = n.taps
+  const atBar = !n.eks && n.p.z > 5.85 && n.pouring < 0
+  if (atBar) reach ??= measure()
+  const row = []
   for (const [tap, el] of tags) {
-    const show = !n.eks && n.p.z > 5.85 && n.pouring < 0 && (tap === stations.sink || available.includes(tap))
+    const show = atBar && (tap === stations.sink || available.includes(tap))
     const syrup = tap.id === 'berry'
     const pos = show && room.project({ x: tap.x + (syrup ? 0.18 : 0), z: 10.18 }, 1.06)
     const top = innerWidth <= 620 ? 110 : innerHeight <= 500 ? 48 : 68
-    el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top
-    // Don't pull a clipped syrup tag inwards over the rightmost mug.
-    const margin = (!syrup && tap.label?.length > 6 ? 3900 : 2400) / innerWidth
-    if (syrup && atCounter(n.p) && pos?.x > 100 - margin) el.hidden = true
-    if (!el.hidden) {
-      at(el, { x: clamp(pos.x, margin, 100 - margin), y: pos.y })
-      el.classList.toggle('selected', aim?.obj === tap)
-      if (syrup)
-        el.classList.toggle(
-          'needed',
-          plan.some((r) => !r.ready && r.hand >= 0),
-        )
-    }
+    const x = pos && (pos.x * innerWidth) / 100
+    const aimed = aim?.obj === tap
+    const form = reach?.get(el) || { wide: [0, 0], bare: [0, 0] }
+    const edge = syrup && pos && atCounter(n.p) ? syrupAtCounter(x, innerWidth, form.wide[1]) : ''
+    const plain = (tight.matches && !aimed) || edge === 'plain'
+    el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top || edge === 'hidden'
+    // Away from short screens a tag without a picture had no room for it a frame ago.
+    const was = !tight.matches && el.classList.contains('bare')
+    if (!el.hidden) row.push({ el, tap, x, y: pos.y, ...form, aimed, plain, was })
+  }
+  for (const [i, { x, bare }] of fitTags(row, innerWidth).entries()) {
+    const { el, tap, y, aimed } = row[i]
+    at(el, { x: (x * 100) / innerWidth, y })
+    el.classList.toggle('bare', bare)
+    el.classList.toggle('selected', aimed)
+    if (tap.id === 'berry')
+      el.classList.toggle(
+        'needed',
+        plan.some((r) => !r.ready && r.hand >= 0),
+      )
   }
 }
 

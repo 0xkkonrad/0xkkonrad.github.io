@@ -1,0 +1,220 @@
+/* Art deco pictures (icons.mjs). They are opaque paintings, not strokes: nothing here can recolour them. */
+.icon {
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+}
+
+/* The pill over a guest has the hall to itself, so its drink is the largest. */
+.badge {
+  padding: 0.2em 0.4em;
+}
+.badge .cup {
+  width: 2em;
+  height: 2em;
+}
+
+/* Mugs drunk: one mug and a count. Five painted mugs do not fit next to the clock at a size that still reads. The
+   count and the bar under it take the colour of the level of impairment, which a picture cannot. */
+.clock,
+#drinks {
+  min-width: 0;
+}
+#drinks {
+  align-items: center;
+  gap: 0.1em;
+}
+#drinks .icon {
+  width: max(22px, 1.5em);
+  height: max(22px, 1.5em);
+}
+#drinks b {
+  font-size: 1.2em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#drinks:not(:empty)::after {
+  width: 100%;
+}
+
+/* Tap tags. orders.js marks a tag `bare` when its picture would leave the screen or touch the next tag. */
+.tapName {
+  gap: 0.32em;
+}
+.tapName .icon {
+  width: max(28px, 1.5em);
+  height: max(28px, 1.5em);
+  margin-left: -0.2em;
+}
+.tapName.bare .icon {
+  display: none;
+}
+@media (min-width: 1001px) {
+  /* The taps stand as far apart as the screen is high. On a wide and short window the pictured tags follow that. */
+  .tapName {
+    font-size: clamp(17px, min(1.65vw, 3vh), 32px);
+  }
+  .tapName .icon {
+    width: 1.75em;
+    height: 1.75em;
+  }
+}
+
+/* Tickets. Next to the name there is room for the drink on a wide window with up to four orders. */
+.ticket .cup {
+  width: 1.85em;
+  height: 1.85em;
+}
+@media (min-width: 1200px) and (min-height: 541px) {
+  #tickets:not(:has(> :nth-child(5))) .ticket {
+    max-width: 25%;
+  }
+  #tickets:not(:has(> :nth-child(5))) .cup {
+    width: 2.2em;
+    height: 2.2em;
+  }
+}
+/* Everywhere else the drink joins the face, which costs the name and the recipe no width. A ticket that reads sideways
+   keeps it under the face. */
+@media (min-width: 741px) and (max-width: 1000px), (max-height: 540px) and (orientation: landscape) {
+  #tickets:not(:has(> :nth-child(5))) .ticket {
+    display: grid;
+    grid-template: 'face name' 'cup steps' 'cup seal' / auto minmax(0, 1fr);
+    place-items: center;
+    gap: 0 0.3em;
+  }
+  #tickets:not(:has(> :nth-child(5))) .ticket > div {
+    display: contents;
+  }
+  #tickets:not(:has(> :nth-child(5))) .face {
+    grid-area: face;
+  }
+  #tickets:not(:has(> :nth-child(5))) .cup {
+    grid-area: cup;
+    width: 2.2em;
+    height: 2.2em;
+    margin-top: 0.1em;
+  }
+  #tickets:not(:has(> :nth-child(5))) strong {
+    grid-area: name;
+  }
+  #tickets:not(:has(> :nth-child(5))) small,
+  #tickets:not(:has(> :nth-child(5))) .ticket:has(small:empty) .zeroSeal {
+    grid-area: steps;
+  }
+  #tickets:not(:has(> :nth-child(5))) .zeroSeal {
+    grid-area: seal;
+  }
+  #tickets:not(:has(> :nth-child(5))) .ticket:not(:has(small:not(:empty), .zeroSeal)) strong,
+  #tickets:not(:has(> :nth-child(5))) .memory .face {
+    grid-row: 1 / -1;
+  }
+  #tickets:not(:has(> :nth-child(5))) .selected::after {
+    left: calc(50% - 10px);
+  }
+}
+/* Five or six tickets read sideways too. On a narrow window the recipe may wrap beside the drink: it has two lines of
+   room there. Only a sideways tablet keeps its six tickets single-column (recipes.css) and without the drink. */
+@media (min-width: 806px), (max-width: 714px), (min-height: 541px) {
+  #tickets:has(> :nth-child(5)) .ticket {
+    display: grid;
+    grid-template: 'face name' 'cup steps' 'cup seal' / auto minmax(0, 1fr);
+    place-items: center;
+    gap: 0 0.34em;
+  }
+  #tickets:has(> :nth-child(5)) .ticket > div {
+    display: contents;
+  }
+  #tickets:has(> :nth-child(5)) .face {
+    grid-area: face;
+  }
+  #tickets:has(> :nth-child(5)) .cup {
+    grid-area: cup;
+    width: 1.75em;
+    height: 1.75em;
+    margin-top: 0.1em;
+  }
+  #tickets:has(> :nth-child(5)) strong {
+    grid-area: name;
+  }
+  #tickets:has(> :nth-child(5)) .ticket small,
+  #tickets:has(> :nth-child(5)) .ticket:has(small:empty) .zeroSeal {
+    grid-area: steps;
+  }
+  #tickets:has(> :nth-child(5)) .zeroSeal {
+    grid-area: seal;
+  }
+  #tickets:has(> :nth-child(5)) .ticket:not(:has(small:not(:empty), .zeroSeal)) strong,
+  #tickets:has(> :nth-child(5)) .memory .face {
+    grid-row: 1 / -1;
+  }
+  #tickets:has(> :nth-child(5)) .selected::after {
+    left: calc(50% - 10px);
+  }
+}
+@media (max-width: 1100px) and (min-width: 806px), (max-width: 714px), (max-width: 1100px) and (min-height: 541px) {
+  #tickets:has(> :nth-child(5)) .ticket {
+    gap: 0.3em 0.27em;
+  }
+  #tickets:has(> :nth-child(5)) .cup {
+    width: 2em;
+    height: 2em;
+    margin-top: 0;
+  }
+}
+@media (min-width: 715px) and (max-width: 805px) and (max-height: 540px) {
+  #tickets:has(> :nth-child(5)) .cup {
+    display: none;
+  }
+}
+/* Six tickets on a narrow sideways strip, a notch included, put the name under the face (recipes.css), without the
+   drink. */
+@media (min-width: 715px) and (max-height: 540px) {
+  @container tickets (max-width: 617px) {
+    #tickets:has(> :nth-child(6)) .ticket {
+      grid-template: none / minmax(0, 1fr);
+    }
+    #tickets:has(> :nth-child(6)) .ticket :is(.face, strong, small, .zeroSeal),
+    #tickets:has(> :nth-child(6)) .ticket:not(:has(small:not(:empty), .zeroSeal)) strong,
+    #tickets:has(> :nth-child(6)) .memory .face {
+      grid-area: auto;
+    }
+    #tickets:has(> :nth-child(6)) .cup {
+      display: none;
+    }
+  }
+}
+/* A stacked ticket keeps the drink next to the face: every ticket on an upright phone, and a raspberry or foam order
+   wherever recipes.css stacks it. */
+@media (max-width: 740px) and (orientation: portrait) {
+  #tickets:not(:has(> :nth-child(5))) .ticket {
+    flex-flow: row wrap;
+    gap: 0.24em 0.2em;
+  }
+  #tickets:not(:has(> :nth-child(5))) .ticket > div {
+    display: contents;
+  }
+  #tickets:not(:has(> :nth-child(5))) strong {
+    flex: 0 0 100%;
+  }
+  #tickets:not(:has(> :nth-child(5))) .cup {
+    width: 2.3em;
+    height: 2.3em;
+  }
+}
+@media (min-width: 741px) and (max-width: 800px), (max-height: 500px) and (max-width: 725px) {
+  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .milkBerry, .berry), .wants-foam) {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 0.24em 0.2em;
+  }
+  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .milkBerry, .berry), .wants-foam) > div {
+    display: contents;
+  }
+  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .milkBerry, .berry), .wants-foam) strong {
+    flex: 0 0 100%;
+  }
+}

@@ -102,28 +102,40 @@ const lessons = {
   tap: [
     'Tylko powoli. Piwa też trochę nalej.',
     'Jasne · Trzymaj E, puść na zielonym',
-    'Jasne · Trzymaj „Użyj”, puść na zielonym',
+    'Jasne · Trzymaj „Nalej”, puść na zielonym',
   ],
-  run: ['No, teraz do wąsacza.', 'Shift na prostej · Zwolnij przed zakrętem', 'Biegnij prosto · Zwolnij przed zakrętem'],
-  pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Podaj · Trzymaj E, puść na zielonym', 'Trzymaj „Użyj”, puść na zielonym'],
+  run: [
+    'No, teraz do wąsacza.',
+    'Shift na prostej · Zwolnij przed zakrętem',
+    'Trzymaj „Bieg” na prostej · Puść przed zakrętem',
+  ],
+  pass: [
+    'Ostrożnie. To jego lepsza kamizelka.',
+    'Podaj · Trzymaj E, puść na zielonym',
+    'Trzymaj „Podaj”, puść na zielonym',
+  ],
   served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],
   storage: ['Możesz sobie nalać na zapas.', 'Blat przy soku · Cztery miejsca'],
   wash: [
     'Nie biegaj z każdym z osobna.',
     'Zbierz do czterech · Przy zlewie przytrzymaj E',
-    'Zbierz do czterech · Przy zlewie przytrzymaj „Użyj”',
+    'Zbierz do czterech · Przy zlewie przytrzymaj „Umyj”',
   ],
   catch: ['Łap, fuksie!', 'Wbiegnij w błękitne koło'],
   camera: [
     'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
     'Weź aparat przy fortepianie · E lub klik',
-    'Aparat przy fortepianie · Stuknij „Użyj”',
+    'Aparat przy fortepianie · Stuknij „Weź”',
   ],
   berry: ['Raz przyniosłem sok osobno. Do dziś za mną wołają „Kompot”!', 'Dolej sok do tego samego kufla'],
   dizzy: ['Fuksie, popatrz na mnie. Na tego pośrodku.', 'Kanapa w sali klubowej · Drzemka 10 s'],
-  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Toast · Przytrzymaj E', 'Toast · Przytrzymaj „Użyj”'],
+  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Toast · Przytrzymaj E', 'Przytrzymaj „Toast”'],
   chain: ['Dawaj następny, póki klaszczą.', 'Dwa podania w 9 sekund dają premię'],
-  sweep: ['Fuksie, miotła!', 'Przytrzymaj E przy szkle · Odzyskasz kufel', 'Przytrzymaj „Użyj” przy szkle · Odzyskasz kufel'],
+  sweep: [
+    'Fuksie, miotła!',
+    'Przytrzymaj E przy szkle · Odzyskasz kufel',
+    'Przytrzymaj „Zamieć” przy szkle · Odzyskasz kufel',
+  ],
   foam: ['Ten to akurat ma wymagania co do piany.', 'Traf w ★ po premię'],
   song: ['Słyszysz? Ktoś ma ochotę zaśpiewać.', 'Podejdź do niego · Poda Ci pieśń'],
 }
@@ -179,11 +191,14 @@ export function mentor(n, touch, aim) {
     return hide()
   if (n.t < nextTip && (!current || n.t > current.until)) return hide()
   const step = tip(n, aim)
-  if (!step || (step !== current?.id && (learned.has(step) || n.t < nextTip))) return hide()
+  // Running on touch moved from the stick to its own button. Whoever
+  // learned the old way hears the lesson once more.
+  const lesson = touch && step === 'run' ? 'bieg' : step
+  if (!step || (step !== current?.id && (learned.has(lesson) || n.t < nextTip))) return hide()
   const [text, keyboard, mobile] = lessons[step]
   if (current?.id !== step) {
     current = { id: step, until: n.t + (n.served === 0 ? 8 : 5) }
-    learned.add(step)
+    learned.add(lesson)
     save()
     if (n.served) nextTip = n.t + 15
     card.dataset.step = step

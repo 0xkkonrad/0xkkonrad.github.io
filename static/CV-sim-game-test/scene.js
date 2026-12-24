@@ -176,7 +176,7 @@ export function createScene(canvas) {
     // Resize the buffer once. setPixelRatio also reallocates the old viewport.
     renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
   }
-  function frame(dt, state, cursor, lens = null) {
+  function frame(dt, state, cursor, lens = null, trip = null) {
     lastState = state
     lastLens = lens
     // Lower resolution promptly on sustained slow frames. Wait for a long
@@ -293,7 +293,7 @@ export function createScene(canvas) {
     runner(state, !!p && shown(state.helper), dt, reduced)
     if (state) state.hover = cursor ? pick(state, cursor) : null
     const aim = lens ? null : state?.aim
-    if (!lens) guide(state, aim)
+    if (!lens) guide(state, aim, trip)
     glasses(state, reduced)
     if (!lens) bursts(state, players, reduced, movement)
     const nightfall = state ? smooth(state.ambience || 0) : 0
@@ -401,7 +401,7 @@ export function createScene(canvas) {
     const r = Math.max(26, Math.min(innerHeight * 0.091, innerWidth * 0.105))
     for (const g of n.people) if (n.visible.has(g.id)) test(g, 1.29 + (g.stand ? 0.31 : 0), r)
     for (const obj of n.taps) test(obj, obj.y, r * 0.89)
-    if (n.p.z > 7.3 && n.p.x < -0.8) {
+    if (n.p.z > 6.7) {
       // Pick the entire pad, including its nameplate. A fixed pixel
       // radius would merge near and far cells on a narrow phone or zoom.
       pointerNdc.set((cursor.x / innerWidth) * 2 - 1, 1 - (cursor.y / innerHeight) * 2)
@@ -434,6 +434,15 @@ export function createScene(canvas) {
     if (n.hands.some(Boolean) || n.dirty || n.toastTarget === n.helper) test(n.helper, 1.24, r * 0.85)
     for (const item of n.loose) test(item, item.y + 0.18, r * 0.56)
     return selected
+  }
+  // Where the pointer lands on the floor, for walking to that spot.
+  function floorPoint(cursor) {
+    pointerNdc.set((cursor.x / innerWidth) * 2 - 1, 1 - (cursor.y / innerHeight) * 2)
+    pointerRay.setFromCamera(pointerNdc, camera)
+    const { origin, direction } = pointerRay.ray
+    if (direction.y > -0.05) return null
+    const d = -origin.y / direction.y
+    return { x: origin.x + d * direction.x, z: origin.z + d * direction.z }
   }
   function aimPoint(aim) {
     if (!aim) return null
@@ -468,5 +477,5 @@ export function createScene(canvas) {
     resize()
     frame(0, lastState, null, lastLens)
   })
-  return { frame, screenPoint, aimPoint, pick, project, snapshot, lookTo }
+  return { frame, screenPoint, aimPoint, floorPoint, pick, project, snapshot, lookTo }
 }

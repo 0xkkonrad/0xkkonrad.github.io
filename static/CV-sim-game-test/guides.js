@@ -99,15 +99,27 @@ export function guides(scene, reduced) {
     paint(0xff9f48),
     poolCapacity + inventory,
   )
-  for (const m of [ping, hazard, shelf]) {
+  const spot = new T.InstancedMesh(new T.RingGeometry(0.78, 1, 36), paint(0xfff4c8), 3)
+  for (const m of [ping, hazard, shelf, spot]) {
     m.frustumCulled = false
     scene.add(m)
   }
+  // A ring sits around the chair, on the bar or the counter, or on the floor.
+  const isPerson = (type) => ['person', 'helper', 'toast', 'singer'].includes(type)
+  const level = (type, obj) =>
+    isPerson(type)
+      ? 0.981
+      : type === 'tap' || type === 'sink'
+        ? 1.09
+        : ['loose', 'empty', 'catch', 'slot'].includes(type)
+          ? obj.y + 0.02
+          : 0.08
+  const girth = (type) => (type === 'slot' ? 0.44 : type === 'tap' ? 0.446 : isPerson(type) ? 0.615 : 0.53)
   let lastPool, lastGlass
-  return (n, aim) => {
+  return (n, aim, trip) => {
     labels(n, aim)
     ring.visible = false
-    ping.count = trail.count = arrows.count = shelf.count = 0
+    ping.count = trail.count = arrows.count = shelf.count = spot.count = 0
     hazard.visible = !!n
     if (
       n &&
@@ -123,6 +135,19 @@ export function guides(scene, reduced) {
     if (!n || n.phase !== 'play' || n.drinking || n.pouring >= 0) return
     const t = reduced ? 0 : n.t
     const { p } = n
+    if (trip?.phase === 'go') {
+      // Where a tap or a click is taking the fuks: the spot he will stop
+      // on, closing in, and the thing he will use once he stands there.
+      const { goal, obj, type } = trip
+      const size = obj ? 0.2 : 0.27
+      mark(spot, goal.x, 0.052, goal.z, 0, size)
+      mark(spot, goal.x, 0.051, goal.z, 0, size + (reduced ? 0.2 : 0.44 * (1 - ((n.t * 1.7) % 1))))
+      if (obj && aim?.obj !== obj) {
+        const z = obj.z + (type === 'guestbook' ? 0.95 : 0)
+        mark(spot, obj.x, level(type, obj), z, 0, girth(type) * 1.1 + 0.03 * Math.sin(t * 6))
+      }
+      spot.instanceMatrix.needsUpdate = true
+    }
     // Repeat the tap colours under parked drinks, especially the blue
     // of 0,0%. Keep a separate outer ring for the current action.
     if (p.z > 5.85 && p.x < 0) {
@@ -196,24 +221,13 @@ export function guides(scene, reduced) {
     if (!aim && !toTap && !caller) return
     const obj = caller || aim?.obj || stations.tap
     const type = caller ? 'singer' : aim?.type || 'tap'
-    const person = ['person', 'helper', 'toast', 'singer'].includes(type)
     const shot = n.shot
     const tint = shot ? (shot.error > shot.width ? 0xff5232 : shot.error >= -shot.width ? 0x71ffab : 0xffdb71) : 0xffdc78
     ring.visible = true
     // Draw the catch circle just around the chair, or directly on the counter.
     glint.color.setHex(type === 'slot' ? (obj.m ? 0x75eeff : 0xfff4c8) : tint)
-    ring.position.set(
-      obj.x,
-      person
-        ? 0.981
-        : type === 'tap' || type === 'sink'
-          ? 1.09
-          : ['loose', 'empty', 'catch', 'slot'].includes(type)
-            ? obj.y + 0.02
-            : 0.08,
-      obj.z + (type === 'guestbook' ? 0.95 : 0),
-    )
-    ring.scale.setScalar((type === 'slot' ? 0.44 : type === 'tap' ? 0.446 : person ? 0.615 : 0.53) + 0.027 * Math.sin(t * 6))
+    ring.position.set(obj.x, level(type, obj), obj.z + (type === 'guestbook' ? 0.95 : 0))
+    ring.scale.setScalar(girth(type) + 0.027 * Math.sin(t * 6))
     if (n.charge) {
       passOrigin(origin, p)
       const size = distance(p, obj)

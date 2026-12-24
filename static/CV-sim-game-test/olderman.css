@@ -58,7 +58,11 @@
     sans-serif;
   color: var(--cream);
 }
-#skipMentor:hover,
+@media (hover: hover) {
+  #skipMentor:hover {
+    color: var(--aqua);
+  }
+}
 #skipMentor:focus-visible {
   color: var(--aqua);
 }
@@ -128,7 +132,7 @@ svg.elder {
   }
   .touch #olderman {
     width: 95vw;
-    bottom: calc(5vh + 77px);
+    bottom: calc(var(--edge-b) + var(--action) + 8px);
   }
   #hud.barAdvice #olderman {
     top: 180px;

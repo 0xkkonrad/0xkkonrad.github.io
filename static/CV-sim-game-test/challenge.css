@@ -66,11 +66,13 @@
   color: var(--ink);
   width: 100%;
 }
-#challengePanel button:hover:not(#leaveDare),
-#postcards #offerDare:hover,
-#rematch button:hover {
-  background: var(--cream);
-  color: var(--ink);
+@media (hover: hover) {
+  #challengePanel button:hover:not(#leaveDare),
+  #postcards #offerDare:hover,
+  #rematch button:hover {
+    background: var(--cream);
+    color: var(--ink);
+  }
 }
 #challengePanel button:focus-visible {
   outline-color: var(--aqua);

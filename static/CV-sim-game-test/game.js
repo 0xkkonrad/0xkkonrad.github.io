@@ -7,6 +7,7 @@ import { challenge } from './challenge.js'
 import { createGuestbook } from './guestbook.js'
 import { createCamera } from './camera.js'
 import { postcards, renderEnding } from './postcards.js'
+import { points } from './moments.mjs'
 import { mentor } from './olderman.js'
 import { rush } from './rush.js'
 import { showGuide } from './guidebook.js'
@@ -14,11 +15,15 @@ import { rituals, ritualKey } from './rituals.js'
 import { consult } from './pagina.mjs'
 import { createScene } from './scene.js'
 import { Night } from './night.mjs'
-import { acrossWall, atCounter, clamp, angle, target } from './map.mjs'
+import { acrossWall, atCounter, clamp, angle, distance, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
 import { recipes, slotHint, syrupHint } from './service.mjs'
 import { arriving, herald, leadPace, onStage, typedAhead } from './staging.mjs'
+import { actionFor, timed } from './action.mjs'
+import { createStick, isTap, moveStick, outside, resting, stickRadius } from './stick.mjs'
+import { begin, halt, steer, within } from './route.mjs'
+import { icon as picture } from './icons.mjs'
 
 const $ = (id) => document.getElementById(id)
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
@@ -28,6 +33,8 @@ const canvas = $('world'),
   alertScreen = $('alertScreen'),
   ending = $('ending')
 const keys = new Set()
+// Keys physically down, kept through pauses and calls, which clear only the ones in play.
+const down = new Set()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 let pan, audioContext, hallTone, lastLevel
 let room,
@@ -43,9 +50,18 @@ let room,
   started = false
 let lastFrame = 0,
   dash = false,
+  recentre = false,
+  sprint = null,
   orbit,
   joystick,
-  cursor
+  cursor,
+  trip = null,
+  landed = null,
+  armed = null
+const fingers = new Map()
+const pad = $('touch'),
+  useButton = $('use'),
+  stickRing = $('stick')
 const touch = () => document.body.classList.contains('touch')
 document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches)
 
@@ -64,22 +80,36 @@ const guestbook = createGuestbook({
 const gallery = () => album.show(mode)
 const paused = () => modal.open || album.open || guestbook.open || challenge.open
 
+let passing
 function problem(text) {
+  clearTimeout(passing)
+  passing = null
   $('problem').hidden = false
   $('problem').textContent = text
+}
+// Storage trouble does not stop play, so it must not cover the room for long.
+function storageProblem(text) {
+  problem(text)
+  passing = setTimeout(storageSolved, 6000)
+}
+function storageSolved() {
+  if (!passing) return
+  clearTimeout(passing)
+  passing = null
+  $('problem').hidden = true
 }
 function remember(key, value) {
   try {
     localStorage.setItem('fuks.' + key, value)
   } catch {
-    problem('Zapis niedostępny. Możesz grać dalej bez zapisywania wyników.')
+    storageProblem('Zapis niedostępny. Możesz grać dalej bez zapisywania wyników.')
   }
 }
 try {
   best = Number(localStorage.getItem('fuks.knajpa.best')) || 0
   muted = localStorage.getItem('fuks.mute') === 'true'
 } catch {
-  problem('Nie udało się odczytać rekordu.')
+  storageProblem('Nie udało się odczytać rekordu.')
 }
 
 let scope
@@ -94,9 +124,23 @@ for (const id in levels) {
   const clip = new Audio('./assets/' + id + '.mp3')
   clip.loop = id === 'walc' || id === 'sala'
   clip.preload = 'auto'
-  clip.volume = levels[id]
   sound[id] = clip
 }
+const chorus = new Audio()
+// iOS ignores element volume, so once the graph exists every level is a gain.
+const bus = {},
+  current = {}
+const clipOf = (id) => sound[id] || chorus
+function setLevel(id, value) {
+  if (current[id] === value) return
+  current[id] = value
+  if (!bus[id]) clipOf(id).volume = value
+  else {
+    bus[id].gain.cancelScheduledValues(0)
+    bus[id].gain.value = value
+  }
+}
+for (const id in levels) setLevel(id, levels[id])
 // The knock comes from the caller's side of the room, even while the player faces the tap.
 function spatialSound() {
   if (!window.AudioContext || muted) return
@@ -107,14 +151,36 @@ function spatialSound() {
       hallTone.type = 'lowpass'
       hallTone.frequency.value = 20000
       hallTone.connect(audioContext.destination)
-      for (const clip of [sound.sala, sound.walc]) audioContext.createMediaElementSource(clip).connect(hallTone)
       pan = audioContext.createStereoPanner()
-      audioContext.createMediaElementSource(sound.stuk).connect(pan).connect(audioContext.destination)
+      pan.connect(audioContext.destination)
+      for (const id of [...Object.keys(sound), 'chorus']) {
+        const clip = clipOf(id)
+        const source = audioContext.createMediaElementSource(clip)
+        const gain = audioContext.createGain()
+        gain.gain.value = current[id] ?? 1
+        const out = id === 'walc' || id === 'sala' ? hallTone : id === 'stuk' ? pan : audioContext.destination
+        source.connect(gain).connect(out)
+        bus[id] = gain
+        clip.volume = 1
+      }
     }
     prepareWall(audioContext)
     audioContext.resume().catch(() => {})
   } catch {
     pan = null
+  }
+}
+// WebKit lets a media element play only after its own first play() inside a
+// gesture, so every clip starts and stops once while the player's tap lasts.
+const unlocked = new WeakSet()
+function unlockClips() {
+  if (!chorus.src) chorus.src = sound.toast.src
+  for (const clip of [...Object.values(sound), chorus]) {
+    if (unlocked.has(clip)) continue
+    unlocked.add(clip)
+    if (!clip.paused) continue
+    clip.play().catch(() => {})
+    clip.pause()
   }
 }
 // Short two-part wooden taps. Use the same step as the character animation
@@ -160,7 +226,6 @@ function chime(kind) {
     o.stop(at + 0.23)
   })
 }
-const chorus = new Audio()
 let choirUntil = 0,
   backgroundChoir = false
 function playChorus(key, id) {
@@ -218,17 +283,22 @@ function fx(key, volume = 1, who) {
           )
         : 0
   const muffled = who && night && acrossWall(night.p, who)
-  s.volume = clamp(levels[key] * volume * (muffled ? 0.54 : 1))
+  setLevel(key, clamp(levels[key] * volume * (muffled ? 0.54 : 1)))
   if (reaction) s.playbackRate = 0.95 + Math.random() * 0.09
+  // The pour runs as long as the tap stays open, not as long as the recording.
+  s.loop = key === 'nalewanie' && night?.pouring >= 0
+  if (key === 'nalewanie') pourStop++
   s.currentTime = 0
   s.play().catch(() => {})
 }
 function mix() {
-  if (muted || document.hidden || paused() || camera?.active || mode !== 'play' || eventCard) {
+  const silent = muted || document.hidden || paused() || camera?.active
+  if (silent || mode !== 'play' || eventCard) {
     mentor(null)
     quietRoom()
     quietWall()
-    quietFoley()
+    // The collapse is still falling when the WASTED screen comes up.
+    if (silent || mode !== 'lost') quietFoley()
     rush.reset()
   }
   $('audio').innerHTML = icon(muted ? 'mute' : 'sound')
@@ -237,10 +307,28 @@ function mix() {
   else if (choirUntil > night.t && chorus.paused) chorus.play().catch(() => {})
   for (const s of Object.values(sound)) {
     if (muted || document.hidden || paused()) s.pause()
-    else if (started && s.loop && s.paused) s.play().catch(() => {})
+    else if (started && (s === sound.walc || s === sound.sala) && s.paused) s.play().catch(() => {})
   }
 }
+// The recording carries sound only for its first second or so, then falls
+// silent; an open tap keeps replaying that body.
+let pourStop = 0
+function pourSound() {
+  const s = sound.nalewanie
+  if (!s.loop) return
+  if (night?.pouring >= 0) {
+    if (s.currentTime > 0.95) s.currentTime = 0.1
+    return
+  }
+  s.loop = false
+  if (!bus.nalewanie) return s.pause()
+  bus.nalewanie.gain.setTargetAtTime(0, audioContext.currentTime, 0.025)
+  current.nalewanie = 0
+  const stop = pourStop
+  setTimeout(() => stop === pourStop && s.pause(), 120)
+}
 function ambience() {
+  pourSound()
   const busy = night?.phase === 'play'
   const out = busy && Math.abs(night.p.z) > 6.85
   const piano = busy && night.encore > night.t && night.encore !== Infinity
@@ -285,41 +373,61 @@ function ambience() {
           ? 0.19
           : 0.43 + rowdy * 0.38 + (levelOfDrink === 2 ? 0.07 : 0) + (night?.director.state === 'Młyn' ? 0.06 : 0)
   const quiet = (busy && night.t - night.finishAt < 0.36 ? 0.09 : 1) * (1 - 0.62 * hush)
-  if (singing && chorus.volume !== level * quiet) chorus.volume = level * quiet
-  if (sound.walc.volume !== music * quiet) sound.walc.volume = music * quiet
-  if (sound.sala.volume !== chatter * quiet) sound.sala.volume = chatter * quiet
+  if (singing) setLevel('chorus', level * quiet)
+  setLevel('walc', music * quiet)
+  setLevel('sala', chatter * quiet)
 }
 $('audio').onclick = () => {
   started = true
   muted = !muted
-  if (!muted && night) spatialSound()
+  unlockClips()
+  if (!muted) spatialSound()
   remember('mute', muted)
   mix()
 }
 $('screen').hidden = !document.fullscreenEnabled
+// The browser takes the first Esc in fullscreen for itself, so the page never sees it as a pause.
+let leaving = false
 $('screen').onclick = async () => {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
+    if (document.fullscreenElement) {
+      leaving = true
+      await document.exitFullscreen()
+    } else await document.documentElement.requestFullscreen()
   } catch {
+    leaving = false
     $('screen').hidden = true
   }
 }
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) return
+  if (!leaving) blurGame()
+  leaving = false
+})
 
 function resetInput() {
   keys.clear()
   dash = false
-  action = orbit = joystick = cursor = null
-  $('stick').hidden = true
+  action = orbit = joystick = cursor = sprint = landed = armed = null
+  // A pause or a call in the middle of a run must not be a hard stop.
+  if (trip) halt(night, trip)
+  if (trip?.phase === 'end') trip = null
+  fingers.clear()
+  stickRing.hidden = true
+  pad.dataset.run = 'false'
+  useButton.classList.remove('pressed')
   night?.release()
+  // Keys dropped here are not a stop he chose, so a running fuks coasts out of it.
+  if (night) night.p.coast = true
 }
 function show(next) {
   mode = document.body.dataset.view = next
+  trip = null
   resetInput()
   if (modal.open) modal.close()
   $('home').hidden = mode !== 'menu'
   $('record').hidden = mode !== 'menu' || !best
-  $('record').textContent = 'Rekord  ·  ' + best
+  $('record').textContent = 'Rekord  ·  ' + points(best)
   $('hud').hidden = mode !== 'play'
   $('pause').hidden = mode !== 'play'
   ending.hidden = mode !== 'lost'
@@ -343,7 +451,10 @@ function play(dare) {
   if (!Number.isInteger(dare?.seed)) dare = undefined
   accumulated = 0
   replyCard = null
+  recentre = false
   started = true
+  unlockClips()
+  storageSolved()
   spatialSound()
   choirUntil = 0
   night = new Night(fx, dare?.seed)
@@ -397,13 +508,15 @@ function hint(aim) {
   const n = night,
     p = n.p,
     full = n.hands.some((m) => m && m.fill >= 0.66)
-  const use = touch() ? 'Użyj' : 'E'
-  const hold = touch() ? 'Przytrzymaj „Użyj”' : 'Przytrzymaj E'
+  // The touch button prints its own verb, so a touch hint only adds the detail.
+  const key = touch() ? '' : 'E'
+  const use = key && key + '  ·  '
+  const hold = key ? 'Przytrzymaj ' + key : 'Przytrzymaj'
   if (n.drinking || n.phase !== 'play' || n.pouring >= 0 || n.charge) return ''
   if (n.toasting) return ''
-  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : hold + ' · Toast  +1 kufel'
-  if (aim?.type === 'guestbook') return use + ' · Wpisz się do księgi'
-  if (aim?.type === 'camera') return use + ' · Weź aparat'
+  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : hold + '  ·  Toast  +1 kufel'
+  if (aim?.type === 'guestbook') return use + 'Wpisz się do księgi'
+  if (aim?.type === 'camera') return use + 'Weź aparat'
   if (n.recovery) {
     const r = n.recovery
     return (
@@ -422,15 +535,15 @@ function hint(aim) {
     )
   }
   if (n.prep) return n.prep.kind === 'milk' ? 'Wstrząsasz mlekiem…' : 'Otwierasz butelkę…'
-  if (aim?.type === 'slot') return slotHint(n, aim.obj, use)
+  if (aim?.type === 'slot') return slotHint(n, aim.obj, key)
   if (aim?.type === 'sweep') return hold + (aim.obj.spill ? '  ·  Wytrzyj kałużę' : '  ·  Zamieć szkło')
   if (aim?.type === 'book')
-    return use + '  ·  ' + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
+    return use + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
   if (n.cantus?.answer === null && n.cantus.consulted && Math.abs(p.z) < 6.7)
     return touch() ? 'Dotknij tytułu i podaj numer strony' : 'Numer strony + Enter'
   if (n.empties.some((e) => e.slide)) return 'Łap kufel!'
   if (!aim && !n.freeReturns && !full && n.dirty) return '4/4 · Do zlewu'
-  if (aim?.type === 'empty') return use + '  ·  Zbierz kufle'
+  if (aim?.type === 'empty') return use + 'Zbierz kufle'
   if (aim?.type === 'sink')
     return hold + '  ·  ' + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Opróżnij zbędne kufle' : 'Napij się wody')
   if (aim?.type === 'sofa')
@@ -439,10 +552,10 @@ function hint(aim) {
       : n.rested
         ? 'Już się wyspałeś'
         : hold + '  ·  Drzemka ' + napSeconds + ' s  ·  −1 kufel'
-  if (aim?.type === 'rapier') return use + '  ·  Rapier'
-  if (aim?.type === 'piano') return use + '  ·  Fortepian'
-  if (aim?.type === 'loose') return use + '  ·  Podnieś'
-  if (aim?.type === 'helper') return use + (n.dirty ? '  ·  Przekaż brudne kufle' : '  ·  Przekaż kufel')
+  if (aim?.type === 'rapier') return use + 'Rapier'
+  if (aim?.type === 'piano') return use + 'Fortepian'
+  if (aim?.type === 'loose') return use + 'Podnieś'
+  if (aim?.type === 'helper') return use + (n.dirty ? 'Przekaż brudne kufle' : 'Przekaż kufel')
   if (aim?.type === 'tap' && aim.obj.id === 'berry') return syrupHint(n, hold)
   if (!full && !n.clean && !n.hands.some(Boolean)) {
     if (n.slots.some((s) => s.m)) return 'Sprawdź blat przy soku'
@@ -451,7 +564,11 @@ function hint(aim) {
       ? 'Zbierz puste kufle ze stołów'
       : n.shards.length
         ? 'Zamieć szkło · +1 kufel'
-        : 'Czekaj na puste kufle'
+        : n.loose.length > 1
+          ? 'Podnieś odstawione kufle'
+          : n.loose.length
+            ? 'Podnieś odstawiony kufel'
+            : 'Czekaj na puste kufle'
   }
   if (aim?.type === 'tap') {
     const topUp = n.hands.find((m) => m && m.fill < 0.66 && recipes[m.kind].base === aim.obj.id)
@@ -461,7 +578,7 @@ function hint(aim) {
       ['milk', 'zero'].includes(aim.obj.id) &&
       !n.hands.some((m) => m?.kind === aim.obj.id && m.fill < 0.66)
     )
-      return use + (aim.obj.id === 'milk' ? '  ·  Wstrząśnij mlekiem' : '  ·  Otwórz butelkę')
+      return use + (aim.obj.id === 'milk' ? 'Wstrząśnij mlekiem' : 'Otwórz butelkę')
     if (n.hands.every((m) => m && m.fill >= 0.66)) return 'Masz już dwa pełne'
     if (!n.clean && full) return 'Wróć na salę'
     if (full && n.served === 0) return 'Wróć do wąsacza przy zielonym stole'
@@ -477,7 +594,8 @@ function hint(aim) {
         : Math.abs(p.orbit) < 0.08
           ? 'Trzymaj S  ·  Do kuchni ↓'
           : 'WASD  ·  Idź za strzałkami'
-    return touch() ? 'Do kuchni' : 'Shift  ·  Bieg      Spacja  ·  Zryw'
+    // Em spaces keep the two instructions apart, where a run of plain spaces would collapse.
+    return touch() ? 'Trzymaj „Bieg”  ·  Do kuchni' : 'Shift  ·  Bieg\u2003\u2003Spacja  ·  Zryw'
   }
   if (
     aim?.type === 'person' &&
@@ -486,7 +604,7 @@ function hint(aim) {
     !aim.obj.order.revealed &&
     !aim.obj.order.level
   )
-    return use + ' · Zapytaj, co zamawiał'
+    return use + 'Zapytaj, co zamawiał'
   if (aim?.type === 'person' && full && n.served < 2) return hold + '  ·  Puść na zielonym'
   if (n.shards.length && !full && !n.dirty && n.clean < 3) return 'Zamieć szkło · +1 kufel'
   return ''
@@ -532,14 +650,35 @@ function textIfChanged(id, str) {
   const el = $(id)
   if (el.textContent !== str) el.textContent = str
 }
+// The touch button prints what a press does to the thing in reach. With
+// nothing to act on it goes dim, and a held chore fills its rim.
+function touchPad(n, aim) {
+  const act = actionFor(n, aim)
+  const [verb, how] = useButton.children
+  const label = act?.verb || ''
+  if (verb.textContent !== label) {
+    verb.textContent = label
+    useButton.classList.toggle('long', label.length > 8)
+    useButton.setAttribute('aria-label', label ? label + (act.hold ? ' · przytrzymaj' : '') : 'Nic w zasięgu')
+  }
+  const grip = act?.hold && action !== 'latch' ? 'trzymaj' : ''
+  if (how.textContent !== grip) how.textContent = grip
+  const state = n.pouring >= 0 || n.charge || n.recovery ? 'busy' : act ? 'ready' : 'idle'
+  if (useButton.dataset.state !== state) useButton.dataset.state = state
+  const chore = n.recovery
+  const done = chore ? clamp((n.t - chore.at) / chore.total).toFixed(2) : '0'
+  if (useButton.style.getPropertyValue('--done') !== done) useButton.style.setProperty('--done', done)
+}
 function hud(aim = night.aim) {
   const n = night
   if (time.textContent !== n.clock) time.textContent = n.clock
   runBanner(n)
   scope?.(n)
   const drinks = $('drinks')
-  if (drinks.childElementCount !== n.drinks) {
-    drinks.innerHTML = icon('beer').repeat(n.drinks)
+  if (drinks.dataset.count !== String(n.drinks)) {
+    // One mug and a count: five painted mugs do not fit next to the clock at a size that still reads.
+    drinks.dataset.count = n.drinks
+    drinks.innerHTML = n.drinks ? picture('tankard') + '<b>×' + n.drinks + '</b>' : ''
     drinks.setAttribute('aria-label', 'Wypite kufle ' + n.drinks + ' z 5')
   }
   if (drinks.dataset.level !== String(n.impairment)) drinks.dataset.level = n.impairment
@@ -552,12 +691,20 @@ function hud(aim = night.aim) {
     marker.style.left = point.x + '%'
     marker.style.top = clamp(point.y, 5, 96) + '%'
   }
-  const cursorStyle = n.charge
-    ? 'grabbing'
-    : aim?.type === 'person' || (n.hover && aim?.obj === n.hover)
-      ? 'pointer'
-      : 'default'
+  // A guest with an order, a guest calling for a song and every fixture can be clicked from anywhere.
+  const h = n.hover
+  const clickable = h && (aim?.obj === h || h.order || h === n.singer?.g || !n.people.includes(h))
+  const cursorStyle = n.charge ? 'grabbing' : aim?.type === 'person' || clickable ? 'pointer' : 'default'
   if (canvas.style.cursor !== cursorStyle) canvas.style.cursor = cursorStyle
+  const going = trip?.phase === 'go' ? trip : null
+  const bound = going ? (going.obj ? 'thing' : 'floor') : ''
+  if ($('hud').dataset.trip !== bound) $('hud').dataset.trip = bound
+  const far = going?.obj && aim?.obj !== going.obj && room.aimPoint(going)
+  $('dest').hidden = !far
+  if (far) {
+    $('dest').style.left = far.x + '%'
+    $('dest').style.top = clamp(far.y, 5, 96) + '%'
+  }
   const meter = $('meter'),
     shot = n.shot || n.activePour
   meter.hidden = !shot && n.pouring < 0
@@ -602,6 +749,7 @@ function hud(aim = night.aim) {
   }
   const tip = hint(aim)
   showHint(tip)
+  if (touch()) touchPad(n, aim)
   const notice = n.notice
   $('notice').hidden = !notice
   if (notice && $('notice').textContent !== notice.text) {
@@ -747,11 +895,14 @@ function press(source, point, fixture) {
     consult(night)
     return
   }
+  // One thing at a time. A chore that runs by itself counts: a second
+  // press neither starts it over nor ends it.
   if (action !== null || night.toasting || night.pouring >= 0) return
   let chosen
   if (!point && !fixture && (atCounter(night.p) || night.toastTarget)) {
-    cursor = night.hover = null
-    chosen = target(night, null)
+    // A pointer resting on the host keeps the toast the prompt promises.
+    if (!night.toastTarget || night.hover !== night.toastTarget) cursor = night.hover = null
+    chosen = target(night)
   }
   if (fixture) night.hover = fixture
   if (point || fixture) {
@@ -763,17 +914,129 @@ function press(source, point, fixture) {
       return
     }
   }
-  if ((chosen || night.aim)?.type === 'guestbook') {
+  commit(chosen || night.aim, source)
+}
+function commit(chosen, source) {
+  if (chosen?.type === 'guestbook') {
     guestbook.enter(night)
     return
   }
-  if ((chosen || night.aim)?.type === 'camera') {
+  if (chosen?.type === 'camera') {
     aimCamera()
     return
   }
   action = source
   night.use(chosen)
   if (!night.charge && !night.recovery && night.pouring < 0) action = null
+}
+// Use a thing without a finger to hold: on arrival, or for a tap inside
+// the steering zone. A chore runs to its end by itself. A pour or a pass
+// is timed by hand, so it waits for a finger that stays down.
+function act(chosen, pointer) {
+  const how = actionFor(night, chosen)
+  if (timed(how, chosen)) armed = fingers.has(pointer) ? { obj: chosen.obj, pointer } : null
+  else if (action === null) commit(chosen, how?.hold ? 'latch' : null)
+}
+const byHand = () => moveKeys.some((k) => keys.has(k)) || (!!joystick && !resting(joystick))
+// Tap or click to go. A second tap replaces the trip, and ends a chore
+// that was running by itself. A held key or a pushed stick would take the
+// fuks back in the same step, so no trip starts under one.
+function go(goal) {
+  const next = !byHand() && begin(night, goal)
+  if (!next) return false
+  if (action === 'latch') {
+    action = null
+    night.release()
+  }
+  trip = next
+  return true
+}
+function walkTo(finger) {
+  const spot = !byHand() && room.floorPoint(finger)
+  if (spot && !go(spot)) night.note('Przejście zablokowane', 1.1)
+}
+function arrive(done) {
+  if (!active()) return
+  if (done.result === 'blocked') night.note('Przejście zablokowane', 1.1)
+  const chosen = done.result === 'arrived' && done.obj && within(night, done.obj)
+  if (!chosen) return
+  night.p.goal = Math.atan2(done.obj.x - night.p.x, night.p.z - done.obj.z)
+  act(chosen, done.pointer)
+}
+// A finger or the mouse went down on a thing, or on nothing. In reach the
+// thing is used at once, as before. Out of reach the fuks runs to it. Bare
+// floor waits for the finger to lift: only a tap sends him there.
+function pointAt(finger, picked, fixture) {
+  if (night.cantus?.open || (picked && within(night, picked))) {
+    press(finger.id, fixture ? null : finger, fixture)
+    return
+  }
+  if (picked && go({ obj: picked, pointer: finger.id })) return
+  // A bystander never wins the snap. A point at the neighbour of the guest
+  // who is waiting still passes the mug to that guest.
+  const snap = picked && night.people.includes(picked) && target(night, picked)
+  if (snap?.type === 'person' && distance(snap.obj, picked) < 2) press(finger.id, finger)
+  else if (fixture || (picked && byHand())) night.note('Podejdź bliżej.', 0.8)
+  else finger.floor = true
+}
+// The left side of a touch screen belongs to the steering thumb.
+const steeringSide = (e) => e.pointerType === 'touch' && e.clientX < innerWidth * 0.45
+function openStick(finger) {
+  plant(finger.id, finger.x, finger.y)
+}
+// A touch on the steering side. Beside a thumb that steers, another finger
+// can still point at something. Otherwise the thumb takes the stick wherever
+// it lands, also from a thumb or a palm that rests, so that landing on a
+// far thing sends the fuks nowhere. On the resting mark it is the stick and
+// nothing else. In reach, a counter pad or a tap label stays the button it
+// always was, and so does whatever a second finger points at.
+function steerOrPoint(finger, picked, fixture) {
+  if (joystick && !resting(joystick)) {
+    if (picked) pointAt(finger, picked, fixture)
+    return
+  }
+  const onMark = outside(finger.x, finger.y, $('stickHome').getBoundingClientRect()) < 12
+  const near = !onMark && picked && within(night, picked)
+  if (near && (joystick || fixture || night.slots.includes(picked))) pointAt(finger, picked, fixture)
+  else {
+    finger.picked = onMark ? null : picked
+    openStick(finger)
+  }
+}
+// The thumb lifted again without a push. On a thing in reach that was a
+// tap: use it. No trip ever starts on this side. A thumb that regrips or
+// changes its mind lands on a far thing as easily as on bare floor, however
+// far from the resting mark, and a trip is a run. A thing he could have run
+// to says why. A counter pad stays quiet: from the taps the pads fill the
+// corner where the thumb rests.
+function tapped({ picked }) {
+  // Not while another finger holds a pour, a pass or a chore.
+  if (action !== null && action !== 'latch') return
+  const chosen = picked && within(night, picked)
+  if (!chosen) {
+    const pad = night.slots.includes(picked)
+    if (picked && !pad && !trip && begin(night, { obj: picked })) night.note('Podejdź bliżej.', 0.8)
+  } else if (timed(actionFor(night, chosen), chosen)) night.note('Przytrzymaj dłużej.', 1.1)
+  else act(chosen, null)
+}
+// A thumb just beside the action button meant the button.
+function buttonBeside(point) {
+  let found = null,
+    least = 30
+  for (const button of [useButton, $('sprint')]) {
+    const gap = outside(point.x, point.y, button.getBoundingClientRect())
+    if (gap < least) {
+      least = gap
+      found = button
+    }
+  }
+  return found
+}
+function track(e) {
+  const touch = e.pointerType === 'touch'
+  const finger = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), travel: 0, touch }
+  fingers.set(finger.id, finger)
+  return finger
 }
 function lift(source, cancel = false) {
   if (action !== source) return
@@ -783,9 +1046,16 @@ function lift(source, cancel = false) {
   else night.lift()
 }
 const moveKeys = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+const steering = (k) => moveKeys.includes(k) || k === 'ShiftLeft' || k === 'ShiftRight'
 document.addEventListener('keydown', (e) => {
+  down.add(e.code)
   if (e.metaKey || e.ctrlKey || e.altKey || paused() || camera?.active) return
   const k = e.code
+  // Space and Enter tilt the mug. Held through the last gulp or after a click, their
+  // repeats must not press the ending's first button or the one that kept focus.
+  if (e.repeat && mode !== 'menu' && [' ', 'Enter'].includes(e.key)) e.preventDefault()
+  // A digit is read from the key itself, so Shift held from a run still types it.
+  const key = /^(Digit|Numpad)\d$/.test(k) ? k.at(-1) : e.key
   if (opening || eventCard) {
     if (k === 'KeyM') $('audio').click()
     if (k === 'KeyF') $('screen').click()
@@ -793,13 +1063,13 @@ document.addEventListener('keydown', (e) => {
     // A key already going down when the call comes must not answer it unread.
     if (e.repeat) return
     if (opening) {
-      if (!night.eks && typedAhead(kept, e.key)) kept.push(e.key)
+      if (!night.eks && typedAhead(kept, key)) kept.push(key)
       return
     }
     if (['Enter', 'NumpadEnter', 'KeyE', 'Space', 'Escape'].includes(k)) dismiss()
-    else if (!night.eks && /^\d$/.test(e.key)) {
+    else if (!night.eks && /^\d$/.test(key)) {
       dismiss()
-      ritualKey(night, e.key)
+      ritualKey(night, key)
     } else if (!night.eks && moveKeys.includes(k)) {
       // The page clock is already running behind the band. Setting off answers the call.
       dismiss()
@@ -808,18 +1078,22 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (mode === 'play' && choosingVerse() && k !== 'Escape') {
-    if (!e.repeat) ritualKey(night, e.key)
+    if (!e.repeat) ritualKey(night, key)
     if (e.key !== 'Tab' && !['Enter', ' '].includes(e.key)) e.preventDefault()
     return
   }
   if (active() && (moveKeys.includes(k) || k === 'Space' || k === 'KeyE')) e.preventDefault()
+  // A pause or a call drops the keys. Only the last key pressed repeats, so its next repeat
+  // brings back every steering key still down, Shift and a second direction included.
+  if (e.repeat && steering(k) && active() && !night.cantus?.open)
+    for (const code of down) if (steering(code)) keys.add(code)
   if (e.repeat) return
   if (active() && night.eks?.active && (k === 'Space' || k === 'Enter')) {
     e.preventDefault()
     night.gulp()
     return
   }
-  if (active() && ritualKey(night, e.key)) {
+  if (active() && ritualKey(night, key)) {
     e.preventDefault()
     return
   }
@@ -837,6 +1111,7 @@ document.addEventListener('keydown', (e) => {
 })
 document.addEventListener('keyup', (e) => {
   keys.delete(e.code)
+  down.delete(e.code)
   if (night?.eks?.active && ['KeyE', 'Enter', 'Space'].includes(e.code)) night.gulp(false)
   if (e.code === 'KeyE') lift('use')
 })
@@ -864,16 +1139,14 @@ $('tags').onpointerdown = (e) => {
   // Keep capture on the canvas. A tap label disappears during the pour.
   canvas.setPointerCapture(e.pointerId)
   cursor = null
-  press(e.pointerId, null, stationFor(e.target))
+  const fixture = stationFor(e.target)
+  if (steeringSide(e)) steerOrPoint(track(e), fixture, fixture)
+  else pointAt(track(e), fixture, fixture)
 }
 // Start a stick under a thumb. It rests there until the thumb pushes.
 function plant(id, x, y) {
-  joystick = { id, x, y, tx: x, ty: y, dx: 0, dy: 0 }
-  const stick = $('stick')
-  stick.hidden = false
-  stick.style.left = x + 'px'
-  stick.style.top = y + 'px'
-  stick.firstElementChild.style.transform = ''
+  joystick = { id, tx: x, ty: y, ...createStick(x, y, stickRadius(innerWidth, innerHeight)) }
+  drawStick()
 }
 // While a call is on screen the room takes two things from a finger. A thumb
 // on the steering side gets a stick that waits under it. And a press sets off
@@ -894,11 +1167,13 @@ canvas.onpointerdown = (e) => {
   e.preventDefault()
   const point = { id: e.pointerId, x: e.clientX, y: e.clientY }
   if (e.button === 1) {
-    Object.assign(night.p, { orbit: 0, elevation: 0, zoom: 1 })
+    Object.assign(night.p, { elevation: 0, zoom: 1 })
+    recentre = true
     cursor = null
     return
   }
   if (e.button === 2) {
+    recentre = false
     canvas.setPointerCapture(point.id)
     orbit = { ...point, moved: false }
     cursor = null
@@ -910,18 +1185,30 @@ canvas.onpointerdown = (e) => {
     night.gulp()
     return
   }
-  if (e.pointerType === 'touch' && point.x < innerWidth * 0.45 && !joystick) {
-    if (night.p.z > 7.3 && night.slots.includes(room.pick(night, point))) {
-      press(point.id, point)
-      return
-    }
-    plant(point.id, point.x, point.y)
-  } else {
-    if (e.pointerType === 'mouse') cursor = point
-    press(point.id, point)
+  if (steeringSide(e)) {
+    steerOrPoint(track(e), room.pick(night, point))
+    return
   }
+  // Beside Bieg a touch means nothing: a run only starts on the button itself.
+  const button = e.pointerType === 'touch' && buttonBeside(point)
+  if (button) {
+    if (button === useButton) useButton.onpointerdown(e)
+    return
+  }
+  if (e.pointerType === 'mouse') cursor = point
+  pointAt(track(e), room.pick(night, point))
+}
+function drawStick() {
+  stickRing.hidden = !joystick
+  if (!joystick) return
+  stickRing.style.left = joystick.x + 'px'
+  stickRing.style.top = joystick.y + 'px'
+  stickRing.style.setProperty('--reach', joystick.radius + 'px')
+  stickRing.firstElementChild.style.transform = 'translate(' + joystick.knobX + 'px,' + joystick.knobY + 'px)'
 }
 canvas.onpointermove = (e) => {
+  const finger = fingers.get(e.pointerId)
+  if (finger) finger.travel = Math.max(finger.travel, Math.hypot(e.clientX - finger.x, e.clientY - finger.y))
   const steering = e.pointerId === joystick?.id
   if (steering) {
     joystick.tx = e.clientX
@@ -948,24 +1235,44 @@ canvas.onpointermove = (e) => {
     return
   }
   if (e.pointerType === 'mouse') cursor = { x: e.clientX, y: e.clientY }
-  if (!steering) return
-  const dx = e.clientX - joystick.x,
-    dy = e.clientY - joystick.y
-  const radius = Math.max(54, Math.hypot(dx, dy))
-  joystick.dx = dx / radius
-  joystick.dy = dy / radius
-  $('stick').firstElementChild.style.transform = 'translate(' + joystick.dx * 46 + 'px,' + joystick.dy * 46 + 'px)'
+  // A thumb that pushes after all gets the stick back, and the hold is off.
+  if (finger?.held && action === finger.id && finger.travel > 0.5 * stickRadius(innerWidth, innerHeight)) {
+    finger.held = false
+    lift(finger.id, true)
+    openStick(finger)
+  }
+  if (e.pointerId !== joystick?.id) return
+  moveStick(joystick, e.clientX, e.clientY)
+  joystick.pushed ||= !resting(joystick)
+  drawStick()
 }
 canvas.onpointerleave = () => (cursor = null)
-$('use').onpointerdown = (e) => {
+useButton.onpointerdown = (e) => {
   if (!active()) return
   e.preventDefault()
-  $('use').setPointerCapture(e.pointerId)
+  useButton.setPointerCapture(e.pointerId)
+  useButton.classList.add('pressed')
+  if (useButton.dataset.state === 'idle' && !reduced)
+    useButton.animate({ translate: ['0', '-5px', '5px', '0'] }, { duration: 170 })
   press(e.pointerId)
 }
-$('use').oncontextmenu = (e) => e.preventDefault()
+// Running on touch is this button and nothing else: held on purpose, lit
+// while it lasts and over the moment the thumb lifts.
+$('sprint').onpointerdown = (e) => {
+  if (!active()) return
+  e.preventDefault()
+  $('sprint').setPointerCapture(e.pointerId)
+  sprint = e.pointerId
+  pad.dataset.run = 'true'
+}
+useButton.oncontextmenu = $('sprint').oncontextmenu = (e) => e.preventDefault()
 function endPointer(e) {
-  if (night?.eks?.active && (e.target === canvas || e.target === $('use'))) night.gulp(false)
+  if (night?.eks?.active && (e.target === canvas || e.target === useButton)) night.gulp(false)
+  if (e.target === useButton) useButton.classList.remove('pressed')
+  if (e.pointerId === sprint) {
+    sprint = null
+    pad.dataset.run = 'false'
+  }
   if (e.pointerId === orbit?.id) {
     if (active() && !orbit.moved && e.type === 'pointerup') {
       if (night.charge) lift(action, true)
@@ -973,14 +1280,58 @@ function endPointer(e) {
     }
     orbit = null
   }
+  const finger = fingers.get(e.pointerId)
+  fingers.delete(e.pointerId)
+  const quick =
+    !!finger && e.type === 'pointerup' && active() && isTap(performance.now() - finger.at, finger.travel, finger.touch)
   if (e.pointerId === joystick?.id) {
+    const still = quick && !joystick.pushed && !finger.used
     joystick = null
-    $('stick').hidden = true
-  }
+    drawStick()
+    if (still) tapped(finger)
+  } else if (quick && finger.floor) walkTo(finger)
+  // A tap on a chore is the whole chore. Only a real hold ends when it lifts.
+  // A toast stays a hold, so that no stray tap accepts one more glass.
+  const chore = quick && action === e.pointerId && night.recovery
+  if (chore && !timed(actionFor(night, chore), chore)) action = 'latch'
   lift(e.pointerId, e.type !== 'pointerup')
+}
+// Holding the mouse anywhere still works like holding E: for a pour, a pass
+// or a chore in reach. A pour or a pass at the end of a trip starts once
+// the finger that sent the fuks there has clearly stayed down.
+function heldPointers(now) {
+  for (const finger of fingers.values()) {
+    if (!finger.floor || finger.touch || finger.asked || now - finger.at < 250) continue
+    finger.asked = true
+    if (!actionFor(night, night.aim)?.hold) continue
+    finger.floor = false
+    press(finger.id, finger)
+  }
+  // A thumb that lands on a thing in reach and keeps still means the thing.
+  // A pass, a pour or a chore that begins this way closes the stick.
+  const still = joystick && !joystick.pushed && fingers.get(joystick.id)
+  if (still?.picked && !still.rested && now - still.at >= 250) {
+    still.rested = true
+    const chosen = within(night, still.picked)
+    still.used = !!chosen && !!actionFor(night, chosen)
+    if (still.used) press(still.id, null, still.picked)
+    if (action === still.id) {
+      still.held = true
+      joystick = null
+      drawStick()
+    }
+  }
+  if (!armed) return
+  const finger = fingers.get(armed.pointer)
+  if (finger && now - finger.at < 450) return
+  const chosen = finger && action === null && within(night, armed.obj)
+  if (chosen) commit(chosen, finger.id)
+  armed = null
 }
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) document.addEventListener(type, endPointer)
 function blurGame() {
+  // Keys let go in another window never send their keyup here.
+  down.clear()
   if ((active() || choosingVerse()) && !paused()) pause()
   mix()
 }
@@ -997,7 +1348,8 @@ function simulate(dt, input) {
   const staged = onStage(night),
     lead = arriving(night, staged)
   while (accumulated + 1e-10 >= step) {
-    night.tick(step, input)
+    // Without input a call covers the screen. A trip still slows down behind it.
+    night.tick(step, trip ? pilot(input || { x: 0, forward: 0, run: false }, step) : input)
     accumulated -= step
     if (input) dash = input.dash = false
     const reply = challenge.tick(night)
@@ -1012,6 +1364,16 @@ function simulate(dt, input) {
   }
 }
 
+// One step of a trip. A push of a key or of the stick takes over, once the
+// fuks has dropped out of his run.
+function pilot(manual, step) {
+  if (manual.x || manual.forward) halt(night, trip)
+  const auto = steer(night, trip, step)
+  if (auto) return auto
+  landed = trip
+  trip = null
+  return manual
+}
 function advance(dt) {
   const held = (a, b) => keys.has(a) || keys.has(b)
   const input = {
@@ -1020,10 +1382,15 @@ function advance(dt) {
       held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + (joystick?.dx || 0),
       held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - (joystick?.dy || 0),
     ),
-    run: held('ShiftLeft', 'ShiftRight') || (!!joystick && Math.hypot(joystick.dx, joystick.dy) > 0.98),
+    run: held('ShiftLeft', 'ShiftRight') || sprint !== null,
     dash,
   }
   simulate(dt, input)
+  if (landed) {
+    const done = landed
+    landed = null
+    arrive(done)
+  }
 }
 function frame(now) {
   requestAnimationFrame(frame)
@@ -1034,6 +1401,12 @@ function frame(now) {
       camera.frame(dt)
       lastFrame = now
       return
+    }
+    // The keys steer relative to the camera. Swing it back at a pace a running fuks
+    // can follow, as a drag would, so a reset does not wrench him into a skid.
+    if (recentre) {
+      night.p.orbit -= Math.sign(night.p.orbit) * Math.min(Math.abs(night.p.orbit), dt * 4)
+      recentre = night.p.orbit !== 0
     }
     // How fast the room moves on screen. The beat that opens an eks or a page
     // call plays in slow motion. An eks then holds still until it is answered.
@@ -1046,6 +1419,7 @@ function frame(now) {
     else if (eventCard || (night.cantus?.open && !night.eks) || choosingVerse()) simulate(dt)
     else {
       if (action !== null && !night.charge && !night.recovery && night.pouring < 0) action = null
+      heldPointers(now)
       advance((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus ? dt * 0.52 : dt)
     }
     // Real time, not game time: the camera and the room's voice follow the
@@ -1055,7 +1429,7 @@ function frame(now) {
     if (!summoned && hush < 0.003) hush = 0
     room.lookTo(caller, smooth(hush))
     if (cursor && atCounter(night.p) && (joystick || moveKeys.some((k) => keys.has(k)))) cursor = night.hover = null
-    const aim = room.frame(dt * pace, night, cursor)
+    const aim = room.frame(dt * pace, night, cursor, null, trip)
     if (replyCard) {
       album.reply(replyCard)
       replyCard = null

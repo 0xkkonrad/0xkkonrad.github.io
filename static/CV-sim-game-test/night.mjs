@@ -91,6 +91,7 @@ export class Night {
       spin: 0,
       dashUntil: 0,
       nextDash: 0,
+      coast: false,
     }
     this.t = 0
     this.next = 0.44
@@ -299,10 +300,12 @@ export class Night {
       this.cheerUntil = this.t + 1.55
       this.effect('perfect')
       this.medals.add('Do rana')
-      if (!this.penalties && !this.toasts && !this.drinks) {
+      // An eks already called counts, even if the fuks hasn't reached the wall yet.
+      const owed = this.eks || this.pendingEks
+      if (!this.penalties && !owed && !this.toasts && !this.drinks) {
         this.medals.add('Abstynent')
         if (this.served - this.delegated > this.delegated) this.medals.add('Ja prowadzę')
-      } else if (!this.drinks) this.medals.add('Trzeźwy jak filister')
+      } else if (!this.drinks && (this.penalties || this.toasts)) this.medals.add('Trzeźwy jak filister')
       this.say(this.people[0], 'Północ! Kto powiedział, że kończymy?', 3.1)
       this.patienceChange(25)
       this.note('Północ!  +25 cierpliwości', 2, 1)
@@ -339,13 +342,17 @@ export class Night {
           if (this.storiesHeard.size === complaints.length) this.medals.add('Za moich czasów')
         }
         this.story = null
-        this.order(last.g, last.kind)
+        // Like every other call during a rest, a story that ends in one asks for plain jasne.
+        this.order(last.g, this.t < this.director.recoverUntil ? 'light' : last.kind)
+        // The gap to the next call ran out during the story. Let his request be read first.
+        this.next = Math.max(this.next, this.t + 3.25)
       } else if (!last.part && this.t - last.at > 3.74) {
         last.part = 1
         this.say(last.g, last.story[1], 3.7)
       }
     }
     if (!busy) this.director.update(this)
+    else if (this.eks) this.director.fade(this)
     for (const g of this.people) {
       const o = g.order
       if (!o) continue
@@ -359,8 +366,9 @@ export class Night {
       if (urgency >= 1) {
         if (o.round) o.round.failed = true
         g.expired = (g.expired || 0) + 1
+        const farewell = remind(g, 3)
         this.clear(g)
-        this.say(g, remind(g, 3), 2.6)
+        this.say(g, farewell, 2.6)
         this.combo = this.streak = 0
         forgetStreak(this)
         this.director.recover(this, 5, 'Przepadło zamówienie')
@@ -410,17 +418,20 @@ export class Night {
   }
   startRound(available, host) {
     // One table shares one deadline. Reserve enough space in the ticket row.
-    const groups = [
+    const seats = [
       [0, 1, 2],
       [3, 4, 5, 6],
       [7, 8, 9, 10, 11, 12],
       [13, 14, 15, 16],
     ]
+    const home = seats.find((ids) => ids.includes(host?.id))
+    const groups = seats
       .map((ids) => ids.map((id) => this.people[id]).filter((g) => available.includes(g) && g.role !== 'filister'))
       .filter((group) => group.length >= 3)
     if (!groups.length) return false
     // Serve the table that just raised a toast, or its closest neighbours.
-    if (host) groups.sort((a, b) => distance(a[0], host) - distance(b[0], host))
+    const away = (group) => (home?.includes(group[0].id) ? 0 : 1)
+    if (host) groups.sort((a, b) => away(a) - away(b) || distance(a[0], host) - distance(b[0], host))
     const party = (host ? groups[0] : choose(this, 'table', this.spawned, groups)).slice(0, 3)
     const limit = this.serviceLimit(true)
     const round = { left: party.length, failed: false }
@@ -428,7 +439,7 @@ export class Night {
       this.order(g, choose(this, 'round', this.spawned, ['light', 'dark', 'light', 'zero'], g.id))
       Object.assign(g.order, { round, end: this.t + limit, limit })
     }
-    this.say(party[0], host ? 'A dla reszty stołu, fuksie?' : 'Fuksie! Dla całego stołu!', 3)
+    this.say(party[0], host && !away(party) ? 'A dla reszty stołu, fuksie?' : 'Fuksie! Dla całego stołu!', 3)
     this.spawned += party.length
     this.next = this.t + 14
     return true
@@ -505,7 +516,8 @@ export class Night {
       this.cheerUntil = this.t + 2
       this.medals.add('Cały stół!')
     }
-    if (rescue) {
+    // The points are shared, but the save and its slow beat are the player's own.
+    if (rescue && !byHelper) {
       this.slowUntil = this.t + 0.27
       this.saves++
       this.effect('perfect')
@@ -885,7 +897,7 @@ export class Night {
       if (!m.water) this.penalty('Na zdrowie!')
     } else {
       const pos = restingPlace(this.p)
-      if (this.p.speed > 4.5 || this.p.pitch < -0.98) {
+      if (this.p.speed > 4.5) {
         if (!m.water) this.spilled += m.fill * 0.5
         this.breakGlass(this.p)
       } else {

@@ -180,6 +180,8 @@ export function createGuestbook({ onChange, save, view, prompt }) {
     return [u * paperWidth, v * paperHeight]
   }
   function draw(point) {
+    // Safari paints nothing for a segment of zero length. Let a tap leave a dot.
+    if (point[0] === last[0] && point[1] === last[1]) point = [point[0] + 0.01, point[1]]
     if (!stroke) {
       stroke = new Path2D()
       stroke.moveTo(...last)

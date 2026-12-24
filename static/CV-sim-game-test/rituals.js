@@ -22,10 +22,18 @@ function flip(i) {
   q.spread = page
   sim.effect('page')
 }
+// Name each end of a spread by just enough letters to tell it from the next spread.
+const prefix = (title, other) => {
+  let i = 0
+  while (other && i < title.length - 1 && title[i] === other[i]) i++
+  return title.slice(0, i + 1)
+}
 for (let i = 0; i < spreads; i++) {
-  const section = index.slice(i * perSpread, (i + 1) * perSpread)
+  const first = index[i * perSpread],
+    last = index[Math.min(index.length, (i + 1) * perSpread) - 1]
   const tab = document.createElement('button')
-  tab.textContent = section[0].title[0] + ' – ' + section.at(-1).title[0]
+  tab.textContent =
+    prefix(first.title, index[i * perSpread - 1]?.title) + ' – ' + prefix(last.title, index[(i + 1) * perSpread]?.title)
   tab.onclick = () => flip(i)
   tabs.append(tab)
 }
@@ -147,7 +155,7 @@ function balance(n, e, touch) {
   words(
     $('beatHelp'),
     done
-      ? e.extra || (e.perfect ? '+10 cierpliwości' : '')
+      ? e.extra || (e.bonus ? '+' + e.bonus + ' cierpliwości' : '')
       : e.releaseNeeded
         ? 'Puść i złap oddech'
         : high

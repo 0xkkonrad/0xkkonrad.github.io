@@ -131,10 +131,12 @@
   min-width: 2.4em;
   text-align: center;
 }
-#leaveCamera:hover,
-.zoomDial button:hover {
-  background: var(--cream);
-  color: var(--ink);
+@media (hover: hover) {
+  #leaveCamera:hover,
+  .zoomDial button:hover {
+    background: var(--cream);
+    color: var(--ink);
+  }
 }
 #shutter {
   bottom: calc(var(--frame) + 8px);
@@ -147,15 +149,17 @@
   width: clamp(66px, 10vmin, 100px);
   aspect-ratio: 1;
 }
-#shutter:hover {
-  background: var(--gold);
+@media (hover: hover) {
+  #shutter:hover {
+    background: var(--gold);
+  }
 }
 #shutter:active {
   background: var(--mint);
 }
-#shutter svg {
-  width: 63%;
-  height: 63%;
+#shutter .icon {
+  width: 80%;
+  height: 80%;
 }
 #finderQuote {
   position: absolute;

@@ -56,6 +56,7 @@ export function callEks(n, reason, repeat = false) {
     strain: 0,
     hits: 0,
     misses: 0,
+    settling: false,
     hitAt: -100,
     missAt: -100,
     knockAt: -100,
@@ -74,9 +75,11 @@ export function gulp(n, held = true) {
   if (!held) e.returning = false
   if (!held && e.releaseNeeded) {
     e.releaseNeeded = false
+    e.settling = true
     e.velocity = -0.5
   }
   e.held = held && !e.releaseNeeded
+  if (e.held) e.settling = false
   if (e.held && e.firstGrip === null) {
     e.firstGrip = n.t
     if (!e.repeat && !e.last) e.deadline = n.t + eksLimit
@@ -195,9 +198,11 @@ export function tickEks(n, dt) {
   }
   if (coughing) return
   const error = (e.tilt - e.target) / e.width
+  // A mug let go high after a cough falls back without choking again.
+  if (error <= 1) e.settling = false
   // A brief overshoot is recoverable. Staying above the band produces
   // one cough per grip and costs time, preserving every completed sip.
-  e.strain = clamp(e.strain + dt * (error > 1 ? 4.5 : -8))
+  e.strain = clamp(e.strain + dt * (error > 1 && !e.settling ? 4.5 : -8))
   if (e.strain >= 1) {
     choke(n, e)
     return
@@ -220,6 +225,8 @@ export function tickEks(n, dt) {
       n.say(n.people[0], 'Od początku, fuksie!', 1.8)
       return
     }
+    // Promise only what the room pays: the fifth mug ends the night, and a full meter takes nothing.
+    e.bonus = e.perfect && !e.last ? Math.round(Math.min(10, 100 - n.patience)) : 0
     if (e.perfect) {
       n.ovationUntil = n.t + 2.15
       n.perfectEksAt = n.t

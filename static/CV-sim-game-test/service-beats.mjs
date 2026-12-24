@@ -55,7 +55,7 @@ export function celebratePass(n, g, byHelper, gold, order) {
     } else forgetStreak(n, true)
   }
   const remaining = order.end - n.t
-  if (remaining >= 0 && remaining < 0.5) {
+  if (!byHelper && remaining >= 0 && remaining < 0.5) {
     n.finishAt = n.t
     n.finishMargin ??= remaining
     n.slowUntil = n.t + Math.min(g.toastFrom.duration, 0.36)

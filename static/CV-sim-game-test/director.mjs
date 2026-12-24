@@ -201,7 +201,8 @@ export class Director {
     }
     if (!left || finishedRound) {
       this.wave = 0
-      this.draining = false
+      // A finished table does not reopen a queue that is still draining.
+      this.draining = this.draining && left > 0
       // Reserve a beat for a toast, then use the walk back to set up
       // the next trip. Never reopen the queue during a recovery.
       this.settleUntil = Math.max(this.settleUntil, n.t + (finishedRound ? 1.85 : count >= 2 ? 1.6 : 1.3))
@@ -309,6 +310,16 @@ export class Director {
     return false
   }
 
+  // The wall owns the room's tension during an eks. Service pressure fades meanwhile.
+  fade(n) {
+    this.ease(n, 0)
+  }
+  ease(n, energy) {
+    const elapsed = clamp(n.t - this.lastCheck, 0, 0.35)
+    this.lastCheck = n.t
+    this.intensity += (energy - this.intensity) * (1 - Math.exp(-elapsed / (energy > this.intensity ? 0.85 : 2.4)))
+  }
+
   // Evaluate optional interruptions only when we can afford them. Orders,
   // glass accounting, existing deadlines and player penalties remain real.
   update(n) {
@@ -318,10 +329,7 @@ export class Director {
     this.service.update(n)
     const tempo = this.tempo(n)
     this.heat = this.pressure(n, queue)
-    const energy = excitement(n, queue, this.heat)
-    const elapsed = clamp(n.t - this.lastCheck, 0, 0.35)
-    this.lastCheck = n.t
-    this.intensity += (energy - this.intensity) * (1 - Math.exp(-elapsed / (energy > this.intensity ? 0.85 : 2.4)))
+    this.ease(n, excitement(n, queue, this.heat))
     if (n.eks || n.cantus || n.singer || n.toasting || n.t < n.silence) return
     if (this.music(n, queue)) return
     if (n.story || n.t < this.settleUntil) return
@@ -443,7 +451,9 @@ export class Director {
       n.introduced.has('zero')
     ) {
       this.inRound = true
-      const started = n.startRound(available, this.lastGuest)
+      // The first tipsy guest gets a quiet ticket and his own words, never a seat in a round.
+      const sober = this.hasServedZero ? available : available.filter((a) => a.buzz < 2)
+      const started = n.startRound(sober, this.lastGuest)
       this.inRound = false
       if (started) {
         this.lastRoundCount = n.served

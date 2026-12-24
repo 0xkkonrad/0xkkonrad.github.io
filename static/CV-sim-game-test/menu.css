@@ -95,11 +95,16 @@ h1 small {
   justify-content: flex-start;
   gap: 0.9em;
 }
-#home nav svg {
-  color: var(--gold);
-  stroke-width: 1.45;
+#home nav .icon {
+  width: 1.7em;
+  height: 1.7em;
 }
-#home nav button:hover,
+@media (hover: hover) {
+  #home nav button:hover {
+    background: var(--green);
+    color: var(--gold);
+  }
+}
 #home nav button:focus-visible {
   background: var(--green);
   color: var(--gold);
@@ -116,11 +121,15 @@ h1 small {
   padding-inline: 0.64em;
   margin-bottom: 0.34em;
 }
-#home #play:is(:hover, :focus-visible) {
+@media (hover: hover) {
+  #home #play:hover {
+    background: var(--cream);
+  }
+}
+#home #play:focus-visible {
   background: var(--cream);
 }
 #home #play svg {
-  color: inherit;
   width: 1em;
   stroke-width: 1.7;
 }
@@ -202,6 +211,18 @@ dialog[data-panel='pause'] .pauseAlbum {
 #dialog[data-panel='controls'] {
   width: min(94vw, 34em);
 }
+/* Only the rows scroll, so Wróć stays on the smallest screens. */
+#dialog[data-panel='controls'][open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog[data-panel='controls'] :is(header, footer) {
+  flex: none;
+}
+dialog[data-panel='controls'] article {
+  min-height: 0;
+  overflow: auto;
+}
 dialog[data-panel='controls'] p {
   display: grid;
   grid-template-columns: 39% 1fr;
@@ -216,6 +237,11 @@ dialog[data-panel='controls'] b {
 }
 dialog[data-panel='controls'] button {
   min-width: 8em;
+}
+@media (max-width: 620px) {
+  dialog[data-panel='controls'] p {
+    padding-block: 0.4em;
+  }
 }
 dialog[data-panel='tips'] article {
   display: grid;
@@ -235,8 +261,10 @@ dialog[data-panel='tips'] nav button {
   padding: 0.36em 0.55em;
   font-size: 0.95em;
 }
-dialog[data-panel='tips'] nav button:hover {
-  background: var(--green);
+@media (hover: hover) {
+  dialog[data-panel='tips'] nav button:hover {
+    background: var(--green);
+  }
 }
 dialog[data-panel='tips'] nav button[aria-current='true'] {
   background: var(--cream);
@@ -324,7 +352,7 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   #home #play {
     grid-column: 1/-1;
     font-size: 1.58em;
-    min-height: 1.78em;
+    min-height: max(44px, 1.78em);
   }
   #home nav button {
     justify-content: center;
@@ -336,7 +364,11 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
     flex-direction: row;
   }
   #home nav button:not(#play) {
-    min-height: 42px;
+    min-height: 44px;
+  }
+  #home nav .icon {
+    width: max(24px, 2em);
+    height: max(24px, 2em);
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
@@ -354,18 +386,6 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   }
   #dialog .guideHead img {
     width: 2.6em;
-  }
-  #dialog[data-panel='controls'] {
-    width: min(95vw, 49em);
-  }
-  dialog[data-panel='controls'] article {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 1.1em;
-  }
-  dialog[data-panel='controls'] p {
-    font-size: 0.93em;
-    padding-block: 0.32em;
   }
   #dialog[data-panel='pause'] {
     width: min(90vw, 38em);
@@ -400,6 +420,21 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
     margin-top: 0.55em;
   }
 }
+/* Ten rows of keys need two columns on a short laptop screen too. */
+@media (max-height: 600px) and (orientation: landscape) {
+  #dialog[data-panel='controls'] {
+    width: min(95vw, 49em);
+  }
+  dialog[data-panel='controls'] article {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.1em;
+  }
+  dialog[data-panel='controls'] p {
+    font-size: 0.93em;
+    padding-block: 0.32em;
+  }
+}
 @media (max-width: 740px) and (orientation: portrait) {
   .guideHead h2 {
     font-size: 1.4em;
@@ -407,10 +442,20 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   .guideHead img {
     width: 2.55em;
   }
+  /* A fixed height keeps the arrows under the thumb from one tip to the next. */
+  #dialog[data-panel='tips'][open] {
+    display: flex;
+    flex-direction: column;
+    height: min(94dvh, 44em);
+  }
   dialog[data-panel='tips'] article {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
   }
   dialog[data-panel='tips'] nav {
+    flex: none;
     display: flex;
     overflow-x: auto;
     padding-bottom: 0.25em;
@@ -420,6 +465,8 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
     flex: none;
   }
   dialog[data-panel='tips'] section {
+    flex: 1;
+    overflow: auto;
     padding: 1.1em 0 0;
     border: 0;
   }
