@@ -1,3 +1,4 @@
+import { open } from './curve.mjs'
 import { angle, aisleClear, clamp, distance, stopRadius } from './map.mjs'
 import { choose, nextOpportunity } from './rules.mjs'
 
@@ -72,7 +73,7 @@ export function updateRoaming(n, dt) {
   )
   const busy = n.block || n.eks || n.cantus || n.singer || n.toasting || teaching || n.empties.some((e) => e.slide)
   if (!n.roamer) {
-    if (!busy) invite(n)
+    if (!busy && open(n, 'stroll')) invite(n)
     return
   }
   const g = n.roamer,

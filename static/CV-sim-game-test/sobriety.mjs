@@ -1,4 +1,5 @@
 import { acrossWall, distance } from './map.mjs'
+import { open, opens } from './curve.mjs'
 
 export const soberSeconds = 105
 export const toastDuration = 1.65
@@ -6,7 +7,7 @@ export const napSeconds = 10
 
 // Offer a borrowed cup. It is separate from the eight circulating kitchen mugs.
 export function inviteToast(n, g, occasion) {
-  if (!g || n.offer || n.drinks >= 4 || n.toasting || n.eks || n.pendingEks || n.t < n.nextToast) return
+  if (!g || !open(n, 'toast') || n.offer || n.drinks >= 4 || n.toasting || n.eks || n.pendingEks || n.t < n.nextToast) return
   const at = n.t + (occasion === 'song' ? 3.35 : occasion === 'helper' ? 0.2 : 1.1)
   n.offer = { g, at, until: at + 8.5, occasion }
 }
@@ -88,7 +89,7 @@ export function toastAfterDelivery(n, g, byHelper, perfect, table) {
   if (n.impairment === 4 && perfect && ++n.unsteadyPasses === 5) n.medals.add('Nie po mnie widać')
   if (table) inviteToast(n, g, 'table')
   else if (g.storyTold) inviteToast(n, g, 'story')
-  else if (n.served >= 2 && (perfect || n.served === 2 || n.served % 4 === 0)) inviteToast(n, g, 'service')
+  else if (perfect || n.served === Math.max(2, opens.toast) || n.served % 4 === 0) inviteToast(n, g, 'service')
   g.storyTold = false
 }
 

@@ -5,6 +5,7 @@ import { inviteCatch } from './returns.mjs'
 import { choose } from './rules.mjs'
 import { pick } from './service.mjs'
 import { index as songs } from './pagina.mjs'
+import { open } from './curve.mjs'
 
 // A cooldown only makes something eligible. The actual cue must come from
 // service, the player's route, a musical invitation, or a gap at the bar.
@@ -111,7 +112,7 @@ export class Director {
 
   foam(n, kind) {
     if (
-      n.served < 3 ||
+      !open(n, 'foam') ||
       !n.introduced.has(kind) ||
       this.inRound ||
       this.state === 'Spokojnie' ||
@@ -273,6 +274,7 @@ export class Director {
       safe &&
       earned &&
       this.dismissed !== this.deliveredAt &&
+      open(n, 'song') &&
       sinceSong >= 4 &&
       n.t - this.songAt >= 56 - 13 * n.pace &&
       elapsed >= 0.9 &&
@@ -359,6 +361,7 @@ export class Director {
       n.p.vz > -0.3 &&
       n.t - this.slideAt > 9 - 3.5 * tempo &&
       n.t - this.deliveredAt < 25 &&
+      open(n, 'catch') &&
       inviteCatch(n)
     ) {
       this.slideAt = n.t
@@ -381,7 +384,7 @@ export class Director {
       queue.length > 0 &&
       n.p.z > 4.65 &&
       n.p.vz < -0.34 &&
-      n.served >= 3 &&
+      open(n, 'block') &&
       n.served - this.lastBlockCount >= 2 &&
       n.t - this.blockAt > (this.blockAt > this.strollAt ? 31 : 21) - 6 * tempo &&
       n.patience > 32 &&
@@ -437,6 +440,7 @@ export class Director {
     if (
       !resting &&
       this.roundReady &&
+      open(n, 'round') &&
       n.t - Math.max(this.deliveredAt, this.songAt) < 12 &&
       n.served - this.lastRoundCount >= 6 &&
       n.t - this.roundAt > 45 - Math.max(0, this.service.form) * 12 &&

@@ -46,6 +46,7 @@ import {
   tableBook,
 } from './pagina.mjs'
 import { tickEks, callEks, gulp } from './eks.mjs'
+import { warned } from './curve.mjs'
 import { arriving, onStage } from './staging.mjs'
 import {
   drinkHand,
@@ -170,6 +171,7 @@ export class Night {
     this.score = 0
     this.served = 0
     this.soaked = 0
+    this.warnings = 0
     this.spilled = 0
     this.sung = 0
     this.asked = 0
@@ -452,7 +454,9 @@ export class Night {
     this.effect('splash', 1, g)
     this.effect('laugh', 0.9)
     this.combo = this.streak = 0
-    if (deliberate) this.penalty(g.rank === 'filister' ? 'Oblany filister!' : 'Oblany barwiarz!')
+    // The first one costs patience and a warning. After that it is the wall.
+    if (deliberate && warned(this)) this.patienceChange(-12)
+    else if (deliberate) this.penalty(g.rank === 'filister' ? 'Oblany filister!' : 'Oblany barwiarz!')
     else {
       this.patienceChange(-12)
       this.note('Oblany gość!  −12 cierpliwości', 1.5, 2)
