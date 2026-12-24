@@ -150,17 +150,17 @@ function balance(n, e, touch) {
           ? e.hits === 4 && good
             ? 'Ostatni łyk!'
             : ''
-          : 'Przechyl kufel',
+          : 'Za nisko!',
   )
   words(
     $('beatHelp'),
     done
       ? e.extra || (e.bonus ? '+' + e.bonus + ' cierpliwości' : '')
       : e.releaseNeeded
-        ? 'Puść i złap oddech'
+        ? 'Kaszel! Złap oddech'
         : high
-          ? 'Opuść trochę kufel'
-          : 'Utrzymaj na zielonym',
+          ? 'Zaraz się zakrztusisz'
+          : 'Na zielonym piwo płynie',
   )
   $('heckle').hidden = done || !(e.asideUntil > n.t)
   if (!$('heckle').hidden) words($('heckle'), e.aside)

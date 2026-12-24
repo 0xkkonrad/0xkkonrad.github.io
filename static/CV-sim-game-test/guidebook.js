@@ -9,7 +9,7 @@ const tips = [
   [
     'Pierwszy kufel',
     'Szukaj wąsacza',
-    'Strzałka przy portrecie wskazuje gościa. Nalewasz albo podajesz? Puść na zielonym. Przegapiłeś? Trzymaj dalej, kreska wróci. Za trafienie w sam środek jest premia.',
+    'Strzałka przy portrecie wskazuje gościa. Zielone pole to pełny kufel i celne podanie, sam środek daje premię. Kreska zawsze wraca.',
     'Kiedyś podałem trzy piwa temu samemu. Nie protestował.',
   ],
   [
@@ -21,25 +21,25 @@ const tips = [
   [
     'Aparat',
     'Przy fortepianie',
-    'Odłóż pełne kufle i weź aparat. Przeciągnij, żeby ustawić kadr. Zdjęcia znajdziesz w Pocztówkach.',
+    'Aparat bierzesz z pustymi rękami. Zdjęcia trafiają do Pocztówek.',
     'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
   ],
   [
     'Cierpliwość',
     'Kto czeka najdłużej?',
-    'Pomarańczowy pasek oznacza, że sala traci cierpliwość. Czerwony to ostatni dzwonek. Spóźnisz się z kuflem? Sala traci 42 punkty cierpliwości, Ty do 90 punktów z wyniku.',
+    'Pomarańczowy pasek: gość się niecierpliwi. Czerwony: ostatni dzwonek. Spóźniony kufel kosztuje salę 42 punkty cierpliwości, a Ciebie do 90 punktów.',
     'Jak już stukają w stół, zostaw zmywanie.',
   ],
   [
     'Bieg',
     'Zwolnij przed zakrętem',
-    'Na prostej możesz biec: trzymaj Shift albo przycisk „Bieg”. Przed skrętem puść i wyhamuj łagodnie, bo rozlejesz piwo. Za oblanie gościa czeka Cię eks. Możesz też kliknąć albo stuknąć cel: fuks pobiegnie sam i sam zwolni przed zakrętem.',
+    'Bieg na zakręcie rozlewa piwo. Za pierwszego oblanego gościa dostaniesz ostrzeżenie, za następnego eks. Do wskazanego celu fuks biegnie sam i sam zwalnia przed zakrętem.',
     'Kamizelka wyschła w godzinę. Historię tej kamizelki znam już na pamięć.',
   ],
   [
     'Blat',
     'Cztery miejsca przy soku',
-    'Podejdź do wybranego miejsca. Naciśnij E lub przycisk akcji, żeby odłożyć albo zabrać kufel. Chcesz dwa? Naciśnij dwa razy bez ruszania się.',
+    'Na blacie czekają do czterech pełnych kufli. Nalej na zapas, zanim sala się rozkręci.',
     'Gdy filister zaczyna od «za moich czasów», zdążysz nalać coś na zapas.',
   ],
   [
@@ -51,18 +51,18 @@ const tips = [
   [
     'Przy barze',
     'Zerówka i mleko',
-    'Naciśnij raz, żeby otworzyć butelkę albo wstrząsnąć kartonem. Po sygnale przytrzymaj, żeby nalać.',
+    'Butelkę trzeba najpierw otworzyć, a karton wstrząsnąć. Dopiero potem leje się do kufla.',
     'Raz wstrząsnąłem zerówką. Sprzątania na pół nocy.',
   ],
   [
     'Łapanie',
     'Stań od strony kuchni',
-    'Wbiegnij w błękitne koło lub podejdź do sunącego kufla. Złapiesz go bez naciskania przycisku. Jeśli się rozbije, zamieć szkło, żeby odzyskać kufel.',
+    'Błękitne koło pokazuje, dokąd dojedzie pusty kufel. Stań w nim, a złapiesz go sam. Rozbity wraca do obiegu po zamieceniu.',
   ],
   [
     'Zmywanie',
     'Osiem kufli na całą salę',
-    'Przy zlewie przytrzymaj E lub przycisk akcji. Umyjesz do czterech kufli naraz. Wystarczy też kliknąć albo stuknąć zlew. Możesz też oddać puste drugiemu fuksowi.',
+    'Zlew myje do czterech kufli naraz. Puste możesz też oddać drugiemu fuksowi.',
     'Jak nie masz pustych, weźmie pełny i sam go zaniesie.',
   ],
   [
@@ -74,19 +74,19 @@ const tips = [
   [
     'Pagina',
     'Która to strona?',
-    `Ktoś woła, że chce zaśpiewać? Podejdź, zanim się rozmyśli, bo sala straci ${callPenalty} punktów cierpliwości. Poda pieśń i wyśle Cię po paginę: masz ${pageSeconds} s, a po dłuższym spacerze kilka więcej. Śpiewnika szukaj w sali klubowej na stoliku albo u filistra. Numer wpisz w sali komerszowej. Potem masz ${verseSeconds} s na wybór dalszych słów pieśni.`,
+    `Ktoś chce zaśpiewać? Podejdź, zanim się rozmyśli, bo sala straci ${callPenalty} punktów cierpliwości. Poda pieśń i wyśle Cię po numer strony: masz ${pageSeconds} s. Śpiewnik leży w sali klubowej albo ma go filister. Na dalsze słowa pieśni masz ${verseSeconds} s.`,
     'Znasz stronę? Odpowiedz z pamięci. Punkty liczą się podwójnie.',
   ],
   [
     'Toast',
     'Po jednym czy po dwóch?',
-    'Po zaproszeniu odłóż pełne kufle i przytrzymaj E lub przycisk akcji. Po jednym szybciej biegasz i łatwiej trafiasz w sam środek. Po dwóch dalej posyłasz kufle po stole.',
+    'Toast wznosisz z pustymi rękami. Po jednym szybciej biegasz i łatwiej trafiasz w sam środek. Po dwóch dalej posyłasz kufle po stole.',
     'Po trzecim trudniej wyhamować. Po czwartym trudniej trafić do kuchni.',
   ],
   [
     'Eks',
     'Pod ścianę!',
-    `Trzymaj, żeby unieść kufel. Puść, żeby go opuścić. Utrzymaj kreskę na zielonym. Jeśli zakrztusisz się ${coughLimit} razy albo przekroczysz ${eksLimit} s, pijesz drugi raz.`,
+    `Kufel pod ścianą pijesz do dna. Piwo płynie, gdy kreska jest na zielonym. ${coughLimit} zakrztuszenia albo ${eksLimit} s i pijesz drugi.`,
     `Zmieść się w ${perfectSeconds} s bez kaszlu, a sala odzyska 10 punktów cierpliwości.`,
   ],
   [
@@ -126,32 +126,32 @@ const tips = [
   [
     'Wyzwania',
     'Rzuć wyzwanie',
-    'Wybierz pocztówkę i naciśnij „Rzuć wyzwanie”. Wyślij link z wynikiem do pobicia albo sam kod wieczoru.',
+    'Każda pocztówka może być wyzwaniem. Wyślij link z wynikiem do pobicia albo sam kod wieczoru.',
   ],
 ]
 
 function controls(touch) {
   return touch
     ? [
-        ['Lewy kciuk', 'Przeciągnij, żeby iść. Im dalej, tym szybszy krok.'],
-        ['Bieg', 'Trzymaj, żeby biec. Puść, żeby zwolnić.'],
+        ['Lewy kciuk', 'Ruch. Im dalej, tym szybszy krok.'],
+        ['Bieg', 'Biegnie, póki trzymasz.'],
         ['Stuknij cel', 'Po prawej: gość, kran albo podłoga. Fuks sam tam pobiegnie.'],
         ['Przycisk akcji', 'Mówi, co teraz zrobisz: „Nalej”, „Podaj”, „Weź”. Przygasa, gdy nic nie ma w zasięgu.'],
-        ['Trzymaj i puść', 'Nalewanie i podanie. Puść na zielonym.'],
-        ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
-        ['Pagina', 'Podejdź do wołającego. Stuknij tytuł, wpisz stronę i wybierz dalsze słowa.'],
-        ['Aparat', 'Przy fortepianie stuknij „Weź”.'],
+        ['Trzymaj i puść', 'Nalewanie i podanie.'],
+        ['Eks', 'Trzymasz: kufel w górę. Puszczasz: w dół.'],
+        ['Pagina', 'Tytuł, numer strony, dalsze słowa.'],
+        ['Aparat', 'Przy fortepianie.'],
       ]
     : [
         ['WASD / Shift / Spacja', 'Ruch / bieg / zryw'],
         ['Kliknij cel', 'Gość, kran, podłoga. Fuks pobiegnie sam.'],
         ['E lub klik w cel', 'Weź lub odłóż kufel.'],
-        ['Trzymaj i puść', 'Nalewanie i podanie. Puść na zielonym.'],
-        ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
-        ['Prawy przycisk', 'Kliknij, żeby odłożyć kufel. Przeciągnij, żeby rozejrzeć się po sali.'],
-        ['Kółko', 'Zbliżenie. Kliknij, żeby przywrócić widok.'],
-        ['Pagina', 'Podejdź do wołającego. Numer strony i Enter, potem 1–3.'],
-        ['Aparat', 'E przy fortepianie. Spacją zrób zdjęcie.'],
+        ['Trzymaj i puść', 'Nalewanie i podanie.'],
+        ['Eks', 'Trzymasz: kufel w górę. Puszczasz: w dół.'],
+        ['Prawy przycisk', 'Klik odkłada kufel. Przeciągnięcie obraca widok.'],
+        ['Kółko', 'Zbliżenie. Klik przywraca widok.'],
+        ['Pagina', 'Numer strony i Enter, potem 1–3.'],
+        ['Aparat', 'E przy fortepianie. Spacja robi zdjęcie.'],
         ['Esc', 'Pauza lub powrót'],
       ]
 }

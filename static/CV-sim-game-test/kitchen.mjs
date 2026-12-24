@@ -152,7 +152,7 @@ export function filling(n, dt) {
       n.prep = null
       n.prepared = kind
       n.effect(kind === 'zero' ? 'cap' : 'toast', kind === 'zero' ? 1 : 0.45)
-      n.note('Przytrzymaj, żeby nalać', 1.3)
+      n.note(kind === 'zero' ? 'Butelka otwarta' : 'Mleko wstrząśnięte', 1.3)
     }
   }
   if (n.pouring < 0) return

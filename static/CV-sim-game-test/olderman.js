@@ -91,52 +91,29 @@ function hide() {
   hud.classList.remove('mentoring', 'barAdvice')
 }
 
-// A short aside, then a playable instruction. The mentor leaves during
+// A short aside, then what is at stake. Buttons and meters show how; the
+// mentor says why. He leaves during
 // every precision interaction so the meter has the player's full attention.
 const lessons = {
   welcome: [
     'Pierwsza knajpa, fuksie? Widzisz tego z wąsem?',
-    'Przytrzymaj S ↓ · Do kuchni',
-    'Lewym kciukiem w dół · Do kuchni',
+    'S ↓ · Piwo czeka w kuchni',
+    'Piwo czeka w kuchni ↓',
   ],
-  tap: [
-    'Tylko powoli. Piwa też trochę nalej.',
-    'Jasne · Trzymaj E, puść na zielonym',
-    'Jasne · Trzymaj „Nalej”, puść na zielonym',
-  ],
-  run: [
-    'No, teraz do wąsacza.',
-    'Shift na prostej · Zwolnij przed zakrętem',
-    'Trzymaj „Bieg” na prostej · Puść przed zakrętem',
-  ],
-  pass: [
-    'Ostrożnie. To jego lepsza kamizelka.',
-    'Podaj · Trzymaj E, puść na zielonym',
-    'Trzymaj „Podaj”, puść na zielonym',
-  ],
+  tap: ['Tylko powoli. Piwa też trochę nalej.', 'Zielone pole to pełny kufel'],
+  run: ['No, teraz do wąsacza.', 'Bieg na zakręcie rozlewa piwo'],
+  pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Za mocno i piwo ląduje na kamizelce'],
   served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],
   storage: ['Możesz sobie nalać na zapas.', 'Blat przy soku · Cztery miejsca'],
-  wash: [
-    'Nie biegaj z każdym z osobna.',
-    'Zbierz do czterech · Przy zlewie przytrzymaj E',
-    'Zbierz do czterech · Przy zlewie przytrzymaj „Umyj”',
-  ],
-  catch: ['Łap, fuksie!', 'Wbiegnij w błękitne koło'],
-  camera: [
-    'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
-    'Weź aparat przy fortepianie · E lub klik',
-    'Aparat przy fortepianie · Stuknij „Weź”',
-  ],
+  wash: ['Nie biegaj z każdym z osobna.', 'Zlew myje cztery kufle naraz'],
+  catch: ['Łap, fuksie!', 'Błękitne koło: tam dojedzie kufel'],
+  camera: ['Zrób nam zdjęcie, póki jeszcze wyglądamy.', 'Aparat leży przy fortepianie'],
   berry: ['Raz przyniosłem sok osobno. Do dziś za mną wołają „Kompot”!', 'Dolej sok do tego samego kufla'],
   dizzy: ['Fuksie, popatrz na mnie. Na tego pośrodku.', 'Kanapa w sali klubowej · Drzemka 10 s'],
-  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Toast · Przytrzymaj E', 'Przytrzymaj „Toast”'],
+  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Zaprasza Cię na toast'],
   chain: ['Dawaj następny, póki klaszczą.', 'Dwa podania w 9 sekund dają premię'],
-  sweep: [
-    'Fuksie, miotła!',
-    'Przytrzymaj E przy szkle · Odzyskasz kufel',
-    'Przytrzymaj „Zamieć” przy szkle · Odzyskasz kufel',
-  ],
-  foam: ['Ten to akurat ma wymagania co do piany.', 'Traf w ★ po premię'],
+  sweep: ['Fuksie, miotła!', 'Zamiecione szkło wraca jako kufel'],
+  foam: ['Ten to akurat ma wymagania co do piany.', '★ na mierniku to jego piana'],
   song: ['Słyszysz? Ktoś ma ochotę zaśpiewać.', 'Podejdź do niego · Poda Ci pieśń'],
 }
 function tip(n, aim) {

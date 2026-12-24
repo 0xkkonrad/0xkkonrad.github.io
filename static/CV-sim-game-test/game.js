@@ -19,6 +19,7 @@ import { acrossWall, atCounter, clamp, angle, distance, target } from './map.mjs
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
 import { recipes, slotHint, syrupHint } from './service.mjs'
+import { veteran } from './curve.mjs'
 import { arriving, herald, leadPace, onStage, typedAhead } from './staging.mjs'
 import { actionFor, timed } from './action.mjs'
 import { createStick, isTap, moveStick, outside, resting, stickRadius } from './stick.mjs'
@@ -113,7 +114,10 @@ try {
 }
 
 let scope
-if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && new URLSearchParams(location.search).has('director'))
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+// The browser test scripts each drive one mechanic and expect it from the first mug.
+if (local && navigator.webdriver) veteran()
+if (local && new URLSearchParams(location.search).has('director'))
   import('./scope.js').then((module) => {
     scope = module.createScope()
   })
@@ -511,10 +515,12 @@ function hint(aim) {
   // The touch button prints its own verb, so a touch hint only adds the detail.
   const key = touch() ? '' : 'E'
   const use = key && key + '  ·  '
-  const hold = key ? 'Przytrzymaj ' + key : 'Przytrzymaj'
+  // The touch button also says when to hold, so only the keyboard hint spells that out.
+  const holdKey = key && 'Przytrzymaj ' + key
+  const hold = holdKey && holdKey + '  ·  '
   if (n.drinking || n.phase !== 'play' || n.pouring >= 0 || n.charge) return ''
   if (n.toasting) return ''
-  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : hold + '  ·  Toast  +1 kufel'
+  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : hold + 'Toast  +1 kufel'
   if (aim?.type === 'guestbook') return use + 'Wpisz się do księgi'
   if (aim?.type === 'camera') return use + 'Weź aparat'
   if (n.recovery) {
@@ -536,27 +542,27 @@ function hint(aim) {
   }
   if (n.prep) return n.prep.kind === 'milk' ? 'Wstrząsasz mlekiem…' : 'Otwierasz butelkę…'
   if (aim?.type === 'slot') return slotHint(n, aim.obj, key)
-  if (aim?.type === 'sweep') return hold + (aim.obj.spill ? '  ·  Wytrzyj kałużę' : '  ·  Zamieć szkło')
+  if (aim?.type === 'sweep') return hold + (aim.obj.spill ? 'Wytrzyj kałużę' : 'Zamieć szkło')
   if (aim?.type === 'book')
     return use + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
   if (n.cantus?.answer === null && n.cantus.consulted && Math.abs(p.z) < 6.7)
-    return touch() ? 'Dotknij tytułu i podaj numer strony' : 'Numer strony + Enter'
+    return touch() ? 'Sala czeka na numer strony' : 'Numer strony + Enter'
   if (n.empties.some((e) => e.slide)) return 'Łap kufel!'
   if (!aim && !n.freeReturns && !full && n.dirty) return '4/4 · Do zlewu'
   if (aim?.type === 'empty') return use + 'Zbierz kufle'
   if (aim?.type === 'sink')
-    return hold + '  ·  ' + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Opróżnij zbędne kufle' : 'Napij się wody')
+    return hold + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Opróżnij zbędne kufle' : 'Napij się wody')
   if (aim?.type === 'sofa')
     return !n.drinks
       ? 'Nie chce Ci się spać'
       : n.rested
         ? 'Już się wyspałeś'
-        : hold + '  ·  Drzemka ' + napSeconds + ' s  ·  −1 kufel'
+        : hold + 'Drzemka ' + napSeconds + ' s  ·  −1 kufel'
   if (aim?.type === 'rapier') return use + 'Rapier'
   if (aim?.type === 'piano') return use + 'Fortepian'
   if (aim?.type === 'loose') return use + 'Podnieś'
   if (aim?.type === 'helper') return use + (n.dirty ? 'Przekaż brudne kufle' : 'Przekaż kufel')
-  if (aim?.type === 'tap' && aim.obj.id === 'berry') return syrupHint(n, hold)
+  if (aim?.type === 'tap' && aim.obj.id === 'berry') return syrupHint(n, holdKey)
   if (!full && !n.clean && !n.hands.some(Boolean)) {
     if (n.slots.some((s) => s.m)) return 'Sprawdź blat przy soku'
     if (n.dirty) return 'Zlew po prawej'
@@ -572,7 +578,7 @@ function hint(aim) {
   }
   if (aim?.type === 'tap') {
     const topUp = n.hands.find((m) => m && m.fill < 0.66 && recipes[m.kind].base === aim.obj.id)
-    if (topUp) return hold + '  ·  Uzupełnij ' + recipes[topUp.kind].label.toLowerCase()
+    if (topUp) return hold + 'Uzupełnij ' + recipes[topUp.kind].label.toLowerCase()
     if (
       n.prepared !== aim.obj.id &&
       ['milk', 'zero'].includes(aim.obj.id) &&
@@ -582,7 +588,7 @@ function hint(aim) {
     if (n.hands.every((m) => m && m.fill >= 0.66)) return 'Masz już dwa pełne'
     if (!n.clean && full) return 'Wróć na salę'
     if (full && n.served === 0) return 'Wróć do wąsacza przy zielonym stole'
-    return hold + '  ·  ' + aim.obj.label
+    return hold + aim.obj.label
   }
   if (!full && n.dirty && p.z > 7.1) return 'Umyj kufle przy zlewie'
   if (p.z < -6.7 && n.waiting.length) return 'Wróć na salę'
@@ -592,10 +598,10 @@ function hint(aim) {
       return touch()
         ? 'Ruch po lewej  ·  Kuchnia ↓'
         : Math.abs(p.orbit) < 0.08
-          ? 'Trzymaj S  ·  Do kuchni ↓'
+          ? 'S  ·  Do kuchni ↓'
           : 'WASD  ·  Idź za strzałkami'
     // Em spaces keep the two instructions apart, where a run of plain spaces would collapse.
-    return touch() ? 'Trzymaj „Bieg”  ·  Do kuchni' : 'Shift  ·  Bieg\u2003\u2003Spacja  ·  Zryw'
+    return touch() ? 'Na prostej możesz biec' : 'Shift  ·  Bieg\u2003\u2003Spacja  ·  Zryw'
   }
   if (
     aim?.type === 'person' &&
@@ -605,7 +611,7 @@ function hint(aim) {
     !aim.obj.order.level
   )
     return use + 'Zapytaj, co zamawiał'
-  if (aim?.type === 'person' && full && n.served < 2) return hold + '  ·  Puść na zielonym'
+  if (aim?.type === 'person' && full && n.served < 2) return hold && hold + 'Podaj'
   if (n.shards.length && !full && !n.dirty && n.clean < 3) return 'Zamieć szkło · +1 kufel'
   return ''
 }
@@ -732,15 +738,15 @@ function hud(aim = night.aim) {
     $('needle').style.left = shot.power * 100 + '%'
     const label =
       shot.error > shot.width
-        ? 'Poczekaj, kreska wróci'
+        ? 'Kreska wróci'
         : shot.error >= -shot.width
           ? head && Math.abs(shot.power - shot.foamTarget) <= 0.05
-            ? '★ Puść!'
-            : 'Puść!'
+            ? '★ Teraz!'
+            : 'Teraz!'
           : head
-            ? 'Puść na zielonym · ★ premia'
-            : 'Puść na zielonym'
-    const cue = shot.split ? (shot.half ? 'Pół na pół · ' : 'Jasne · ') + label : label
+            ? '★ premia za pianę'
+            : ''
+    const cue = shot.split ? [shot.half ? 'Pół na pół' : 'Jasne', label].filter(Boolean).join(' · ') : label
     textIfChanged('prompt', cue)
     // The prompt says green and the best window inside it is ivory, so the first two mugs name it.
     $('centreHint').hidden = n.served > 1
@@ -828,21 +834,16 @@ function summon(moment) {
   }
   $('pageTime').hidden = !!e
   if (!e) showPageTime(moment)
-  const grip = touch() ? 'przycisk' : 'E'
   if (e?.repeat) {
     $('eventHelp').textContent = e.last ? 'Jeszcze jeden eks i po knajpie.' : 'Drugi eks. Tym razem do dna, fuksie.'
   } else if (e) {
-    $('eventHelp').textContent =
-      'Trzymaj ' +
-      grip +
-      ', żeby unieść kufel. Puść, żeby go opuścić.\nUtrzymaj kreskę na zielonym.\n' +
-      (e.last
-        ? 'Piąty kufel kończy knajpę.'
-        : `Masz ${eksLimit} s. Jeśli nie zdążysz albo zakrztusisz się ${coughLimit} razy, pijesz drugi raz.`)
+    $('eventHelp').textContent = e.last
+      ? 'Kufel do dna. To Twój piąty: po nim koniec knajpy.'
+      : `Kufel do dna w ${eksLimit} s. ${coughLimit} zakrztuszenia i pijesz drugi.`
   } else {
     $('eventHelp').textContent =
-      (moment.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik znajdziesz w sali klubowej.') +
-      '\nWróć na salę, podaj stronę i dokończ pieśń.'
+      'Sala czeka na numer strony. ' +
+      (moment.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik leży w sali klubowej.')
   }
   $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Do dna' : 'Pod ścianę') : 'Ruszam'
   alertScreen.hidden = false

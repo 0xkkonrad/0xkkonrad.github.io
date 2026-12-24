@@ -455,8 +455,9 @@ export class Night {
     this.effect('laugh', 0.9)
     this.combo = this.streak = 0
     // The first one costs patience and a warning. After that it is the wall.
-    if (deliberate && warned(this)) this.patienceChange(-12)
-    else if (deliberate) this.penalty(g.rank === 'filister' ? 'Oblany filister!' : 'Oblany barwiarz!')
+    const reason = g.rank === 'filister' ? 'Oblany filister!' : 'Oblany barwiarz!'
+    if (deliberate && warned(this, reason)) this.patienceChange(-12)
+    else if (deliberate) this.penalty(reason)
     else {
       this.patienceChange(-12)
       this.note('Oblany gość!  −12 cierpliwości', 1.5, 2)
@@ -731,7 +732,7 @@ export class Night {
     this.charge = null
     if (!shot.inRange || !this.hands[hand] || this.phase !== 'play' || this.drinking) return
     if (shot.error < -shot.width) {
-      this.note('Za słabo · Puść na zielonym', 1.15)
+      this.note('Za słabo!', 1.15)
       return
     }
     const beer = this.hands[hand]

@@ -13,15 +13,22 @@ export const opens = {
 
 export const open = (n, what) => n.served >= opens[what]
 
+// The night as it was before the curve: every extra from the start and no
+// spill warning. For tests, which drive one mechanic at a time.
+export function veteran() {
+  Object.assign(opens, { toast: 0, catch: 0, foam: 3, block: 3, stroll: 0, song: 0, round: 0 })
+  leniency.spills = 0
+}
+
 // A beer thrown over a guest at a run earns this many warnings a night from
 // the Olderman. After that it is the wall, as before.
 export const leniency = { spills: 1 }
 
-export function warned(n) {
+export function warned(n, reason) {
   if (n.warnings >= leniency.spills) return false
   n.warnings++
   n.say(n.people[0], 'Fuksie, uważaj! Następnym razem eks!', 3.6)
-  n.note('Ostrzeżenie!  Następnym razem eks', 3, 3)
+  n.note(reason + '  ·  Ostrzeżenie', 3, 3)
   n.effect('stuk', 1)
   return true
 }
