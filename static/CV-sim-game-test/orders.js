@@ -8,13 +8,13 @@ const words = (el, text) => {
 function cup(d) {
   return '<span class="cup ' + d.id + '" style="--drink:' + d.rim + '"><i></i></span>'
 }
+// Where a guest's portrait sits on the shared sheet of faces.
+export const faceAt = (g) => (g.model % 5) * 25 + '% ' + (Math.floor(g.model / 5) * 100) / 3 + '%'
 function portrait(g) {
   return (
     '<span class="face" style="background-position:' +
-    (g.model % 5) * 25 +
-    '% ' +
-    (Math.floor(g.model / 5) * 100) / 3 +
-    '%"><i class="direction" aria-hidden="true"></i></span>'
+    faceAt(g) +
+    '"><i class="direction" aria-hidden="true"></i></span>'
   )
 }
 function at(el, point) {
@@ -83,6 +83,43 @@ function showGuestStates(n, room) {
       at(label, point)
     }
   }
+}
+// The camera is free to orbit the fuks. Positive screen angles turn clockwise.
+const headingTo = (n, g) => Math.round(((Math.atan2(g.x - n.p.x, n.p.z - g.z) + n.p.orbit) * 36) / Math.PI) * 5
+// A guest who wants to sing shares the rail with the orders: the same
+// portrait and bearing, and a bar for how long he is still willing to wait.
+let singing
+function showSinger(n, room) {
+  const s = n.singer
+  if (singing && singing.call !== s) {
+    singing.ticket.remove()
+    singing.badge.remove()
+    singing = null
+  }
+  if (!s) return
+  const g = s.g
+  if (!singing) {
+    const ticket = document.createElement('div')
+    ticket.className = 'ticket song'
+    ticket.innerHTML = portrait(g) + '<div><strong>Chce śpiewać</strong><small>Podejdź do niego</small></div><b></b>'
+    $('tickets').append(ticket)
+    const badge = document.createElement('div')
+    badge.className = 'badge song'
+    badge.innerHTML = '<strong>♪</strong>'
+    $('tags').append(badge)
+    singing = { call: s, ticket, badge, arrow: ticket.querySelector('.direction'), line: ticket.querySelector('b') }
+  }
+  const heading = headingTo(n, g)
+  if (singing.heading !== heading) {
+    singing.heading = heading
+    singing.arrow.style.transform = 'rotate(' + heading + 'deg)'
+  }
+  singing.ticket.classList.toggle('late', s.nudged)
+  singing.line.style.transform = 'scaleX(' + clamp((s.until - n.t) / s.limit) + ')'
+  const point = room.screenPoint(g)
+  const speaking = g.until > n.t && g.id === n.lastCall
+  singing.badge.hidden = !point || (point.y * innerHeight) / 100 < safeTop() + 46 || speaking || !!n.charge
+  if (!singing.badge.hidden) at(singing.badge, point)
 }
 const tickets = new Map()
 const tags = new Map()
@@ -190,9 +227,7 @@ export function orders(n, room, aim) {
       item.ticket.querySelector('strong').textContent = remember ? 'To samo' : d.label
       item.badge.innerHTML = remember ? '<strong>?</strong>' : cup(d)
     }
-    // The camera is free to orbit the fuks. Positive screen angles turn clockwise.
-    const bearing = Math.atan2(g.x - n.p.x, n.p.z - g.z) + n.p.orbit
-    const heading = Math.round((bearing * 36) / Math.PI) * 5
+    const heading = headingTo(n, g)
     if (item.heading !== heading) {
       item.heading = heading
       item.arrow.style.transform = 'rotate(' + heading + 'deg)'
@@ -230,6 +265,7 @@ export function orders(n, room, aim) {
       !!n.charge
     if (!badge.hidden) at(badge, point)
   }
+  showSinger(n, room)
   const available = n.taps
   for (const [tap, el] of tags) {
     const show = !n.eks && n.p.z > 5.85 && n.pouring < 0 && (tap === stations.sink || available.includes(tap))
@@ -252,10 +288,11 @@ export function orders(n, room, aim) {
   }
 }
 
-export function call(n, room) {
+// An eks silences the bubbles, except for the call that announces it.
+export function call(n, room, summoned = false) {
   const el = $('call'),
     g = n.people[n.lastCall]
-  if (n.eks || !g || g.until <= n.t || n.phase !== 'play' || (n.cantus && g.words.startsWith('Fuks, pagina!'))) {
+  if ((n.eks && !summoned) || !g || g.until <= n.t || n.phase !== 'play') {
     el.hidden = true
     return
   }
@@ -269,15 +306,21 @@ export function call(n, room) {
   // Place those words below the guest, leaving the bubbles and face clear.
   const space = high && ((side > 0 ? 100 - point.x : point.x) * innerWidth) / 100
   const below = high && g.order?.soberOnly && (space < bubbleWidth + 36 || innerWidth - space < sealMargin())
-  const x = point ? point.x + (high && !below ? (side * (bubbleWidth * 0.5 + 30) * 100) / innerWidth : 0) : 50
   const margin = ((bubbleWidth / 2 + 6) * 100) / innerWidth
-  const center = clamp(x, margin, 100 - margin)
   let y = point
     ? Math.max(((topEdge + (high ? 49 : 15)) * 100) / innerHeight, point.y + (high ? 8 : -1))
     : Math.max(22, ((topEdge + 52) * 100) / innerHeight)
   if (below) y = Math.max(y, room.project(g, g.stand ? 1.32 : 1.01)?.y ?? point.y + 20)
+  // A high call normally sits beside the guest. When the rail pushes the words
+  // well below him, or a narrow screen leaves no room at his side, hang them
+  // straight under him with the tail pointing back up.
+  const aside = high && clamp(point.x + (side * (bubbleWidth * 0.5 + 30) * 100) / innerWidth, margin, 100 - margin)
+  const pushed = high && topEdge + 49 - ((point.y + 8) * innerHeight) / 100 > 34
+  const squeezed = high && (Math.abs(aside - point.x) * innerWidth) / 100 < bubbleWidth * 0.5 + 8
+  const under = !below && (pushed || squeezed)
+  const center = !point ? 50 : high && !below && !under ? aside : clamp(point.x, margin, 100 - margin)
   el.hidden = false
-  el.className = below ? 'below' : point ? (high ? 'side' : 'above') : 'away'
+  el.className = below ? 'below' : point ? (high ? (under ? 'side under' : 'side') : 'above') : 'away'
   words(el, point ? g.words : (left ? '‹  ' : '') + g.words + (left ? '' : '  ›'))
   if (lastAnnouncement !== g.until) {
     lastAnnouncement = g.until
@@ -289,5 +332,5 @@ export function call(n, room) {
       '--tail',
       clamp(((point.x - center) * innerWidth) / 100, -bubbleWidth * 0.4, bubbleWidth * 0.4) + 'px',
     )
-  at(el, { x: center, y: Math.min(y, n.cantus ? 48 : 75) })
+  at(el, { x: center, y: Math.min(y, n.cantus ? 48 : summoned ? 54 : 75) })
 }

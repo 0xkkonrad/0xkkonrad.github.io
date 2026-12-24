@@ -2,26 +2,36 @@
 #hud:has(#verse:not([hidden])) ~ #tools {
   display: none;
 }
+/* The lyric question takes the foot of the screen. The room that waits to sing stays in view. */
 #verse {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 2vmin;
-  background: #00131bd9;
+  position: absolute;
+  left: 50%;
+  bottom: max(3vh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(96vw, 44em);
   pointer-events: auto;
   z-index: 5;
   text-align: center;
   outline: 0;
-  font-size: clamp(18px, min(2.4vw, 4.2dvh), 44px);
+  font-size: clamp(17px, min(1.7vw, 3.4dvh), 34px);
 }
 #verse > div {
-  padding: 0.85em 1.15em 1.15em;
-  width: min(94vw, 29em);
-  max-height: 96dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 0 1.1em;
+  padding: 0.6em 1em 0.8em;
+  max-height: 94dvh;
   overflow: auto;
   background: var(--ink);
-  border: 2px solid var(--gold);
+  border-block: 3px double var(--gold);
+}
+#verse header,
+.verseBar {
+  grid-column: 1 / -1;
+}
+#verseChoices {
+  grid-area: 3 / 2 / span 2;
 }
 #verse header {
   display: flex;
@@ -45,7 +55,7 @@
 .verseBar {
   background: #425353;
   height: 0.23em;
-  margin: 0.4em 0 0.88em;
+  margin: 0.35em 0 0.6em;
 }
 .verseBar i {
   display: block;
@@ -62,7 +72,7 @@
 }
 #verseLine {
   font-size: 1.16em;
-  margin: 0.52em 0 0.88em;
+  margin: 0.4em 0 0.2em;
   text-wrap: balance;
 }
 #verseChoices {
@@ -72,8 +82,8 @@
 #verse button {
   justify-content: flex-start;
   text-align: left;
-  min-height: 2.55em;
-  padding: 0.3em 0.65em;
+  min-height: max(44px, 2.2em);
+  padding: 0.25em 0.65em;
   background: var(--cream);
   color: var(--ink);
 }
@@ -95,38 +105,98 @@
   flex: none;
   text-align: center;
 }
-@media (max-width: 500px) {
+@media (max-aspect-ratio: 1/1) {
+  #verse {
+    bottom: 0;
+    width: 100%;
+  }
   #verse > div {
-    padding: 0.86em;
+    display: block;
+    padding: 0.8em 0.8em max(0.86em, env(safe-area-inset-bottom));
+  }
+  #verseLine {
+    margin: 0.45em 0 0.75em;
   }
   #verse button {
-    min-height: 3.42em;
+    min-height: 3.2em;
   }
 }
+/* A phone on its side: question and line share a row, the three answers the next. */
 @media (max-height: 430px) {
   #verse {
+    bottom: 1.5vh;
     font-size: clamp(15px, 4.6dvh, 20px);
   }
   #verse > div {
-    padding: 0.48em 0.8em;
-    width: min(96vw, 35em);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.3em 1em;
+    padding: 0.4em 0.8em 0.55em;
   }
   #verse h2 {
     font-size: 1.45em;
   }
   .verseBar {
-    margin: 0.16em 0 0.35em;
+    margin: 0.16em 0 0.1em;
   }
   #verseLine {
-    margin: 0.3em 0 0.5em;
+    grid-area: 3 / 2;
+    margin: 0;
+    text-align: left;
+  }
+  #verseChoices {
+    grid-area: 4 / 1 / auto / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   #verse button {
-    min-height: 2.55em;
+    padding-block: 0.15em;
+    line-height: 1.15;
   }
 }
 /* Keep the longest answer clear of the touch action button. */
 @media (orientation: landscape) {
   body.touch #pagina {
     max-width: min(72vw, 92vw - 154px);
+  }
+}
+/* A guest who wants to sing shares the ticket rail without reading as a drink. */
+.ticket.song {
+  background: var(--green);
+  color: var(--cream);
+  border-color: var(--gold);
+  max-width: 32%;
+}
+.ticket.song strong::before {
+  content: '♪';
+  margin-right: 0.3em;
+  color: var(--gold);
+}
+.ticket.song small {
+  color: var(--gold);
+}
+.ticket.song > b {
+  background: var(--gold);
+}
+.ticket.song.late > b {
+  background: var(--warning);
+}
+.badge.song {
+  background: var(--green);
+  border-color: var(--gold);
+  padding: 0.2em 0.62em 0.26em;
+}
+.badge.song > strong {
+  color: var(--gold);
+  font-size: 1.25em;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .badge.song {
+    animation: songCall 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes songCall {
+    to {
+      translate: 0 -0.28em;
+    }
   }
 }

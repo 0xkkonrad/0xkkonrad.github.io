@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="./recipes.css" />
     <link rel="stylesheet" href="./rush.css" />
     <link rel="stylesheet" href="./verse.css" />
+    <link rel="stylesheet" href="./summons.css" />
     <link rel="stylesheet" href="./postcards.css" />
     <link rel="stylesheet" href="./challenge.css" />
   </head>
@@ -121,6 +122,7 @@
           <div class="action"><span id="doing"></span><span id="headHint" hidden></span></div>
           <div id="power"><i id="otherZone" hidden></i><i id="zone"></i> <i id="foamMark" hidden></i><b id="needle"></b></div>
           <strong id="prompt"></strong>
+          <small id="centreHint" hidden>Traf w sam środek po premię</small>
         </div>
         <div id="call"></div>
         <div id="hint"></div>
@@ -130,24 +132,24 @@
           <button id="use">Użyj</button>
         </div>
       </section>
-      <section
-        id="alertScreen"
-        hidden
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="eventName"
-        aria-describedby="eventHelp"
-      >
-        <div class="broadside">
-          <div class="seal" aria-hidden="true">
-            <svg viewBox="0 0 24 24" class="tankard"><use href="#beer" /></svg>
-            <svg viewBox="0 0 24 24" class="songbook"><use href="#bookIcon" /></svg>
-          </div>
+      <section id="summons" hidden>
+        <span class="face" aria-hidden="true"></span>
+        <div class="writ">
+          <header id="eventCaller"></header>
           <h2 id="eventName"></h2>
           <strong id="eventSubject"></strong>
           <span id="pageTime" hidden></span>
-          <p id="eventHelp"></p>
-          <button id="acknowledge">Ruszam<kbd>Enter</kbd></button>
+          <div
+            id="alertScreen"
+            hidden
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="eventName"
+            aria-describedby="eventHelp"
+          >
+            <p id="eventHelp"></p>
+            <button id="acknowledge">Ruszam<kbd>Enter</kbd></button>
+          </div>
         </div>
       </section>
       <section id="ending" hidden></section>

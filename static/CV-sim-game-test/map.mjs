@@ -185,6 +185,7 @@ export function canSign(n) {
     !n.eks &&
     !n.pendingEks &&
     !n.cantus &&
+    !n.singer &&
     !n.charge &&
     !n.prep &&
     n.pouring < 0 &&
@@ -235,6 +236,7 @@ export function offers(state, hover = state.hover) {
   for (const o of state.puddles) add(o, 'sweep', 1.65, -0.55)
   if (state.eks) return list
   if (state.cantus?.answer === null && p.z < -6.75) add(state.book, 'book', state.book.reach, -3)
+  if (state.singer) add(state.singer.g, 'singer', passReach, -0.6)
   if (canReachCounter(p)) {
     const pointed = state.slots.includes(hover) ? hover : null
     if (pointed || atCounter(p)) {

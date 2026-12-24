@@ -136,8 +136,7 @@ dialog footer button:first-child:hover {
 }
 #home nav svg,
 #tools svg,
-#drinks svg,
-.seal svg {
+#drinks svg {
   stroke-linecap: square;
   stroke-linejoin: miter;
 }
@@ -165,8 +164,7 @@ dialog,
   overflow: auto;
   pointer-events: auto;
 }
-dialog::backdrop,
-#volume {
+dialog::backdrop {
   background: #00131bd9;
 }
 dialog footer,
@@ -519,6 +517,12 @@ time {
   border-top-color: var(--cream);
   border-left-color: var(--cream);
 }
+#call.under:after {
+  top: auto;
+  bottom: 99%;
+  border-top-color: transparent;
+  border-bottom-color: var(--cream);
+}
 #call.away {
   color: var(--gold);
   background: var(--ink);
@@ -583,10 +587,17 @@ time {
 #headHint {
   color: var(--aqua);
 }
+/* Three steps of brightness, so the pour and pass meter reads without hue: a dark miss track,
+   a green band and an ivory centre. Amber and red stay with patience and misses. */
+#meter {
+  --hit: #17a56b;
+  --bullseye: #fff6e1;
+  --rail: max(2px, 0.07em);
+}
 #power {
   height: clamp(32px, 6.8vh, 105px);
   position: relative;
-  background: #793b30;
+  background: repeating-linear-gradient(-45deg, #5e2b26 0 0.16em, #6f352c 0.16em 0.32em);
   border: 0.1em solid var(--cream);
 }
 #foamMark {
@@ -607,20 +618,32 @@ time {
   font-style: normal;
   font-size: 0.72em;
 }
+/* --core is half the best window as a share of the band, so the ivory is exactly what scores. */
 #zone,
 #otherZone {
   position: absolute;
   inset: 0 auto 0;
-  background: #398664;
-}
-#zone,
-#otherZone {
   background: linear-gradient(
     90deg,
-    #1dba79 0% calc(50% - var(--gold)),
-    #ffcc55 calc(50% - var(--gold)) calc(50% + var(--gold)),
-    #1dba79 calc(50% + var(--gold))
+    var(--cream) 0 var(--rail),
+    var(--hit) var(--rail) calc(50% - var(--core) - var(--rail)),
+    var(--ink) calc(50% - var(--core) - var(--rail)) calc(50% - var(--core)),
+    var(--bullseye) calc(50% - var(--core)) calc(50% + var(--core)),
+    var(--ink) calc(50% + var(--core)) calc(50% + var(--core) + var(--rail)),
+    var(--hit) calc(50% + var(--core) + var(--rail)) calc(100% - var(--rail)),
+    var(--cream) calc(100% - var(--rail))
   );
+}
+/* Two notches point at the centre line: the mark to hit, whatever the colours look like. */
+#zone:after,
+#otherZone:after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: min(0.62em, 1.4 * var(--core));
+  translate: -50%;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 50% 28%, 50% 72%, 100% 100%, 0 100%, 50% 72%, 50% 28%);
 }
 #needle {
   position: absolute;
@@ -640,6 +663,24 @@ time {
 }
 #meter[data-ready='true'] #prompt {
   color: var(--mint);
+}
+/* A legend under the prompt: a small copy of the notched centre and what it is worth. */
+#centreHint {
+  display: block;
+  margin-top: 0.34em;
+  font-size: 0.74em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+#centreHint:before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.14em;
+  background: var(--bullseye);
+  clip-path: polygon(0 0, 22% 0, 50% 30%, 78% 0, 100% 0, 100% 100%, 78% 100%, 50% 70%, 22% 100%, 0 100%);
 }
 #run {
   position: absolute;
@@ -714,12 +755,12 @@ body.touch :is(#meter, #hint, #notice, #way) {
   max-width: 62vw;
 }
 
-#alertScreen,
+/* The songbook lies open over the club room, which stays in view around it. */
 #volume {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   pointer-events: auto;
   z-index: 4;
 }
@@ -838,14 +879,6 @@ kbd {
 .leaves b {
   font-size: 1.25em;
 }
-#pageTime {
-  display: block;
-  margin-top: 0.38em;
-  font-size: clamp(24px, 4.6cqw, 48px);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--gold);
-}
 #pageTime.urgent,
 #query.urgent {
   color: #ffad87;
@@ -892,7 +925,7 @@ kbd {
   font-variant-numeric: tabular-nums;
   text-align: center;
   letter-spacing: 0.05em;
-  font-size: 0.85em;
+  font-size: max(13px, 0.85em);
   color: var(--gold);
   margin-bottom: 0.28em;
 }
@@ -1056,13 +1089,13 @@ kbd {
   }
   #tiltGauge {
     margin: 0.42em 0 0.45em;
-    height: 1.26em;
+    height: 1.5em;
   }
   .tempo h2 {
     font-size: 1.4em;
   }
   #gulp {
-    min-height: 38px;
+    min-height: 44px;
   }
 }
 @media (max-width: 1000px) {

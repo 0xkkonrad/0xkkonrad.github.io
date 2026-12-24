@@ -10,6 +10,7 @@ import { guides } from './guides.js'
 
 import { glassware, liquidColor } from './glassware.js'
 import { recipes } from './service.mjs'
+import { glance } from './staging.mjs'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const V = T.Vector3
 const amber = 0xe99118
@@ -166,7 +167,9 @@ export function createScene(canvas) {
     slow = 0,
     budget = maxPixels,
     lastState = null,
-    lastLens = null
+    lastLens = null,
+    caller = null,
+    lean = 0
   function resize() {
     camera.aspect = innerWidth / innerHeight
     const ratio = Math.min(1.25, devicePixelRatio, Math.sqrt(budget / (innerWidth * innerHeight)))
@@ -221,7 +224,13 @@ export function createScene(canvas) {
         (1 - movement.focus)
       const narrow = clamp((1.32 - camera.aspect) * 1.29)
       const shift = (counter.x - p.x - movement.leadX) * narrow
-      camera.position.set(v.x + shift * shelf, v.y + 1.14 * narrow * shelf, v.z + (9.74 - p.z) * shelf)
+      // The wall shot is already composed around the room.
+      const nudge = glance(p, caller, movement.drinkTime < 0 ? lean : 0, -v.pitch)
+      camera.position.set(
+        v.x + shift * shelf + nudge.x,
+        v.y + 1.14 * narrow * shelf + nudge.y,
+        v.z + (9.74 - p.z) * shelf + nudge.z,
+      )
       camera.rotation.set(v.pitch, v.yaw, v.bank, 'YXZ')
       camera.fov = v.fov + 16 * shelf * clamp((0.46 - camera.aspect) / 0.12)
       camera.near = v.near
@@ -268,6 +277,7 @@ export function createScene(canvas) {
           actor.beat.wipe ||
           actor.beat.sing ||
           g.order ||
+          state?.singer?.g === g ||
           g.blocking ||
           g.applaudUntil > t ||
           g.toastAt + 2 > t ||
@@ -429,7 +439,7 @@ export function createScene(canvas) {
     if (!aim) return null
     const { obj, type } = aim
     const height =
-      type === 'person' || type === 'toast'
+      type === 'person' || type === 'toast' || type === 'singer'
         ? 1.87 + (obj.stand ? 0.31 : 0)
         : type === 'helper'
           ? 1.39
@@ -448,10 +458,15 @@ export function createScene(canvas) {
     if (!players[g.id]?.body.visible) return null
     return project(g, 2.218 + (g.stand ? 0.306 : 0))
   }
+  // Lean the follow camera towards a guest by an amount from 0 to 1.
+  function lookTo(guest, amount) {
+    caller = guest
+    lean = reduced ? 0 : amount
+  }
   resize()
   addEventListener('resize', () => {
     resize()
     frame(0, lastState, null, lastLens)
   })
-  return { frame, screenPoint, aimPoint, pick, project, snapshot }
+  return { frame, screenPoint, aimPoint, pick, project, snapshot, lookTo }
 }

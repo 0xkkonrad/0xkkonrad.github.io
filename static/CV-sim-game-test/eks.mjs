@@ -3,6 +3,7 @@ import { forgetStreak } from './service-beats.mjs'
 import { addDrink } from './sobriety.mjs'
 import { sweep } from './timing.mjs'
 import { pick } from './service.mjs'
+import { leadSeconds } from './staging.mjs'
 export const wall = { x: -5.4, z: -3.4, y: 0.1, reach: 1.04 }
 
 export const eksLimit = 15
@@ -28,13 +29,15 @@ export function callEks(n, reason, repeat = false) {
   if (n.phase !== 'play' || n.eks) return
   n.release()
   if (n.cantus) n.cantus.open = false
-  n.offer = null
+  // The wall comes first. A guest who wanted to sing sits back down at no cost.
+  n.offer = n.singer = null
   n.steady = 0
   n.combo = n.streak = 0
   forgetStreak(n)
   n.eks = {
     reason,
     repeat,
+    lead: n.t + leadSeconds,
     deadline: Infinity,
     extra: null,
     active: false,
@@ -121,7 +124,8 @@ export function tickEks(n, dt) {
   const e = n.eks
   if (!e) return
   if (!e.active) {
-    if (distance(n.p, wall) > wall.reach) return
+    // The wall waits one tick past the beat, so the summons can hold the room first.
+    if (n.t <= e.lead + 1e-9 || distance(n.p, wall) > wall.reach) return
     e.active = true
     e.started = n.t
     n.p.goal = Math.PI / 2

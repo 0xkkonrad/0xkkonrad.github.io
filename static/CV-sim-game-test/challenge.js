@@ -43,10 +43,10 @@ function describe(d) {
   if (d.day && !d.best) return 'Dziś wszyscy gramy z tymi samymi gośćmi i pieśniami.'
   if (d.latest !== d.best) return 'Ostatnio ' + d.latest + ' · Rekord ' + d.best
   if (d.goal === 'served') return 'Mój wynik to ' + mugs(d.best) + '. A Twój?'
-  if (d.goal === 'bestPerfect') return 'Traf w złoto przy nalewaniu i podaniu każdego kufla.'
+  if (d.goal === 'bestPerfect') return 'Traf w sam środek przy nalewaniu i podaniu każdego kufla.'
   if (d.goal === 'bestRun') return 'Na kolejne podanie masz 9 s. Po dwóch kuflach masz 13 s.'
   if (d.goal === 'sung') return 'Podaj stronę i wybierz następny wers.'
-  if (d.goal === 'bestChain') return 'Trafiaj w złoto przy nalewaniu, podawaj i łap puste kufle.'
+  if (d.goal === 'bestChain') return 'Trafiaj w sam środek przy nalewaniu, podawaj i łap puste kufle.'
   return 'Za moich czasów ten wynik dało się pobić jedną ręką!'
 }
 const target = (d) => [challengeTarget(d), deadline(d)].join(' ').trim()

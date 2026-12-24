@@ -125,6 +125,7 @@ const lessons = {
   chain: ['Dawaj następny, póki klaszczą.', 'Dwa podania w 9 sekund dają premię'],
   sweep: ['Fuksie, miotła!', 'Przytrzymaj E przy szkle · Odzyskasz kufel', 'Przytrzymaj „Użyj” przy szkle · Odzyskasz kufel'],
   foam: ['Ten to akurat ma wymagania co do piany.', 'Traf w ★ po premię'],
+  song: ['Słyszysz? Ktoś ma ochotę zaśpiewać.', 'Podejdź do niego · Poda Ci pieśń'],
 }
 function tip(n, aim) {
   if (aim?.type === 'slot') return
@@ -140,6 +141,7 @@ function tip(n, aim) {
   }
   if (n.served === 1 && n.director.lastGuest === n.people[2] && n.soaked === 0 && n.t - n.director.deliveredAt < 5)
     return 'served'
+  if (n.singer) return 'song'
   if (n.empties.some((e) => e.slide)) return 'catch'
   if (aim?.type === 'sweep') return aim.obj.spill ? null : 'sweep'
   if (n.clean <= 2 && (n.empties.length || n.dirty)) return 'wash'

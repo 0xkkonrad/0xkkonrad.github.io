@@ -2,7 +2,7 @@ import { draw } from './rules.mjs'
 
 // A postcard is a friendly claim. Only a fixed set of small numbers travels.
 // Refresh these versions when the envelope, scoring rules or song deck change.
-const version = '1.5.1'
+const version = '1.6.0'
 const goals = [
   'served',
   'score',
@@ -232,7 +232,7 @@ export function startDare(n, d) {
 const label = {
   served: 'Podane',
   score: 'Punkty',
-  bestPerfect: 'Złote',
+  bestPerfect: 'W punkt',
   saves: 'Na styk',
   bestRun: 'Szybkie',
   catches: 'Złapane',
@@ -265,7 +265,7 @@ export function challengeTarget(d) {
     case 'score':
       return 'Pobij ' + d.best + ' pkt'
     case 'bestPerfect':
-      return 'Traf w złoto ' + count + ' razy z rzędu'
+      return 'Traf w punkt ' + count + ' razy z rzędu'
     case 'saves':
       return 'Uratuj ' + mugs(count) + ' w ostatnich 2 sekundach'
     case 'tidy':

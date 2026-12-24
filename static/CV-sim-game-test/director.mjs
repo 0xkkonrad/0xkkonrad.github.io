@@ -149,6 +149,15 @@ export class Director {
     this.mark(n, 'Oddech', n.cantus.verse?.won ? 'Sala śpiewa' : 'Powrót do stołów')
   }
 
+  // An ignored singer starts the same cooldown as a finished song.
+  missedSong(n) {
+    this.songAt = n.t
+    this.lastSongCount = n.served
+    this.invitation = null
+    this.settleUntil = n.t + 2
+    this.mark(n, 'Oddech', 'Pieśń przepadła')
+  }
+
   delivered(n, g, byHelper, finishedRound, order, perfect, mug) {
     if (!byHelper && order) this.service.delivery(n, order, perfect, mug)
     const neighbour = this.lastGuest && this.lastGuest !== g && table(this.lastGuest) === table(g)
@@ -246,11 +255,14 @@ export class Director {
       this.dismissed = this.deliveredAt
     }
     if (safe && (encore || (this.invitation && n.t >= this.invitation))) {
-      n.encore = Infinity
       this.invitation = null
-      n.beginSong()
-      this.mark(n, 'Cantus', encore ? 'Przy fortepianie' : 'Toast przy stole')
-      return true
+      if (n.callSong()) {
+        n.encore = Infinity
+        this.mark(n, 'Cantus', encore ? 'Przy fortepianie' : 'Toast przy stole')
+        return true
+      }
+      // Nobody is free to sing. The invitation lapses until another toast.
+      this.dismissed = this.deliveredAt
     }
     if (this.invitation) return true
     const elapsed = n.t - this.deliveredAt
@@ -310,7 +322,7 @@ export class Director {
     const elapsed = clamp(n.t - this.lastCheck, 0, 0.35)
     this.lastCheck = n.t
     this.intensity += (energy - this.intensity) * (1 - Math.exp(-elapsed / (energy > this.intensity ? 0.85 : 2.4)))
-    if (n.eks || n.cantus || n.toasting || n.t < n.silence) return
+    if (n.eks || n.cantus || n.singer || n.toasting || n.t < n.silence) return
     if (this.music(n, queue)) return
     if (n.story || n.t < this.settleUntil) return
     const resting = n.t < this.recoverUntil

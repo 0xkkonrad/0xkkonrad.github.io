@@ -34,8 +34,19 @@ import { walk, spray, droplets } from './physics.mjs'
 import { startTap, finishTap, pourWindow, filling } from './kitchen.mjs'
 import { collect, leaveEmpty, returnGlasses, returnLimit } from './returns.mjs'
 import { Director } from './director.mjs'
-import { requestPage, answerPage, tickPage, consult, borrowedBook, tableBook } from './pagina.mjs'
+import {
+  requestPage,
+  answerPage,
+  tickPage,
+  consult,
+  callSinger,
+  hearSinger,
+  singerReady,
+  borrowedBook,
+  tableBook,
+} from './pagina.mjs'
 import { tickEks, callEks, gulp } from './eks.mjs'
+import { arriving, onStage } from './staging.mjs'
 import {
   drinkHand,
   prepPlan,
@@ -150,7 +161,8 @@ export class Night {
     this.rapierUsed = false
     this.notice = null
     this.deck = []
-    this.cantus = null
+    this.cantus = this.singer = null
+    this.called = 0
     this.encore = Infinity
     this.needZero = false
     this.songStreak = 0
@@ -295,9 +307,13 @@ export class Night {
       this.patienceChange(25)
       this.note('Północ!  +25 cierpliwości', 2, 1)
     }
-    const busy = this.cantus?.answer === null || this.cantus?.verse?.active || this.eks
+    // A guest waiting to sing holds the room's attention just like the page question.
+    const busy = this.singer || this.cantus?.answer === null || this.cantus?.verse?.active || this.eks
+    // Nothing ages while an eks or a page call is still being announced.
+    // Judge the tick by its start, so the last one of the beat is covered too.
+    const lead = arriving(this, onStage(this), this.t - dt)
     if (busy) {
-      const offset = dt * (this.eks ? (this.eks.active ? 0.74 : 0.5) : 0.8)
+      const offset = dt * (lead ? 1 : this.eks ? (this.eks.active ? 0.74 : 0.5) : 0.8)
       if (this.eks && this.cantus) this.cantus.until += dt
       if (this.story) this.story.at += dt
       for (const g of this.people)
@@ -338,7 +354,7 @@ export class Night {
       if (o.seen < 1.4 && inServiceView(this.p, g) && Math.abs(this.p.z) < 6.7 && !acrossWall(this.p, g)) o.seen += dt
       const urgency = (this.t - o.at) / o.limit
       o.draining = urgency > 0.6
-      if (o.draining) this.patienceChange(-(busy ? dt * 0.2 : dt) * (1 + 1.35 * this.pace))
+      if (o.draining && !lead) this.patienceChange(-(busy ? dt * 0.2 : dt) * (1 + 1.35 * this.pace))
       if (this.phase !== 'play') return
       if (urgency >= 1) {
         if (o.round) o.round.failed = true
@@ -562,6 +578,9 @@ export class Night {
     if (perfect) this.effect('perfect')
     return true
   }
+  callSong() {
+    return callSinger(this)
+  }
   beginSong() {
     requestPage(this)
   }
@@ -600,7 +619,7 @@ export class Night {
     returnGlasses(this)
   }
   startBlock() {
-    if (this.block || this.roamer || this.cantus || this.eks) return false
+    if (this.block || this.roamer || this.cantus || this.singer || this.eks) return false
     // These pairs sit opposite each other across the two central aisles.
     const options = [
       [-2, 4, 7],
@@ -777,6 +796,10 @@ export class Night {
       consult(this)
       return
     }
+    if (type === 'singer') {
+      if (singerReady(this)) hearSinger(this)
+      return
+    }
     if (type === 'helper' && this.dirty && !this.helper.job) {
       startWash(this, this.dirty)
       this.dirty = 0
@@ -823,7 +846,7 @@ export class Night {
       const wash = type === 'sink' && (this.dirty || this.hands.some(Boolean))
       this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
       this.recovery = { ...aim, at: this.t, wash, total: type === 'sofa' ? napSeconds : wash ? 1.05 + this.dirty * 0.14 : 8 }
-    } else if (type === 'piano' && !this.pianoUsed && !this.cantus) {
+    } else if (type === 'piano' && !this.pianoUsed && !this.cantus && !this.singer) {
       this.pianoUsed = true
       this.silence = this.t + 10
       this.encore = this.silence
@@ -961,6 +984,7 @@ export class Night {
           : !!g.blocking ||
             this.t - g.wetAt < 2.1 ||
             g.order?.level === 2 ||
+            this.singer?.g === g ||
             (this.freeze > this.t && g.role === 'olderman') ||
             this.t < this.ovationUntil ||
             (this.singingUntil > this.t && g.id % 3 === 0)

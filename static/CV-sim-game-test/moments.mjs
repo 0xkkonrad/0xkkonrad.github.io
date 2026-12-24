@@ -25,7 +25,7 @@ const medals = {
   'Ostatni do zdjęcia': ['Ostatni do zdjęcia', 'Miał być sam lis.', 'U Ciebie też się wprosił?'],
   'Podwójny podpis': ['Podwójny podpis', 'Ta sama ręka. Dwa różne podpisy.', 'Poznasz, który był pierwszy?'],
   'Jak zwykle': ['Jak zwykle', '„To samo, fuksie!” Pamiętałem.', 'Ile twarzy zapamiętasz?'],
-  'Podwójnie w punkt': ['Podwójnie w punkt', 'Złoto przy kranie i przy stole.', 'Trafisz dwa razy?'],
+  'Podwójnie w punkt': ['Podwójnie w punkt', 'W sam środek przy kranie i przy stole.', 'Trafisz dwa razy?'],
   'Piana na życzenie': ['Piana na życzenie', 'Co do milimetra.', 'Trafisz w gwiazdkę?'],
   'Do rana': ['Już północ!', 'A oni wciąż wołają o piwo.', 'Wytrzymasz do pierwszej?'],
   'Cały stół!': ['Cały stół!', 'Trzy kufle na czas.', 'Zdążysz przy dwóch stołach?'],
@@ -142,8 +142,8 @@ export function track(roll, snapshot, save) {
           'gold-' + count,
           [
             count === 2 ? 'Biją brawo!' : count === 4 ? 'Drugi stół dołącza!' : 'Cała sala klaszcze!',
-            'Złoto przy kranie i przy stole. ' + count + ' razy z rzędu.',
-            'Ile razy trafisz w złote pole?',
+            'W sam środek przy kranie i przy stole. ' + count + ' razy z rzędu.',
+            'Ile razy trafisz w sam środek?',
           ],
           'Seria',
         )

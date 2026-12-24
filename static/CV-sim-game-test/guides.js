@@ -191,10 +191,12 @@ export function guides(scene, reduced) {
     }
     if (arrows.count) arrows.instanceMatrix.needsUpdate = true
     const toTap = !loaded && waiting.length && p.z > 5.3
-    if (!aim && !toTap) return
-    const obj = aim?.obj || stations.tap
-    const type = aim?.type || 'tap'
-    const person = type === 'person' || type === 'helper' || type === 'toast'
+    // With nothing else in reach, the ring waits around the guest who called.
+    const caller = !aim && !toTap && n.singer?.g
+    if (!aim && !toTap && !caller) return
+    const obj = caller || aim?.obj || stations.tap
+    const type = caller ? 'singer' : aim?.type || 'tap'
+    const person = ['person', 'helper', 'toast', 'singer'].includes(type)
     const shot = n.shot
     const tint = shot ? (shot.error > shot.width ? 0xff5232 : shot.error >= -shot.width ? 0x71ffab : 0xffdb71) : 0xffdc78
     ring.visible = true

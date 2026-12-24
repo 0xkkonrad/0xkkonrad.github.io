@@ -68,7 +68,7 @@ export function updateRoaming(n, dt) {
     ({ order }) =>
       order?.lesson && (n.served < 5 || order.soberOnly || !n.hands.some((m) => m && m.kind === order.kind && m.fill >= 0.66)),
   )
-  const busy = n.block || n.eks || n.cantus || n.toasting || teaching || n.empties.some((e) => e.slide)
+  const busy = n.block || n.eks || n.cantus || n.singer || n.toasting || teaching || n.empties.some((e) => e.slide)
   if (!n.roamer) {
     if (!busy) invite(n)
     return

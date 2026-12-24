@@ -1,4 +1,4 @@
-import { index, consult, pageSeconds, answerVerse, verseSeconds } from './pagina.mjs'
+import { index, consult, answerVerse, verseSeconds } from './pagina.mjs'
 import { wall, coughLimit, lowerMug } from './eks.mjs'
 import { clamp, distance, aisleClear } from './map.mjs'
 
@@ -253,7 +253,7 @@ export function rituals(n, touch, aim) {
     words(number.querySelector('b'), active ? (hall ? (q.typed || '___') + ' ↵   ' : '') + remaining + ' s' : tail)
     number.classList.toggle('urgent', active && remaining <= 10)
     $('pagina').querySelector('i').hidden = !active
-    $('pagina').querySelector('i').style.transform = 'scaleX(' + clamp((q.until - n.t) / pageSeconds) + ')'
+    $('pagina').querySelector('i').style.transform = 'scaleX(' + clamp((q.until - n.t) / q.limit) + ')'
   }
   $('rhythm').hidden = !e?.active
   if (e?.active) balance(n, e, touch)

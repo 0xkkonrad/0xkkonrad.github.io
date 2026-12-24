@@ -1,5 +1,5 @@
 import { portrait, replayMentor } from './olderman.js'
-import { pageSeconds, verseSeconds } from './pagina.mjs'
+import { callPenalty, pageSeconds, verseSeconds } from './pagina.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { coughLimit, eksLimit, perfectSeconds } from './eks.mjs'
 
@@ -9,7 +9,7 @@ const tips = [
   [
     'Pierwszy kufel',
     'Szukaj wąsacza',
-    'Strzałka przy portrecie wskazuje gościa. Nalewasz albo podajesz? Puść na zielonym. Przegapiłeś? Trzymaj dalej, kreska wróci. Za złoto jest premia.',
+    'Strzałka przy portrecie wskazuje gościa. Nalewasz albo podajesz? Puść na zielonym. Przegapiłeś? Trzymaj dalej, kreska wróci. Za trafienie w sam środek jest premia.',
     'Kiedyś podałem trzy piwa temu samemu. Nie protestował.',
   ],
   [
@@ -74,13 +74,13 @@ const tips = [
   [
     'Pagina',
     'Która to strona?',
-    `Masz ${pageSeconds} s. Śpiewnika szukaj w sali klubowej na stoliku albo u filistra. Numer wpisz w sali komerszowej. Potem masz ${verseSeconds} s na wybór dalszych słów pieśni.`,
+    `Ktoś woła, że chce zaśpiewać? Podejdź, zanim się rozmyśli, bo sala straci ${callPenalty} punktów cierpliwości. Poda pieśń i wyśle Cię po paginę: masz ${pageSeconds} s, a po dłuższym spacerze kilka więcej. Śpiewnika szukaj w sali klubowej na stoliku albo u filistra. Numer wpisz w sali komerszowej. Potem masz ${verseSeconds} s na wybór dalszych słów pieśni.`,
     'Znasz stronę? Odpowiedz z pamięci. Punkty liczą się podwójnie.',
   ],
   [
     'Toast',
     'Po jednym czy po dwóch?',
-    'Po zaproszeniu odłóż pełne kufle i przytrzymaj E lub „Użyj”. Po jednym szybciej biegasz i łatwiej trafiasz w złoto. Po dwóch dalej posyłasz kufle po stole.',
+    'Po zaproszeniu odłóż pełne kufle i przytrzymaj E lub „Użyj”. Po jednym szybciej biegasz i łatwiej trafiasz w sam środek. Po dwóch dalej posyłasz kufle po stole.',
     'Po trzecim trudniej wyhamować. Po czwartym trudniej trafić do kuchni.',
   ],
   [
@@ -114,8 +114,8 @@ const tips = [
   ],
   [
     'Brawa',
-    'Dwa razy w złoto',
-    'Traf w złote pole przy nalewaniu i podaniu tego samego kufla. Po dwóch takich kuflach z rzędu klaszcze stół, po czterech dołącza drugi, po ośmiu cała sala.',
+    'Dwa razy w punkt',
+    'Traf w sam środek przy nalewaniu i podaniu tego samego kufla. Po dwóch takich kuflach z rzędu klaszcze stół, po czterech dołącza drugi, po ośmiu cała sala.',
   ],
   [
     'Księga gości',
@@ -137,7 +137,7 @@ function controls(touch) {
         ['Użyj', 'Weź lub odłóż kufel.'],
         ['Trzymaj i puść', 'Nalewanie i podanie. Puść na zielonym.'],
         ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
-        ['Pagina', 'Stuknij tytuł, wpisz stronę i wybierz dalsze słowa.'],
+        ['Pagina', 'Podejdź do wołającego. Stuknij tytuł, wpisz stronę i wybierz dalsze słowa.'],
         ['Aparat', 'Przy fortepianie stuknij „Użyj”.'],
       ]
     : [
@@ -148,7 +148,7 @@ function controls(touch) {
         ['Eks', 'Trzymaj, żeby unieść kufel. Puść, żeby go opuścić.'],
         ['Prawy przycisk', 'Kliknij, żeby odłożyć kufel. Przeciągnij, żeby rozejrzeć się po sali.'],
         ['Kółko', 'Zbliżenie. Kliknij, żeby przywrócić widok.'],
-        ['Pagina', 'Numer strony i Enter, potem 1–3.'],
+        ['Pagina', 'Podejdź do wołającego. Numer strony i Enter, potem 1–3.'],
         ['Aparat', 'E przy fortepianie. Spacją zrób zdjęcie.'],
         ['Esc', 'Pauza lub powrót'],
       ]

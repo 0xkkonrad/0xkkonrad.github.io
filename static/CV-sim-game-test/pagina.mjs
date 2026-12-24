@@ -1,11 +1,22 @@
 import { lowerDrink, toastAfterSong } from './sobriety.mjs'
 import { forgetStreak } from './service-beats.mjs'
-import { shuffle, draw } from './rules.mjs'
+import { shuffle, draw, choose } from './rules.mjs'
 import { nextVerse } from './verses.mjs'
-import { distance } from './map.mjs'
+import { acrossWall, clamp, distance, passReach } from './map.mjs'
+import { leadSeconds } from './staging.mjs'
 // First printed page of each recorded song, Śpiewnik welecki (Warszawa, 2010).
 export const pageSeconds = 30
 export const verseSeconds = 7
+// A guest who wants to sing waits this long plus the walk across the room.
+// The same walk is added to the page clock, so the detour costs no page time.
+export const callSeconds = 12
+export const callPenalty = 10
+const stride = 2.85
+const callLines = [
+  'Fuksie! Chcę zaśpiewać!',
+  'Fuksie, do mnie! Chcę zaśpiewać!',
+  'Chcę zaśpiewać! Fuksie, chodź no tu!',
+]
 export const index = [
   { id: 'causa-bibendi', title: 'Causa bibendi', page: 199 },
   { id: 'filisterskie-gaudeamus', title: 'Filisterskie Gaudeamus', page: 35 },
@@ -25,8 +36,74 @@ export const index = [
 export const tableBook = { x: 1.63, y: 0.67, z: -8.84, reach: 2.05 }
 export const borrowedBook = { x: 4.93, y: 1.15, z: -9.66, reach: 2.05 }
 
-export function requestPage(n) {
+// Anyone free to talk can call, but not the guest who has just proposed
+// a song and nobody already within earshot: the call has to be worth a walk.
+function singers(n) {
+  const free = n.people.filter(
+    (g) => g.present && !g.order && !g.dropped && !g.blocking && !g.roaming && g.sleepUntil <= n.t && g !== n.story?.g,
+  )
+  const far = free.filter((g) => g !== n.director.lastGuest && distance(n.p, g) >= 5)
+  return far.length ? far : free.filter((g) => distance(n.p, g) > passReach + 0.4)
+}
+export function callSinger(n) {
+  if (n.phase !== 'play' || n.eks || n.pendingEks || n.toasting || n.cantus || n.singer) return false
+  const pool = singers(n)
+  if (!pool.length) return false
+  const g = choose(n, 'singer', n.called, pool)
+  const walk = clamp(Math.round(distance(n.p, g) / stride), 1, 5)
+  const limit = callSeconds + walk
+  n.singer = { g, at: n.t, until: n.t + limit, limit, walk, nudged: false }
+  n.say(g, choose(n, 'singer line', n.called, callLines), 3.4)
+  n.called++
+  n.effect('stuk', 0.7, g)
+  return true
+}
+// Within handing distance he names the song. A pour, pass or sweep in
+// progress finishes first, so the page call never cancels a held action.
+export function singerReady(n) {
+  const s = n.singer
+  return (
+    !!s &&
+    distance(n.p, s.g) <= passReach &&
+    !acrossWall(n.p, s.g) &&
+    !(n.charge || n.recovery || n.prep || n.pouring >= 0 || n.toasting)
+  )
+}
+export function hearSinger(n) {
+  const s = n.singer
+  if (!s || n.eks || n.phase !== 'play') return
+  n.singer = null
+  requestPage(n, s.g, s.walk)
+}
+function tickSinger(n) {
+  const s = n.singer
+  if (!s) return
+  const g = s.g
+  if (!g.present || g.sleepUntil > n.t || g.dropped) {
+    n.singer = null
+    return
+  }
+  if (singerReady(n)) {
+    hearSinger(n)
+    return
+  }
+  if (n.t >= s.until) {
+    n.singer = null
+    n.say(g, 'Ech, to innym razem.', 2.4)
+    n.effect('expired', 0.55, g)
+    n.patienceChange(-callPenalty)
+    n.note('Pieśń przepadła  ·  −' + callPenalty + ' cierpliwości', 1.8, 2)
+    n.director.missedSong(n)
+  } else if (!s.nudged && n.t >= s.at + s.limit * 0.55) {
+    s.nudged = true
+    n.say(g, 'Fuksie, no chodźże! Pieśń czeka!', 2.8)
+    n.effect('stuk', 0.6, g)
+  }
+}
+
+export function requestPage(n, caller = n.people[0], walk = 0) {
   if (n.eks || n.toasting || n.cantus) return
+  n.singer = null
   if (!n.deck.length) {
     const first = [54, 93, 35, 79, 56, 51]
     const deck = Math.floor(n.asked / index.length)
@@ -47,18 +124,23 @@ export function requestPage(n) {
   }
   const song = n.deck.pop()
   const misplaced = n.asked > 0 && draw(n, 'misplaced', n.asked) < 0.2
+  const limit = pageSeconds + walk
   n.cantus = {
     ...song,
+    caller,
     answer: null,
     typed: '',
-    until: n.t + pageSeconds,
+    limit,
+    // The page clock starts once the room has heard the call.
+    lead: n.t + leadSeconds,
+    until: n.t + leadSeconds + limit,
     misplaced,
     consulted: false,
     open: false,
     spread: 0,
   }
   n.asked++
-  n.say(n.people[0], 'Fuks, pagina! ' + song.title + '!', 3.15)
+  n.say(caller, 'Śpiewamy „' + song.title + '”! Fuks, pagina!', 3.15)
   n.effect('toast', 0.65)
 }
 export function consult(n) {
@@ -156,6 +238,7 @@ export function answerVerse(n, choice) {
 }
 
 export function tickPage(n) {
+  tickSinger(n)
   const q = n.cantus
   if (n.laughAt && n.t >= n.laughAt) {
     n.effect('laugh')

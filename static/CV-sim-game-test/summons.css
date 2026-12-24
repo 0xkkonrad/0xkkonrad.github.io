@@ -1,0 +1,147 @@
+/* The call to the wall or to the songbook. A band at the foot of the screen
+   keeps the room in view: a caption first, then what to do and one button. */
+#summons {
+  position: absolute;
+  left: 50%;
+  bottom: max(3vh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.85em;
+  width: min(94vw, 46em);
+  padding: 0.5em 1.1em 0.65em 0.85em;
+  font-size: clamp(17px, min(1.55vw, 3.3vh), 30px);
+  line-height: 1.2;
+  background: #093133;
+  border-block: 3px double var(--gold);
+  pointer-events: auto;
+  z-index: 4;
+  animation: summonsIn 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+#summons[data-kind='eks'] {
+  background: #411c24;
+  --gold: #ffc98a;
+}
+@keyframes summonsIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 1.4em);
+  }
+}
+@keyframes summonsFade {
+  from {
+    opacity: 0;
+  }
+}
+#summons .face {
+  width: 3.3em;
+  height: 3.3em;
+  margin-top: 0.2em;
+  border: 2px solid var(--gold);
+}
+.writ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.7em;
+  min-width: 0;
+}
+#eventCaller {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font: 400 max(13px, 0.8em) var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+}
+#eventCaller::after {
+  content: '';
+  flex: 1;
+  height: 0.24em;
+  border-block: 1px solid;
+}
+#eventName {
+  color: var(--gold);
+  font-size: 1.9em;
+  line-height: 1.1;
+}
+#summons:is([data-kind='pagina'], [data-repeat='true']) #eventName {
+  font-size: 1.5em;
+}
+#eventSubject {
+  font-size: 1.12em;
+  font-weight: 650;
+  text-wrap: balance;
+}
+#pageTime {
+  margin-left: auto;
+  font-size: 1.3em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+#alertScreen {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5em 1.1em;
+  padding-top: 0.4em;
+}
+#eventHelp {
+  font-size: 0.92em;
+  line-height: 1.24;
+  text-wrap: pretty;
+}
+#acknowledge {
+  min-width: 8em;
+  min-height: 44px;
+  white-space: nowrap;
+}
+/* The band takes the foot of the screen from the service hints. */
+main:has(> #summons:not([hidden])) :is(#hint, #notice, #way, #pagina, #digits, #touch, #run) {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  #summons {
+    bottom: 0;
+    width: 100%;
+    padding: 0.65em 0.8em max(0.8em, env(safe-area-inset-bottom));
+    font-size: clamp(16px, 4.5vw, 22px);
+  }
+  #summons .face {
+    width: 2.9em;
+    height: 2.9em;
+  }
+  #alertScreen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #acknowledge {
+    min-height: 48px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #summons {
+    bottom: 1.5vh;
+    width: min(84vw, 46em);
+    padding: 0.3em 0.9em 0.45em 0.7em;
+    font-size: clamp(14px, 3.9vh, 18px);
+  }
+  #summons .face {
+    width: 2.8em;
+    height: 2.8em;
+  }
+  #eventName,
+  #summons:is([data-kind='pagina'], [data-repeat='true']) #eventName {
+    font-size: 1.4em;
+  }
+}
+/* Reduced motion keeps a short fade in place of the slide and the unfolding. */
+@media (prefers-reduced-motion: reduce) {
+  #summons,
+  #alertScreen {
+    animation: summonsFade 0.25s ease-out !important;
+  }
+}

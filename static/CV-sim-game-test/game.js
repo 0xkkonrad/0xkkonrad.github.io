@@ -15,14 +15,16 @@ import { consult } from './pagina.mjs'
 import { createScene } from './scene.js'
 import { Night } from './night.mjs'
 import { acrossWall, atCounter, clamp, angle, target } from './map.mjs'
-import { screenMotion } from './motion.mjs'
-import { orders, call, stationFor } from './orders.js'
+import { screenMotion, smooth } from './motion.mjs'
+import { orders, call, faceAt, stationFor } from './orders.js'
 import { recipes, slotHint, syrupHint } from './service.mjs'
+import { arriving, herald, leadPace, onStage, typedAhead } from './staging.mjs'
 
 const $ = (id) => document.getElementById(id)
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
 const canvas = $('world'),
   modal = $('dialog'),
+  summons = $('summons'),
   alertScreen = $('alertScreen'),
   ending = $('ending')
 const keys = new Set()
@@ -31,7 +33,10 @@ let pan, audioContext, hallTone, lastLevel
 let room,
   camera,
   night,
+  opening,
   eventCard,
+  caller,
+  hush = 0,
   mode = 'menu',
   best = 0,
   muted = false,
@@ -244,9 +249,15 @@ function ambience() {
   const rowdy = busy ? Math.round((night.ambience * 0.45 + night.director.intensity * 0.55) * 12) / 12 : 0
   const tempo = busy ? (night.multiplier - 1) * 0.02 + rowdy * 0.05 : 0
   const levelOfDrink = busy ? night.impairment : 0
-  if (hallTone && lastLevel !== levelOfDrink) {
-    lastLevel = levelOfDrink
-    hallTone.frequency.setTargetAtTime([20000, 20000, 20000, 3500, 1000][levelOfDrink], audioContext.currentTime, 0.25)
+  // The room drops its voice while an eks or a page call is announced.
+  const hushed = busy && (opening || eventCard) ? 5 : levelOfDrink
+  if (hallTone && lastLevel !== hushed) {
+    lastLevel = hushed
+    hallTone.frequency.setTargetAtTime(
+      [20000, 20000, 20000, 3500, 1000, 900][hushed],
+      audioContext.currentTime,
+      hushed === 5 ? 0.09 : 0.25,
+    )
   }
   const rate = lost ? 0.57 : 1 + tempo + [0, 0.025, 0.055, -0.09, -0.21][levelOfDrink]
   if (sound.walc.playbackRate !== rate) sound.walc.playbackRate = rate
@@ -273,10 +284,10 @@ function ambience() {
         : piano
           ? 0.19
           : 0.43 + rowdy * 0.38 + (levelOfDrink === 2 ? 0.07 : 0) + (night?.director.state === 'Młyn' ? 0.06 : 0)
-  const hush = busy && night.t - night.finishAt < 0.36 ? 0.09 : 1
-  if (singing && chorus.volume !== level * hush) chorus.volume = level * hush
-  if (sound.walc.volume !== music * hush) sound.walc.volume = music * hush
-  if (sound.sala.volume !== chatter * hush) sound.sala.volume = chatter * hush
+  const quiet = (busy && night.t - night.finishAt < 0.36 ? 0.09 : 1) * (1 - 0.62 * hush)
+  if (singing && chorus.volume !== level * quiet) chorus.volume = level * quiet
+  if (sound.walc.volume !== music * quiet) sound.walc.volume = music * quiet
+  if (sound.sala.volume !== chatter * quiet) sound.sala.volume = chatter * quiet
 }
 $('audio').onclick = () => {
   started = true
@@ -312,8 +323,9 @@ function show(next) {
   $('hud').hidden = mode !== 'play'
   $('pause').hidden = mode !== 'play'
   ending.hidden = mode !== 'lost'
-  eventCard = null
-  alertScreen.hidden = true
+  opening = eventCard = null
+  summons.hidden = true
+  hush = 0
   lastFrame = performance.now()
   ambience()
   mix()
@@ -534,7 +546,8 @@ function hud(aim = night.aim) {
   if (n.drinks) drinks.style.setProperty('--left', (1 - n.soberTime / soberSeconds).toFixed(2))
   const point = room.aimPoint(aim)
   const marker = $('aim')
-  marker.hidden = !point || n.drinking || n.pouring >= 0 || n.phase !== 'play' || !!n.recovery
+  const summoned = !!(opening || eventCard)
+  marker.hidden = !point || n.drinking || n.pouring >= 0 || n.phase !== 'play' || !!n.recovery || summoned
   if (!marker.hidden) {
     marker.style.left = point.x + '%'
     marker.style.top = clamp(point.y, 5, 96) + '%'
@@ -561,11 +574,11 @@ function hud(aim = night.aim) {
     }
     $('zone').style.left = (shot.center - shot.width) * 100 + '%'
     $('zone').style.width = 2 * shot.width * 100 + '%'
-    $('zone').style.setProperty('--gold', (shot.gold / shot.width) * 50 + '%')
+    $('zone').style.setProperty('--core', (shot.gold / shot.width) * 50 + '%')
     const other = $('otherZone')
     other.hidden = !shot.split
     if (shot.split) {
-      other.style.setProperty('--gold', (shot.other.gold / shot.other.width) * 50 + '%')
+      other.style.setProperty('--core', (shot.other.gold / shot.other.width) * 50 + '%')
       other.style.left = (shot.other.center - shot.other.width) * 100 + '%'
       other.style.width = 2 * shot.other.width * 100 + '%'
     }
@@ -582,6 +595,8 @@ function hud(aim = night.aim) {
             : 'Puść na zielonym'
     const cue = shot.split ? (shot.half ? 'Pół na pół · ' : 'Jasne · ') + label : label
     textIfChanged('prompt', cue)
+    // The prompt says green and the best window inside it is ivory, so the first two mugs name it.
+    $('centreHint').hidden = n.served > 1
     const ready = String(Math.abs(shot.error) <= shot.width)
     if (meter.dataset.ready !== ready) meter.dataset.ready = ready
   }
@@ -594,31 +609,77 @@ function hud(aim = night.aim) {
     $('notice').className = notice.priority > 1 ? 'bad' : ''
   }
   orders(n, room, aim)
-  call(n, room)
+  call(n, room, summoned)
   rituals(n, touch(), aim)
   mentor(n, touch(), aim)
 }
 
 const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
 const active = () =>
-  mode === 'play' && !paused() && !camera?.active && !choosingVerse() && !eventCard && night.phase === 'play'
-const seenEvents = new WeakSet()
+  mode === 'play' &&
+  !paused() &&
+  !camera?.active &&
+  !choosingVerse() &&
+  !opening &&
+  !eventCard &&
+  night.phase === 'play'
+// An eks or a page call arrives in two steps. A caption names who called
+// while the model's beat plays in slow motion, then the same band opens with
+// what to do and waits for the player. Neither covers the room.
+const answered = new WeakSet()
+const kept = []
+// The band takes this long to unfold. A finger already coming down when the
+// button slides in under it has not read it, so nothing answers until then.
+const unfold = 240
+let openedAt = 0
+const settled = () => performance.now() - openedAt >= unfold
+// The page clock is already running behind its band, so setting off answers it,
+// as a movement key does: a press on the room, or this long a push on the stick.
+const pageOpen = () => !!eventCard && !night.eks && settled()
+const push = 24
 function announce() {
-  const e = night.eks
-  const q = night.cantus
-  const event = e || (q?.answer === null ? q : null)
-  if (!event || seenEvents.has(event) || night.phase !== 'play') return
-  seenEvents.add(event)
+  const moment = onStage(night)
+  if (!moment || answered.has(moment)) {
+    if (opening || eventCard) dismiss()
+    return
+  }
+  if (moment !== opening && moment !== eventCard) caption(moment)
+  if (opening && !arriving(night, moment)) summon(moment)
+  if (eventCard && !night.eks) showPageTime(eventCard)
+}
+function caption(moment) {
+  const lines = herald(night, moment)
+  // The thumb that was steering stays on the glass, so its stick waits under it.
+  const thumb = joystick
   resetInput()
-  eventCard = event
+  if (thumb) plant(thumb.id, thumb.tx, thumb.ty)
   mentor(null)
   rush.reset()
-  alertScreen.dataset.repeat = String(!!e?.repeat)
-  alertScreen.dataset.kind = e ? 'eks' : 'pagina'
-  $('eventName').textContent = e ? (e.repeat ? 'Jeszcze raz!' : 'Eks!') : 'Fuks, pagina!'
-  $('eventSubject').textContent = e ? e.reason : q.title
+  opening = moment
+  eventCard = null
+  kept.length = 0
+  caller = lines.caller
+  summons.dataset.kind = alertScreen.dataset.kind = lines.kind
+  summons.dataset.repeat = alertScreen.dataset.repeat = String(!!moment.repeat)
+  summons.querySelector('.face').style.backgroundPosition = faceAt(caller)
+  $('eventCaller').textContent = lines.by
+  $('eventName').textContent = lines.name
+  $('eventSubject').textContent = lines.subject
+  $('pageTime').hidden = alertScreen.hidden = true
+  summons.hidden = false
+}
+function summon(moment) {
+  const e = moment === night.eks ? moment : null
+  opening = null
+  eventCard = moment
+  if (kept.length) {
+    // Typed from memory during the caption: the number answers the call.
+    dismiss()
+    for (const key of kept.splice(0)) ritualKey(night, key)
+    return
+  }
   $('pageTime').hidden = !!e
-  if (!e) showPageTime(q)
+  if (!e) showPageTime(moment)
   const grip = touch() ? 'przycisk' : 'E'
   if (e?.repeat) {
     $('eventHelp').textContent = e.last ? 'Jeszcze jeden eks i po knajpie.' : 'Drugi eks. Tym razem do dna, fuksie.'
@@ -632,11 +693,23 @@ function announce() {
         : `Masz ${eksLimit} s. Jeśli nie zdążysz albo zakrztusisz się ${coughLimit} razy, pijesz drugi raz.`)
   } else {
     $('eventHelp').textContent =
-      (q.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik znajdziesz w sali klubowej.') +
+      (moment.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik znajdziesz w sali klubowej.') +
       '\nWróć na salę, podaj stronę i dokończ pieśń.'
   }
   $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Do dna' : 'Pod ścianę') : 'Ruszam'
   alertScreen.hidden = false
+  openedAt = performance.now()
+  if (!reduced) {
+    // The caption opens upwards into the instructions instead of jumping.
+    alertScreen.style.overflow = 'hidden'
+    alertScreen.animate(
+      [
+        { height: 0, opacity: 0 },
+        { height: alertScreen.offsetHeight + 'px', opacity: 1 },
+      ],
+      { duration: unfold, easing: 'ease-out' },
+    ).onfinish = () => (alertScreen.style.overflow = '')
+  }
   $('acknowledge').focus({ preventScroll: true })
 }
 function showPageTime(q) {
@@ -645,12 +718,24 @@ function showPageTime(q) {
   $('pageTime').classList.toggle('urgent', remaining <= 10)
 }
 function dismiss() {
-  if (!eventCard) return
-  alertScreen.hidden = true
-  eventCard = null
+  if (!opening && !eventCard) return
+  if (eventCard) answered.add(eventCard)
+  summons.hidden = true
+  opening = eventCard = null
   lastFrame = performance.now()
 }
-$('acknowledge').onclick = dismiss
+// A second thumb gets no click while the first rests on the stick, so the
+// button answers the press itself, from any finger.
+$('acknowledge').onpointerdown = (e) => {
+  if (e.button === 0 && settled()) dismiss()
+}
+// That press has answered. Its click would land on whatever the band uncovers.
+$('acknowledge').ontouchend = (e) => {
+  if (e.cancelable) e.preventDefault()
+}
+$('acknowledge').onclick = () => {
+  if (settled()) dismiss()
+}
 let action = null
 function press(source, point, fixture) {
   if (!active()) return
@@ -701,15 +786,24 @@ const moveKeys = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'Arrow
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || paused() || camera?.active) return
   const k = e.code
-  if (eventCard) {
+  if (opening || eventCard) {
     if (k === 'KeyM') $('audio').click()
     if (k === 'KeyF') $('screen').click()
     e.preventDefault()
+    // A key already going down when the call comes must not answer it unread.
     if (e.repeat) return
+    if (opening) {
+      if (!night.eks && typedAhead(kept, e.key)) kept.push(e.key)
+      return
+    }
     if (['Enter', 'NumpadEnter', 'KeyE', 'Space', 'Escape'].includes(k)) dismiss()
     else if (!night.eks && /^\d$/.test(e.key)) {
       dismiss()
       ritualKey(night, e.key)
+    } else if (!night.eks && moveKeys.includes(k)) {
+      // The page clock is already running behind the band. Setting off answers the call.
+      dismiss()
+      keys.add(k)
     }
     return
   }
@@ -772,7 +866,30 @@ $('tags').onpointerdown = (e) => {
   cursor = null
   press(e.pointerId, null, stationFor(e.target))
 }
+// Start a stick under a thumb. It rests there until the thumb pushes.
+function plant(id, x, y) {
+  joystick = { id, x, y, tx: x, ty: y, dx: 0, dy: 0 }
+  const stick = $('stick')
+  stick.hidden = false
+  stick.style.left = x + 'px'
+  stick.style.top = y + 'px'
+  stick.firstElementChild.style.transform = ''
+}
+// While a call is on screen the room takes two things from a finger. A thumb
+// on the steering side gets a stick that waits under it. And a press sets off
+// on a page call that has opened, which answers it.
+function pressDuringCall(e) {
+  if (e.button !== 0) return
+  const setOff = pageOpen()
+  const thumb = e.pointerType === 'touch' && e.clientX < innerWidth * 0.45 && !joystick
+  if (!setOff && !thumb) return
+  e.preventDefault()
+  canvas.setPointerCapture(e.pointerId)
+  if (thumb) plant(e.pointerId, e.clientX, e.clientY)
+  if (setOff) dismiss()
+}
 canvas.onpointerdown = (e) => {
+  if (opening || eventCard) return pressDuringCall(e)
   if (!active()) return
   e.preventDefault()
   const point = { id: e.pointerId, x: e.clientX, y: e.clientY }
@@ -798,18 +915,26 @@ canvas.onpointerdown = (e) => {
       press(point.id, point)
       return
     }
-    joystick = { ...point, dx: 0, dy: 0 }
-    const stick = $('stick')
-    stick.hidden = false
-    stick.style.left = point.x + 'px'
-    stick.style.top = point.y + 'px'
-    stick.firstElementChild.style.transform = ''
+    plant(point.id, point.x, point.y)
   } else {
     if (e.pointerType === 'mouse') cursor = point
     press(point.id, point)
   }
 }
 canvas.onpointermove = (e) => {
+  const steering = e.pointerId === joystick?.id
+  if (steering) {
+    joystick.tx = e.clientX
+    joystick.ty = e.clientY
+  }
+  if (steering && (opening || eventCard)) {
+    // The waiting stick follows the thumb and never moves the fuks. Once a page
+    // call has opened it holds its place, and a clear push from there sets off.
+    const setOff = pageOpen()
+    if (!setOff) plant(e.pointerId, e.clientX, e.clientY)
+    if (!setOff || Math.hypot(e.clientX - joystick.x, e.clientY - joystick.y) < push) return
+    dismiss()
+  }
   if (!active()) return
   if (e.pointerId === orbit?.id) {
     const dx = e.clientX - orbit.x,
@@ -823,7 +948,7 @@ canvas.onpointermove = (e) => {
     return
   }
   if (e.pointerType === 'mouse') cursor = { x: e.clientX, y: e.clientY }
-  if (e.pointerId !== joystick?.id) return
+  if (!steering) return
   const dx = e.clientX - joystick.x,
     dy = e.clientY - joystick.y
   const radius = Math.max(54, Math.hypot(dx, dy))
@@ -869,12 +994,21 @@ document.addEventListener('visibilitychange', () => {
 function simulate(dt, input) {
   const step = 1 / 90
   accumulated += dt
+  const staged = onStage(night),
+    lead = arriving(night, staged)
   while (accumulated + 1e-10 >= step) {
     night.tick(step, input)
     accumulated -= step
     if (input) dash = input.dash = false
     const reply = challenge.tick(night)
     if (reply) replyCard = reply
+    // A call that begins or finishes its beat gets the next frame to itself,
+    // however many ticks a slow display had saved up.
+    const moment = onStage(night)
+    if (moment !== staged || arriving(night, moment) !== lead) {
+      accumulated = 0
+      break
+    }
   }
 }
 
@@ -893,7 +1027,7 @@ function advance(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame)
-  if (document.hidden || paused() || (eventCard && eventCard !== night?.cantus)) return
+  if (document.hidden || paused()) return
   const dt = clamp((now - lastFrame) / 1000, 0, 0.32)
   if (mode === 'play') {
     if (camera.active) {
@@ -901,35 +1035,37 @@ function frame(now) {
       lastFrame = now
       return
     }
-    // Pagina uses game time even behind the opaque announcement and book.
-    // Skip scene rendering there, but let the deadline close either screen.
-    if (eventCard || (night.cantus?.open && !night.eks) || choosingVerse()) {
-      simulate(dt)
-      lastFrame = now
-      if (eventCard) {
-        if (!night.eks && eventCard === night.cantus && eventCard.answer === null) {
-          showPageTime(eventCard)
-          return
-        }
-        dismiss()
-      }
-      if ((night.cantus?.open || night.cantus?.verse?.active) && !night.eks) {
-        rituals(night, touch(), null)
-        return
-      }
-    } else {
+    // How fast the room moves on screen. The beat that opens an eks or a page
+    // call plays in slow motion. An eks then holds still until it is answered.
+    // Pagina keeps its clock, behind the summons and behind the open book alike.
+    let pace = 1
+    if (opening) {
+      if (!reduced) pace = leadPace(night, opening)
+      simulate(dt * pace)
+    } else if (eventCard && eventCard === night.eks) pace = 0
+    else if (eventCard || (night.cantus?.open && !night.eks) || choosingVerse()) simulate(dt)
+    else {
       if (action !== null && !night.charge && !night.recovery && night.pouring < 0) action = null
       advance((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus ? dt * 0.52 : dt)
     }
+    // Real time, not game time: the camera and the room's voice follow the
+    // summons in and out even while the beat slows or stops the clock.
+    const summoned = !!(opening || eventCard)
+    hush += (Number(summoned) - hush) * (1 - Math.exp(-dt * (summoned ? 4.5 : 7)))
+    if (!summoned && hush < 0.003) hush = 0
+    room.lookTo(caller, smooth(hush))
     if (cursor && atCounter(night.p) && (joystick || moveKeys.some((k) => keys.has(k)))) cursor = night.hover = null
-    const aim = room.frame(dt, night, cursor)
+    const aim = room.frame(dt * pace, night, cursor)
     if (replyCard) {
       album.reply(replyCard)
       replyCard = null
     }
     album.observe(night)
     const blur = reduced ? 0 : [0, 0.15, 0.22, 2.4, 4.2][night.impairment]
-    const filter = night.t > night.lostAt ? 'grayscale(1) contrast(1.25) brightness(.78)' : blur ? 'blur(' + blur + 'px)' : ''
+    // Step the room back behind a summons, the open songbook and the lyric question.
+    const aside = summoned || (night.cantus?.open && !night.eks) || choosingVerse()
+    const tone = [blur ? 'blur(' + blur + 'px)' : '', aside ? 'saturate(0.7) brightness(0.84)' : '']
+    const filter = night.t > night.lostAt ? 'grayscale(1) contrast(1.25) brightness(.78)' : tone.join(' ').trim()
     if (canvas.style.filter !== filter) canvas.style.filter = filter
     rush.update(night, audioContext, muted, reduced)
     hud(aim)

@@ -245,14 +245,16 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const joins = eks && (i + (eks.knocks || 0)) % 5 <= 1 + eks.hits
   const strike = joins && !ovation && !g.roaming ? pulse(t - eks.knockAt, 0.018 * (i % 5), 0.043, 0.024, 0.21) : 0
   const jab = !!o && o.level > 0 && !eks ? Math.pow(Math.max(0, Math.cos(time * (elder ? 5.2 : 7.8) + i)), 5) : 0
-  const shout = o ? pulse(t - o.at, 0, 0.105, 0.055, 0.34) : 0
+  const calling = state?.singer?.g === g
+  const hail = o?.at ?? (calling ? state.singer.at : null)
+  const shout = hail === null ? 0 : pulse(t - hail, 0, 0.105, 0.055, 0.34)
   const scold = story || (g.blocking && !g.roaming) ? Math.sin(time * 5.2 + i) : 0
   const evening = state?.ambience || 0
   const energy = elder ? 0.54 : reserved ? 0.74 : 1
   // A pair of neighbours trade a remark. Stagger the pairs so the whole
   // room never gestures at once. Keep these low and clear of raised hands.
-  const social =
-    p && !hosting && !sleeping && !o && !story && !talking && !g.blocking && !eks && !celebrating && !singing && !send
+  const idle = !hosting && !sleeping && !o && !calling && !story && !talking && !g.blocking
+  const social = p && idle && !eks && !celebrating && !singing && !send
   const turn = (t + Math.floor(i / 2) * 3.78 - (i % 2) * 2.3 + 13) % 13
   const chat = social ? pulse(turn, 0, 0.32, 0.96, 0.48) * energy * evening : 0
   const gesture = chat * (0.65 + 0.35 * Math.sin(turn * 7))
@@ -271,7 +273,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
 
   // At-rest conversation faces the table. Only someone who has ordered
   // tracks the player, with a little hysteresis at the edge of the aisle.
-  a.lookAtFuks = !b.cup && !!(eks || hosting || (p && o && distance(p, g) < (a.lookAtFuks ? 3.3 : 2.85)))
+  a.lookAtFuks = !b.cup && !!(eks || hosting || calling || (p && o && distance(p, g) < (a.lookAtFuks ? 3.3 : 2.85)))
   const look = g.roaming
     ? g.walkYaw
     : g.blocking
@@ -287,11 +289,11 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const yaw = posing ? g.look + cameraAngle * 0.44 : a.body.rotation.y + angle(look - a.body.rotation.y) * glide
   const flourish =
     social && !shock && !wipe && !g.glass && !g.buzz ? (posing ? 1 : pulse((t + i * 3.1) % 12, 1, 0.38, 0.84, 0.42) * sway) : 0
-  const wait = !!o && !eks
+  const wait = (!!o || calling) && !eks
   const stand = g.stand || (ovation && !b.cup)
   a.height = lerp(a.height, stand ? 0.307 : wait ? 0.095 : 0, glide)
   a.lift = lerp(a.lift, !b.cup && (wait || ovation || shock > 0.25) ? 1 : hostMug ? 0 : hosting, quick)
-  a.fury = lerp(a.fury, wait && o.level === 2 ? 1 : 0, glide)
+  a.fury = lerp(a.fury, wait && o?.level === 2 ? 1 : 0, glide)
   const lift = a.lift
   const wave = Math.sin(time * (elder ? 4.1 : reserved ? 5.3 : 7.2) + i * 2.39)
   const jump = shock ? Math.max(0, Math.sin((wetAge * PI) / 0.4)) ** 2 : 0

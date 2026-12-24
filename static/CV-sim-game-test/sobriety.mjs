@@ -117,7 +117,8 @@ export function tickSobriety(n, dt) {
   if (n.offer) {
     const offer = n.offer
     const g = offer.g
-    if (n.t >= offer.until || n.eks || n.pendingEks || !available(n, g) || (n.cantus && offer.occasion !== 'song')) {
+    const song = n.cantus || n.singer
+    if (n.t >= offer.until || n.eks || n.pendingEks || !available(n, g) || (song && offer.occasion !== 'song')) {
       if (n.recovery?.type === 'toast') n.release()
       n.offer = null
     } else if (!offer.spoken && n.t >= offer.at && !n.cantus && !n.hands.some(Boolean) && distance(n.p, g) < 5.5) {

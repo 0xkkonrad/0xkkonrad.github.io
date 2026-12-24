@@ -59,7 +59,8 @@ export function motion() {
     // The wrist follows actual tilt. The helper's scripted drink only
     // provides a gulp count, so his mug lifts once per swallow instead.
     const eks = n.eks?.active ? n.eks : null
-    const drinkTime = eks ? Math.max(0, t - (eks.started ?? t)) : -1
+    // A second eks is called on the spot. Hold the wall shot, mug lowered, while it is announced.
+    const drinkTime = eks ? Math.max(0, t - (eks.started ?? t)) : n.eks?.repeat ? 0 : -1
     const hitAge = t - (eks?.hitAt ?? -Infinity)
     const gulp = pulse(hitAge, 0, 0.112, 0.071, 0.23)
     const cough = pulse(t - (eks?.missAt ?? -Infinity), 0, 0.077, 0.05, 0.29)
