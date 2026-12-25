@@ -56,7 +56,7 @@ export function callEks(n, reason, repeat = false) {
     strain: 0,
     hits: 0,
     misses: 0,
-    settling: false,
+    balancing: false,
     hitAt: -100,
     missAt: -100,
     knockAt: -100,
@@ -74,11 +74,9 @@ export function gulp(n, held = true) {
   if (!held) e.returning = false
   if (!held && e.releaseNeeded) {
     e.releaseNeeded = false
-    e.settling = true
     e.velocity = -0.5
   }
   e.held = held && !e.releaseNeeded
-  if (e.held) e.settling = false
   if (e.held && e.firstGrip === null) {
     e.firstGrip = n.t
     if (!e.repeat && !e.last) e.deadline = n.t + eksLimit
@@ -90,6 +88,7 @@ function choke(n, e) {
   if (!e.repeat && !e.last && e.misses >= coughLimit) e.extra ??= 'Trzy zakrztuszenia.'
   e.missAt = n.t
   e.strain = 0
+  e.balancing = false
   e.rebound = e.tilt
   e.releaseNeeded = e.held
   e.held = false
@@ -197,11 +196,11 @@ export function tickEks(n, dt) {
   }
   if (coughing) return
   const error = (e.tilt - e.target) / e.width
-  // A mug let go high after a cough falls back without choking again.
-  if (error <= 1) e.settling = false
-  // A brief overshoot is recoverable. Staying above the band produces
-  // one cough per grip and costs time, preserving every completed sip.
-  e.strain = clamp(e.strain + dt * (error > 1 && !e.settling ? 4.5 : -8))
+  // Wait for a grip after each cough. The mug can fall all the way back
+  // without another miss, and lifting it from below is always safe.
+  if (e.held) e.balancing = true
+  const straining = e.balancing && (error > 1 || (error < -1 && !e.held))
+  e.strain = clamp(e.strain + dt * (straining ? 4.5 : -8))
   if (e.strain >= 1) {
     choke(n, e)
     return

@@ -51,6 +51,7 @@ import { warned } from './curve.mjs'
 import { arriving, onStage } from './staging.mjs'
 import {
   drinkHand,
+  porcelainBonus,
   unwantedHands,
   alcoholic,
   canCarry,
@@ -116,7 +117,7 @@ export class Night {
     this.patience = 100
     this.introduced = new Set()
     this.clean = inventory
-    // The monogram follows one of the eight mugs. Null puts it back on the rack.
+    // One of the eight mugs is porcelain. Null puts it back on the rack.
     this.personalMug = null
     this.mugOwner = null
     this.dirty = 0
@@ -392,9 +393,9 @@ export class Night {
           (order?.kind === 'light' || order?.kind === 'dark')
         ) {
           this.mugOwner = last.g.id
-          order.engraved = true
+          order.porcelain = true
           order.head = null
-          this.say(last.g, recipes[order.kind].label + ', w moim kuflu z literą F!', 3.25)
+          this.say(last.g, recipes[order.kind].label + ' w porcelanowym kuflu!', 3.25)
         }
         // The gap to the next call ran out during the story. Let his request be read first.
         this.next = Math.max(this.next, this.t + 3.25)
@@ -447,7 +448,7 @@ export class Night {
     if (this.charge?.obj === g) this.charge = null
     g.order = null
     g.cool = this.t + (g.role === 'thirsty' ? 5 : 15)
-    if (this.helper.job?.g === g) startWash(this, 1, this.helper.job.m.engraved)
+    if (this.helper.job?.g === g) startWash(this, 1, this.helper.job.m.porcelain)
   }
   penalty(reason) {
     if (this.pouring >= 0 || this.charge || this.prep || this.toasting) {
@@ -515,10 +516,6 @@ export class Night {
   }
   serve(g, m, byHelper = false, hand = 0, perfect = false) {
     const o = g.order
-    if (!!o?.engraved !== !!m.engraved) {
-      this.say(g, o?.engraved ? 'Poproszę mój kufel z literą F!' : 'To kufel filistra!', 2)
-      return false
-    }
     if (o?.soberOnly && alcoholic(m.kind) && !m.water && m.fill >= 0.66 && m.foam <= 0.19) {
       if (o.round) o.round.failed = true
       this.clear(g)
@@ -533,6 +530,7 @@ export class Night {
         z: g.seatZ - 0.81 * Math.cos(g.look) - 0.49 * Math.sin(g.look),
       }
       if (g.id < 3) g.dropped = { x: g.seatX, z: -3.56 }
+      if (m.porcelain) this.personalMug = g
       g.dropped.litres = m.fill * 0.5
       g.cool = g.sleepUntil = g.glass + 27
       g.buzz = 0
@@ -602,7 +600,7 @@ export class Night {
     g.buzz = alcoholic(g.kind) ? Math.min(2, g.buzz + 1) : 0
     if (g.buzz === 2) this.needZero = true
     g.glass = this.t + 6.6
-    if (m.engraved) this.personalMug = g
+    if (m.porcelain) this.personalMug = g
     g.cool = Math.max(g.cool, g.glass + 0.4)
     this.served++
     if (this.lesson) {
@@ -628,7 +626,8 @@ export class Night {
         (long ? 50 : 0)) *
       this.multiplier * this.toastBonus
     const teamwork = teamBonus(this, o, byHelper)
-    this.score += points + teamwork
+    const stein = o.porcelain && m.porcelain ? porcelainBonus : 0
+    this.score += points + teamwork + stein
     this.patienceChange(o.level === 2 ? 2 : perfect ? 8 : 5)
     if (!this.waiting.length && Number.isFinite(this.next)) this.next = Math.min(this.next, this.t + 2.35)
     this.longest = Math.max(this.streak, this.longest)
@@ -637,10 +636,12 @@ export class Night {
     if (foamBonus) this.medals.add('Piana na życzenie')
     if (this.streak >= 8) this.medals.add('Suum cuique')
     const praise = o.head === 'tall' ? 'Piana jak marzenie!' : 'Ani śladu piany! Dziękuję!'
-    this.say(g, o.soberOnly ? 'Dzięki za zerówkę!' : foamBonus ? praise : cheers(g, g.kind, perfect), 1.85)
+    // A leaking tap can occupy the notice line during a delivery.
+    if (stein) this.say(g, '+' + stein + ' za porcelanę!', 1.85)
+    else this.say(g, o.soberOnly ? 'Dzięki za zerówkę!' : foamBonus ? praise : cheers(g, g.kind, perfect), 1.85)
     this.note(
       '+' +
-        points +
+        (points + stein) +
         (memory ? '  ·  Z pamięci!' : '') +
         (foamBonus ? '  ·  ★ Piana' : '') +
         (bonus
@@ -677,14 +678,14 @@ export class Night {
   get book() {
     return this.cantus?.misplaced && !this.cantus.consulted ? borrowedBook : tableBook
   }
-  breakGlass(pos, kind, engraved = false) {
+  breakGlass(pos, kind, porcelain = false) {
     this.broken++
     this.combo = this.streak = 0
     forgetStreak(this)
     this.patienceChange(-10)
     // A full glass leaves one obstruction. Sweeping also clears the beer beneath it.
     const mark = floorMark(pos, this.t)
-    if (engraved) this.personalMug = mark
+    if (porcelain) this.personalMug = mark
     if (kind) mark.kind = kind
     this.shards.push(mark)
     this.note('Stłuczony kufel!', 2.1, 2)
@@ -817,8 +818,8 @@ export class Night {
       this.spilled += beer.fill * 0.5
       if (this.freeReturns) {
         this.dirty++
-        if (beer.engraved) this.personalMug = 'dirty'
-      } else leaveEmpty(this, g, beer.engraved)
+        if (beer.porcelain) this.personalMug = 'dirty'
+      } else leaveEmpty(this, g, beer.porcelain)
       g.wetKind = beer.kind
       this.soak(g, true)
     } else if (!this.serve(g, beer, false, hand, shot.perfect)) return
@@ -952,19 +953,19 @@ export class Night {
     this.gestures[i] = { kind, at: this.t }
     if (kind === 'throw' && m.fill > 0) {
       this.dirty++
-      if (m.engraved) this.personalMug = 'dirty'
+      if (m.porcelain) this.personalMug = 'dirty'
       spray(this, i, m.fill, Math.sin(this.p.yaw), -Math.cos(this.p.yaw), 6.55, true)
       if (!m.water) this.spilled += m.fill * 0.5
       this.effect('nalewanie', 0.72)
     } else if (kind === 'drink' && m.fill > 0) {
       this.dirty++
-      if (m.engraved) this.personalMug = 'dirty'
+      if (m.porcelain) this.personalMug = 'dirty'
       if (!m.water && alcoholic(m.kind)) this.penalty('Na zdrowie!')
     } else {
       const pos = restingPlace(this.p)
       if (this.t < this.p.dashUntil) {
         if (!m.water) this.spilled += m.fill * 0.5
-        this.breakGlass(this.p, m.kind, m.engraved)
+        this.breakGlass(this.p, m.kind, m.porcelain)
       } else {
         this.loose.push({ ...pos, m })
         if (this.loose.length > 10) this.loose.shift()
@@ -1076,7 +1077,7 @@ export class Night {
           if (!washed) {
             for (const i of unwantedHands(this)) {
               const m = this.hands[i]
-              if (m.engraved) this.personalMug = null
+              if (m.porcelain) this.personalMug = null
               this.spilled += m.fill * 0.5
               this.hands[i] = null
               washed++

@@ -2,7 +2,7 @@ import { beginTiming, cueEntry, sweep, targetBand } from './timing.mjs'
 import { mug } from './physics.mjs'
 import { closeTap, springTap, tickLeak } from './tap-leak.mjs'
 import { clamp, distance } from './map.mjs'
-import { recipes, foamNames, prepPlan, syrupHint, syrupStep, unwantedHands } from './service.mjs'
+import { recipes, foamNames, porcelainTap, prepPlan, syrupHint, syrupStep, unwantedHands } from './service.mjs'
 
 const headTargets = { flat: 0.748, tall: 0.862 }
 
@@ -55,11 +55,6 @@ export function startTap(n, tap) {
   }
   const fresh = !n.hands[i]
   if (fresh) {
-    const personal = !n.personalMug && plan.find((r) => r.order.engraved)
-    if (personal && n.clean === 1 && personal.order.kind !== kind) {
-      n.note('Ostatni kufel jest dla filistra', 1.6)
-      return
-    }
     if (!n.clean) {
       n.note(stockHint(n), 1.55)
       return
@@ -70,11 +65,12 @@ export function startTap(n, tap) {
       return
     }
     if (n.prepared === kind) n.prepared = null
+    const stein = porcelainTap(n, plan) === kind
     n.clean--
     n.hands[i] = mug(false, 0, kind)
-    if (personal && personal.order.kind === kind) {
+    if (stein) {
       n.personalMug = n.hands[i]
-      n.personalMug.engraved = true
+      n.personalMug.porcelain = true
     }
     if (n.clean <= 2) {
       n.effect('stuk', 1)
@@ -83,9 +79,8 @@ export function startTap(n, tap) {
   }
   const m = n.hands[i]
   m.mixing = m.kind === 'half' || m.kind === 'blend'
-  n.pourHead = !m.engraved && m.kind === kind ? plan.find((r) => !r.ready && r.order.kind === kind && r.order.head)?.order.head : null
+  n.pourHead = m.kind === kind ? plan.find((r) => !r.ready && r.order.kind === kind && r.order.head)?.order.head : null
   n.splitPour =
-    !m.engraved &&
     kind === 'light' &&
     m.kind === 'light' &&
     plan.some((r) => !r.ready && r.order.kind === 'blend') &&
@@ -120,7 +115,7 @@ export function pourWindow(n) {
 export function cancelTap(n) {
   if (n.pouring < 0 || n.pourFix) return
   if (n.pourTiming?.fresh) {
-    if (n.hands[n.pouring].engraved) n.personalMug = null
+    if (n.hands[n.pouring].porcelain) n.personalMug = null
     n.hands[n.pouring] = null
     n.clean++
   }

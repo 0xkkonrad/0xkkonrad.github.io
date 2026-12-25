@@ -12,7 +12,7 @@ import { guest, celebrate, accents, gardenGuests, closingShot } from './party.js
 import { guests, clamp, stations } from './map.mjs'
 import { guides } from './guides.js'
 
-import { glassware, liquidColor, monogram } from './glassware.js'
+import { glassware, liquidColor, porcelain, porcelainFoam } from './glassware.js'
 import { recipes } from './service.mjs'
 import { glance } from './staging.mjs'
 import { pixelBudget } from './resolution.mjs'
@@ -68,7 +68,8 @@ export function stein(parent) {
   cyl(water, 0x88caef, 0, 0.156, 0, 0.119, 0.119, 0.305, 16)
   bake(water)
   const beer = liquid.children.find((c) => c.isMesh)
-  const seal = monogram(root)
+  const cup = porcelain(root)
+  const crown = porcelainFoam(root)
   let teacup
   const positions = beer.geometry.attributes.position
   positions.setUsage(T.DynamicDrawUsage)
@@ -85,14 +86,16 @@ export function stein(parent) {
       bake(teacup)
     }
     if (teacup) teacup.visible = tea
-    shell.visible = !tea
-    seal.visible = !!m.engraved
-    if (tea) { liquid.visible = foam.visible = water.visible = false; return }
+    cup.visible = !!m.porcelain && !tea && !m.water
+    shell.visible = !tea && !cup.visible
+    if (tea) { liquid.visible = foam.visible = crown.visible = water.visible = false; return }
     const x = (m.sx * Math.cos(yaw) + m.sz * Math.sin(yaw)) * side
     const z = m.sz * Math.cos(yaw) - m.sx * Math.sin(yaw)
     const amount = m.fill
     liquidColor(beer, m.kind)
-    liquid.visible = foam.visible = amount > 0.01 && !m.water
+    liquid.visible = amount > 0.01 && !m.water
+    foam.visible = liquid.visible && !cup.visible
+    crown.visible = liquid.visible && cup.visible
     water.visible = m.water && amount > 0.01
     water.scale.y = amount
     if (!liquid.visible) return
@@ -106,10 +109,15 @@ export function stein(parent) {
       }
       positions.needsUpdate = true
     }
-    foam.position.y = amount * 0.305
-    foam.rotation.set(-Math.atan(z * 2.35), 0, Math.atan(x * 2.35))
-    foam.scale.y =
-      (m.head === 'flat' ? 0.12 : m.head === 'tall' ? 1.22 : 0.74) + m.foam * 5
+    // At a normal pour the head reaches the taller lip. Give the crown
+    // room to spread over the edge only as the beer reaches the top.
+    const head = cup.visible ? crown : foam
+    liquid.scale.y = cup.visible ? 1.55 : 1
+    head.position.y = amount * (cup.visible ? .48 : .305)
+    head.rotation.set(-Math.atan(z * 2.35), 0, Math.atan(x * 2.35))
+    if (cup.visible) crown.scale.setScalar(.28 + .72 * clamp((amount - .5) / .3))
+    else foam.scale.y = m.head === 'flat' ? .12 : m.head === 'tall' ? 1.22 : .74
+    head.scale.y += m.foam * 5
   }
   return { root, fill }
 }

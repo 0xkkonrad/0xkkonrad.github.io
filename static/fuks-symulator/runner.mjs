@@ -29,11 +29,11 @@ function needsHelp(n) {
   )
 }
 
-export function startWash(n, count, engraved = false) {
+export function startWash(n, count, porcelain = false) {
   const f = n.helper
   f.split = null
   f.job = { dirty: count, route: 0 }
-  if (engraved) n.personalMug = f.job
+  if (porcelain) n.personalMug = f.job
   f.nextWash = n.t + 36
   f.rushUntil = n.t + 5
   n.effect('stuk', 0.52, f)
@@ -43,21 +43,21 @@ export function startWash(n, count, engraved = false) {
 function collectOnRoute(n) {
   if (!n.empties.length || !needsHelp(n)) return
   const f = n.helper
-  let count = 0, engraved = false
+  let count = 0, porcelain = false
   for (let i = n.empties.length - 1; i >= 0 && count < 2; i--) {
     const e = n.empties[i]
     if (e.slide || distance(f, e) > 2.35 || (n.freeReturns && (e === n.hover || distance(n.p, e) < 2.55))) continue
     n.empties.splice(i, 1)
-    if (n.personalMug === e) engraved = true
+    if (n.personalMug === e) porcelain = true
     count++
   }
-  if (count) startWash(n, count, engraved)
+  if (count) startWash(n, count, porcelain)
 }
 
-export function saveReturn(n, landing, engraved = false) {
+export function saveReturn(n, landing, porcelain = false) {
   const f = n.helper
   if (f.job || f.eks || n.t < (f.nextWash || 0) || distance(f, landing) > 1.66) return false
-  startWash(n, 1, engraved)
+  startWash(n, 1, porcelain)
   f.catches++
   n.effect('catch', 0.78, f)
   quip(n, ['Mam go! Ty leć dalej!', 'Ho, ho! O włos!', 'Cały! Aż sam się dziwię.'])
@@ -245,7 +245,7 @@ export function runHelper(n, dt) {
   // Walk the rectangular circuit in the two free aisles, stopping beside a customer.
   if (job?.g && !acrossWall(f, job.g) && distance(f, job.g) < (job.g.z < -3 ? 3.32 : 2.96)) {
     f.job = null
-    if (!n.serve(job.g, job.m, true)) startWash(n, 1, job.m.engraved)
+    if (!n.serve(job.g, job.m, true)) startWash(n, 1, job.m.porcelain)
     else if (f.leadAt !== n.t) quip(n, ['Ty następny, ja łapię oddech!', 'Do usług! Kto następny?', 'W duecie raźniej!'])
   }
   if (f.eks) {

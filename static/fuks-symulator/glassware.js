@@ -1,31 +1,76 @@
 import * as T from './vendor/three.module.min.js'
-import { group, rod, box, bake, cyl, sides, PI } from './models.js'
+import { group, rod, box, bake, cyl, line, ball, sides, PI } from './models.js'
 import { returnLimit } from './returns.mjs'
 import { inventory, recipes } from './service.mjs'
 import { hazardRadius, poolCapacity } from './map.mjs'
 
-// All views share the same gold monogram on a green enamel band. A letter on
-// each face keeps it legible as a mug turns in flight or hangs upside down.
-let stamp
-export function monogram(parent) {
-  if (!stamp) {
+// Turn one continuous wall from the foot over the gold lip and back down
+// the inside. The open well leaves room to see the beer rise at the tap.
+let vessel, froth
+export function porcelain(parent) {
+  if (!vessel) {
     const mold = new T.Group()
-    const gold = 0xffce52
-    cyl(mold, 0x07392e, 0, 0.16, 0, 0.136, 0.136, 0.15, 24)
-    for (const y of [0.085, 0.235]) cyl(mold, gold, 0, y, 0, 0.14, 0.14, 0.018, 24)
-    for (let i = 0; i < 4; i++) {
-      const face = group(mold)
-      face.rotation.y = (i * PI) / 2
-      box(face, gold, -0.027, 0.16, 0.136, 0.021, 0.102, 0.012)
-      box(face, gold, 0, 0.204, 0.136, 0.075, 0.018, 0.012)
-      box(face, gold, -0.005, 0.16, 0.136, 0.064, 0.017, 0.012)
+    const white = 0xfaffff, gold = 0xf1ad2e, blue = 0x143772
+    let start = new T.Vector2(0, 0)
+    function band(tint, ...profile) {
+      const points = [start, ...profile.map(([radius, y]) => new T.Vector2(radius, y))]
+      const shell = new T.Mesh(new T.LatheGeometry(points, 24))
+      shell.userData.tint = new T.Color(tint)
+      mold.add(shell)
+      start = points.at(-1)
     }
-    stamp = bake(mold)
+    band(white, [.151, 0], [.164, .016])
+    band(gold, [.164, .026])
+    band(white, [.162, .033], [.149, .042], [.147, .056])
+    band(blue, [.146, .066])
+    band(white, [.149, .082])
+    band(blue, [.152, .092])
+    band(white, [.155, .16], [.139, .314])
+    band(blue, [.138, .324])
+    band(white, [.138, .34])
+    band(blue, [.14, .351])
+    band(white, [.144, .365], [.143, .38])
+    band(gold, [.145, .39], [.124, .39])
+    band(white, [.124, .035], [0, .035])
+    for (let i = 0; i < 6; i++) {
+      const flower = group(mold, 0, .2, 0)
+      flower.rotation.y = (i * PI) / 3
+      const face = group(flower, 0, 0, .151)
+      face.rotation.x = -.105
+      for (let j = 0; j < 6; j++) {
+        const petal = group(face)
+        petal.rotation.z = (j * PI) / 3
+        ball(petal, blue, 0, .037, 0, .014, .026, .008)
+      }
+      ball(face, gold, 0, 0, .007, .014, .014, .01)
+    }
+    line(mold, white, [
+      [.114, .308, 0], [.197, .312, 0], [.241, .273, 0],
+      [.247, .204, 0], [.212, .141, 0], [.133, .096, 0],
+    ], .031, 10)
+    vessel = bake(mold)
   }
-  const seal = stamp.clone()
-  seal.visible = false
-  parent.add(seal)
-  return seal
+  const cup = vessel.clone()
+  cup.visible = false
+  parent.add(cup)
+  return cup
+}
+
+export function porcelainFoam(parent) {
+  if (!froth) {
+    const mold = new T.Group()
+    for (let i = 0; i < 12; i++) {
+      const a = i * PI / 6
+      ball(mold, 0xfff1cf, .105 * Math.sin(a), .014, .105 * Math.cos(a), .048, .033 + .018 * Math.sin(i * 3), .045)
+    }
+    ball(mold, 0xfff2d8, 0, .034, 0, .11, .042, .11)
+    ball(mold, 0xfff1d8, .066, -.01, .118, .023, .058, .024)
+    froth = bake(mold)
+  }
+  const head = froth.clone()
+  head.position.y = .39
+  parent.add(head)
+  return head
 }
 
 // Recolour the amber facets once per recipe change. Keep reflections, foam
@@ -82,16 +127,20 @@ function dryingRack(scene, glass) {
   }
   bake(wood)
   wood.add(clean, alert)
-  const seal = monogram(wood)
-  seal.position.set(-1.5 * 0.406, 0.525, -0.245)
-  seal.rotation.x = PI
+  const cup = porcelain(wood)
+  cup.rotation.set(PI, PI / 2, 0)
   clean.computeBoundingSphere()
   return (n, t) => {
     wood.visible = !!n && n.p.z > 1.65
     if (!wood.visible) return
     clean.count = Math.min(n.clean, inventory)
+    cup.visible = clean.count > 0 && n.mugOwner !== null && !n.personalMug
+    if (cup.visible) {
+      clean.getMatrixAt(--clean.count, pose.matrix)
+      cup.position.setFromMatrixPosition(pose.matrix)
+      cup.position.y += .39 - .322
+    }
     clean.visible = clean.count > 0
-    seal.visible = clean.visible && n.mugOwner !== null && !n.personalMug
     alert.visible = n.clean <= 2
     if (alert.visible) {
       alert.material.color.setHex(n.clean ? 0xffab22 : 0xff3224).multiplyScalar(0.72 + 0.28 * Math.cos(t * 9))
@@ -179,8 +228,8 @@ export function glassware(scene, hero) {
   const glass = bake(mold)
   const stack = new T.InstancedMesh(glass.geometry, new T.MeshBasicMaterial({ vertexColors: true }), inventory)
   const stock = dryingRack(scene, stack)
-  const seal = monogram(scene)
-  seal.matrixAutoUpdate = false
+  const cup = porcelain(scene)
+  cup.matrixAutoUpdate = false
   const spills = spillMarks(scene)
   const shards = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial({ color: 0xd9fcff }), inventory * 11)
   const bubbles = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: 0xe8faff }), 22)
@@ -198,16 +247,16 @@ export function glassware(scene, hero) {
   }
   return (n, reduced) => {
     stack.count = shards.count = bubbles.count = 0
-    seal.visible = false
+    cup.visible = false
     stock(n, reduced ? 0 : n?.t)
     spills(n)
     if (!n) return
     for (const e of n.empties) {
-      put(stack, e.x, e.y, e.z, 1.08, 1.08, 1.08, e.slide ? n.t * 5 : 0)
+      const turn = e.slide ? n.t * 5 : 0
       if (n.personalMug === e) {
-        seal.visible = true
-        seal.matrix.copy(drawer.matrix)
-      }
+        cup.visible = true
+        cup.matrix.makeRotationY(turn).setPosition(e.x, e.y, e.z)
+      } else put(stack, e.x, e.y, e.z, 1.08, 1.08, 1.08, turn)
     }
     for (const o of n.shards)
       for (let i = 0; i < 11; i++) {
@@ -223,19 +272,20 @@ export function glassware(scene, hero) {
       hero.returns.updateWorldMatrix(true, false)
       for (let i = 0; i < count && stack.count < stack.instanceMatrix.count; i++) {
         const angle = (i - (count - 1) / 2) * (count === 2 ? 1.65 : PI / 2)
-        drawer.position.set(0.196 * Math.cos(angle), -0.16, 0.196 * Math.sin(angle))
+        const special = i === 0 && n.personalMug === 'dirty'
+        const reach = special ? .232 : .196
+        drawer.position.set(reach * Math.cos(angle), special ? -.19 : -.16, reach * Math.sin(angle))
         drawer.scale.setScalar(0.94)
         drawer.rotation.set(0, PI - angle, 0)
         drawer.updateMatrix()
         drawer.matrix.premultiply(hero.returns.matrixWorld)
-        if (i === 0 && n.personalMug === 'dirty') {
-          seal.visible = true
-          seal.matrix.copy(drawer.matrix)
-        }
-        stack.setMatrixAt(stack.count++, drawer.matrix)
+        if (special) {
+          cup.visible = true
+          cup.matrix.copy(drawer.matrix)
+        } else stack.setMatrixAt(stack.count++, drawer.matrix)
       }
     }
-    if (seal.visible) seal.matrixWorldNeedsUpdate = true
+    if (cup.visible) cup.matrixWorldNeedsUpdate = true
     if (n.recovery?.wash || n.recovery?.type === 'sweep') {
       const { obj, wash } = n.recovery
       for (let i = 0; i < 22; i++) {

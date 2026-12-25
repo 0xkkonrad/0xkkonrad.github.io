@@ -5,7 +5,7 @@ import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
 import { balance, invite, lateralPlant } from './balance.mjs'
 import { shade } from './hall.js'
-import { monogram } from './glassware.js'
+import { porcelain } from './glassware.js'
 
 const V = T.Vector3,
   up = new V(0, 1, 0),
@@ -94,10 +94,9 @@ function returnTray(parent) {
     )
   cups.frustumCulled = false
   tray.add(cups)
-  const seal = monogram(tray)
-  seal.position.set(-0.29, 0, -0.108)
-  seal.scale.setScalar(0.91)
-  return { tray, cups, seal }
+  const cup = porcelain(tray)
+  cup.scale.setScalar(.91)
+  return { tray, cups, cup, mat }
 }
 
 function brush(parent) {
@@ -314,11 +313,17 @@ export function fuks(scene, stein, helper = false) {
     contact.scale.set(1.24 - bounce, 1.03 + fall * 0.85, 1)
     contact.position.z = fall * 0.32
     if (delivery) {
-      const { tray, cups } = delivery
-      delivery.seal.visible = !!n.engravedTray
+      const { tray, cups, cup, mat } = delivery
       tray.visible = carryingTray
       if (carryingTray) {
         cups.count = Math.min(8, n.tray)
+        cup.visible = !!n.porcelainTray
+        if (cup.visible) {
+          cups.getMatrixAt(--cups.count, mat)
+          cup.position.setFromMatrixPosition(mat)
+          cup.position.z += Math.sign(cup.position.z) * .045
+          cup.rotation.y = -Math.sign(cup.position.z) * PI / 2
+        }
         tray.position.set(
           mix(-roll * 0.06, -0.67, setAside),
           mix(0.95 + bounce * 0.55, 0.089, setAside),
@@ -517,7 +522,8 @@ export function fuks(scene, stein, helper = false) {
       z = mix(z, 0.42, fall)
       palm.position.set(x, y, z)
       if ((pour || l.pickup < 0.996) && hold && !hold.water) {
-        const target = bodyTurn.worldToLocal(grip.set(m.tapX - 0.32 - s * 0.176, 1.255, 9.58))
+        const special = n.hands[pouringSlot]?.porcelain
+        const target = bodyTurn.worldToLocal(grip.set(m.tapX - 0.32 - s * (special ? .24 : .176), special ? 1.28 : 1.255, 9.58))
         palm.position.lerp(target, (1 - l.pickup) * stretch)
       }
       const tilt = (0.05 * stride + 0.067 * roll * s + 0.088 * brake) * amount
@@ -550,7 +556,7 @@ export function fuks(scene, stein, helper = false) {
           const yaw = slot ? -fan * 1.29 : fan * 0.352
           glass.root.rotation.set(tilt, yaw, -0.029 - tilt * 0.53, 'ZXY')
           glass.root.scale.setScalar(1.073)
-          offset.set(-0.2, -0.164, 0).applyQuaternion(glass.root.quaternion)
+          offset.set(mug.porcelain ? -.26 : -.2, mug.porcelain ? -.22 : -.164, 0).applyQuaternion(glass.root.quaternion)
           glass.root.position.copy(offset).add(palm.position)
           if (slot === pouringSlot && l.pickup < 0.99 && !mug.water) {
             const away = 1 - l.pickup
@@ -666,7 +672,7 @@ export function helper(scene, stein) {
     if (actor.hands[0] && !f.job?.m) actor.gestures[0] = { kind: 'serve', at: state.t }
     if (!actor.tray && f.job?.dirty) actor.wobbleAt = state.t
     actor.tray = f.job?.dirty || 0
-    actor.engravedTray = state.personalMug === f.job
+    actor.porcelainTray = state.personalMug === f.job
     actor.hands[0] = state.lesson?.demo || f.job?.m
     p.x = f.x
     p.z = f.z

@@ -1,5 +1,5 @@
 import { teaHint, secondPot } from './tea.mjs'
-import { recipes, drinks, recipeHint, prepPlan } from './service.mjs'
+import { recipes, drinks, recipeHint, prepPlan, porcelainTap, porcelainBonus } from './service.mjs'
 import { clamp, stations } from './map.mjs'
 import { icon, iconFile, iconNames } from './icons.mjs'
 import { fitTags } from './tags.mjs'
@@ -229,7 +229,6 @@ export function orders(n, room, aim) {
     returns.setAttribute('aria-valuenow', n.dirty)
     for (let i = 0; i < marks.length; i++) marks[i].classList.toggle('filled', i < n.dirty)
   }
-  stock.classList.toggle('engraved', n.personalMug === 'dirty')
   stock.classList.toggle('low', n.clean <= 2)
   stock.classList.toggle('alert', n.t < n.stockAlert)
   stock.classList.toggle('none', !n.clean)
@@ -263,6 +262,11 @@ export function orders(n, room, aim) {
       const badge = document.createElement('div')
       badge.className = 'badge'
       badge.innerHTML = cup(d)
+      if (o.porcelain) {
+        const label = d.label + ' w porcelanowym kuflu +' + porcelainBonus
+        ticket.title = label
+        ticket.setAttribute('aria-label', label)
+      }
       if (o.soberOnly) {
         ticket.classList.add('sober')
         ticket.querySelector('.face').insertAdjacentHTML('beforeend', '<span class="fizz" aria-hidden="true"></span>')
@@ -310,9 +314,9 @@ export function orders(n, room, aim) {
     } else instruction = recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : '')
     words(item.steps, instruction)
     item.ticket.classList.toggle('needs-juice', !remember && !!d.base && !step.ready && step.hand >= 0)
-    item.ticket.classList.toggle('wants-foam', !!o.head || !!o.engraved)
-    item.ticket.classList.toggle('engraved', !!o.engraved)
-    item.badge.classList.toggle('engraved', !!o.engraved)
+    item.ticket.classList.toggle('wants-foam', !!o.head || !!o.porcelain)
+    item.ticket.classList.toggle('porcelain', !!o.porcelain && !claimed)
+    item.badge.classList.toggle('porcelain', !!o.porcelain)
     const selected = aim?.obj === g
     const { badge, ticket, line } = item
     ticket.classList.toggle('selected', selected)
@@ -360,6 +364,7 @@ export function orders(n, room, aim) {
       row.push({ el, tap, x, y, ...form, aimed, plain, was })
     }
   }
+  const stein = porcelainTap(n, plan)
   for (const [i, { x, bare }] of fitTags(row, innerWidth).entries()) {
     const { el, tap, y, aimed } = row[i]
     at(el, { x: (x * 100) / innerWidth, y })
@@ -370,7 +375,7 @@ export function orders(n, room, aim) {
       const alert = n.leak.overflowAt === null ? seconds + ' s' : 'Zakręć'
       if (el.dataset.leak !== alert) el.dataset.leak = alert
     } else if (el.dataset.leak) delete el.dataset.leak
-    el.classList.toggle('engraved', !!tap.id && !n.personalMug && plan.some((r) => r.order.engraved && r.order.kind === tap.id))
+    el.classList.toggle('porcelain', !!stein && tap.id === stein && n.leak?.tap !== tap)
     if (tap.id === 'berry')
       el.classList.toggle(
         'needed',

@@ -1,3 +1,4 @@
+import { porcelainBonus } from './service.mjs'
 import { portrait, replayMentor } from './olderman.js'
 import { callPenalty, pageSeconds, verseSeconds } from './pagina.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
@@ -61,7 +62,7 @@ const tips = [
     'Kufle',
     'Pomyłka przy kranie?',
     'Dolej do niepełnego kufla przy tym samym kranie. Przy zlewie wylejesz zbędne napoje. Te na zamówienie zostaną w ręce.',
-    'Filister prosi o kufel z literą F? Nalej przy kranie z tą samą literą.',
+    `Filister przyjmie też zwykłe szkło. Za porcelanowy kufel z oznaczonego kranu dorzuci ${porcelainBonus} punktów.`,
   ],
   [
     'Receptury',

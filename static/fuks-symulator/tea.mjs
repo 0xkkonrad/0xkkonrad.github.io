@@ -52,7 +52,7 @@ export function useKettle(n, tap) {
     n.note(potHint(n, k), 1)
   } else {
     k.phase = 'steeped'
-    if (n.hands.some(Boolean) || !n.clean || (!n.personalMug && n.clean === 1 && n.waiting.some((g) => g.order.engraved))) {
+    if (n.hands.some(Boolean) || !n.clean) {
       n.note(n.hands.some(Boolean) ? 'Zajęte ręce' : 'Brak kufli', 1.6)
       return
     }

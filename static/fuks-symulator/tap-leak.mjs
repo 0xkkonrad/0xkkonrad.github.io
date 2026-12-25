@@ -13,7 +13,7 @@ export function springTap(n, mug) {
     n.eks || n.pendingEks || n.cantus || n.singer || n.finalePending || n.story || n.block || n.roamer ||
     n.shards.length || n.puddles.length || n.kettle.phase !== 'idle' ||
     (mug.kind !== 'light' && mug.kind !== 'dark') ||
-    !n.waiting.some((g) => g.order.kind === mug.kind && !!g.order.engraved === !!mug.engraved)
+    !n.waiting.some((g) => g.order.kind === mug.kind)
   ) return
   const tap = n.spout
   n.leakSeen = true

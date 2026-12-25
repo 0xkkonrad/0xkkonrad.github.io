@@ -48,12 +48,12 @@ function startSlide(n, e) {
     landing: { x: e.x, z: toZ + 0.53 },
   }
 }
-export function leaveEmpty(n, g, engraved = false) {
+export function leaveEmpty(n, g, porcelain = false) {
   const x = g.seatX + 0.25 * Math.cos(g.look) + 0.79 * Math.sin(g.look)
   const z = g.seatZ - 0.25 * Math.sin(g.look) + 0.79 * Math.cos(g.look)
   const item = { x, z, y: 0.91, at: n.t, guest: g }
   n.empties.push(item)
-  if (engraved) n.personalMug = item
+  if (porcelain) n.personalMug = item
 }
 
 export function returnGlasses(n) {
@@ -69,7 +69,7 @@ export function returnGlasses(n) {
       g.wetKind = g.kind
       n.spilled += g.dropped.litres
       n.effect('splash', 0.86, g)
-      n.breakGlass(g.dropped, g.kind)
+      n.breakGlass(g.dropped, g.kind, n.personalMug === g)
       g.dropped = null
       n.note('Stłuczony kufel!', 2.6, 2)
       continue

@@ -1,6 +1,6 @@
 import { cues } from './reactions.js'
 import { invite } from './balance.mjs'
-import { liquidColor, monogram } from './glassware.js'
+import { liquidColor, porcelain, porcelainFoam } from './glassware.js'
 import { recipes } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import { rapier, shade } from './hall.js'
@@ -25,7 +25,8 @@ export function guest(scene, g) {
   )
   actor.beer = tankard(scene, 0, 0, 0)
   actor.liquid = bake(actor.beer)
-  actor.seal = monogram(actor.beer)
+  actor.cup = porcelain(actor.beer)
+  porcelainFoam(actor.cup)
   actor.lift = actor.height = actor.cheer = actor.fury = 0
   actor.beat = cues()
   actor.shadow = shade(scene, 0, .027, 0, 1.22, .87)
@@ -83,9 +84,10 @@ function toast(a, g, age, cheer, time, sway) {
   if (pose > 0) {
     hand.set(0.13, -0.32, 0.565)
     a.other.localToWorld(hand)
-    hand.x += 0.174 * Math.cos(a.body.rotation.y)
-    hand.z -= 0.174 * Math.sin(a.body.rotation.y)
-    hand.y -= 0.151
+    const reach = a.cup.visible ? .238 : .174
+    hand.x += reach * Math.cos(a.body.rotation.y)
+    hand.z -= reach * Math.sin(a.body.rotation.y)
+    hand.y -= a.cup.visible ? .2 : .151
     beer.position.lerp(hand, pose)
   }
   if (g.dropped && age > duration + 0.48) {
@@ -246,12 +248,13 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   a.shadow.visible = !!(visible && g.roaming?.party)
   if (a.shadow.visible) a.shadow.position.set(g.x, state.outside ? ground(g.z) + .038 : .027, g.z)
   a.beer.visible = visible && !ceremony && !master && (!p || g.glass > t)
-  a.seal.visible = state?.personalMug === g
+  a.cup.visible = state?.personalMug === g
+  a.liquid.visible = !a.cup.visible
   if (!visible) {
     a.entering = true
     return
   }
-  if (a.beer.visible) liquidColor(a.liquid, g.kind)
+  if (a.beer.visible && a.liquid.visible) liquidColor(a.liquid, g.kind)
   const snap = a.entering || a.inGame !== !!p || photo || a.posed
   a.posed = photo
   a.entering = false

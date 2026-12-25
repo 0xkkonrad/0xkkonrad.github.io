@@ -246,25 +246,36 @@ function rosette(parent, colour, distant = false) {
   }
 }
 
+// The pointed star dips across each rounded loop. The loops cross again
+// around an open hexagon in the middle of the Polonia barwówka.
+function poloniaRosette(crown, distant) {
+  const cord = 0xfff6df
+  const width = distant ? 0.0058 : 0.0039
+  for (let i = 0; i < 6; i++) {
+    const sector = group(crown)
+    sector.rotation.y = (i + 0.5) * PI / 3
+    const tip = 0.193
+    const z = tip * Math.cos(PI / 6)
+    stitch(sector, cord, [
+      [-tip / 2, 0, z], [-0.052, 0, 0.135], [0, 0, 0.122], [0.052, 0, 0.135], [tip / 2, 0, z],
+    ], width, distant ? 4 : 8)
+    stitch(sector, cord, [
+      [-0.0554, 0, 0.032], [-0.039, 0, 0.071], [-0.024, 0, 0.139], [-0.018, 0, 0.173],
+      [0, 0, 0.187], [0.018, 0, 0.173], [0.024, 0, 0.139], [0.039, 0, 0.071], [0.0554, 0, 0.032],
+    ], width, distant ? 8 : 16)
+  }
+}
+
 export function dekiel(p, kind, x, y, z, distant = false) {
   const cap = group(p, x, y, z)
   capCloth(cap, kind, distant)
   capPeak(cap, distant)
   if (kind === 'welecja') rosette(group(cap, 0, 0.141, 0), 0xe1eaf2, distant)
-  if (kind === 'polonia' || kind === 'arkonia') {
-    // Polonia's two six-point stars share their tips. Arkonia uses a heptagram.
-    const count = kind === 'polonia' ? 6 : 7
-    const tip = (i) => [0.197 * Math.sin((2 * PI * i) / count), 0, 0.197 * Math.cos((2 * PI * i) / count)]
+  if (kind === 'polonia') poloniaRosette(group(cap, 0, 0.141, 0), distant)
+  if (kind === 'arkonia') {
+    const tip = (i) => [0.197 * Math.sin((2 * PI * i) / 7), 0, 0.197 * Math.cos((2 * PI * i) / 7)]
     const crown = group(cap, 0, 0.141, 0)
-    for (let i = 0; i < count; i++) {
-      const a = tip(i),
-        b = tip(i + 2)
-      stitch(crown, 0xfffdfa, [a, b], 0.008, 1)
-      if (kind === 'polonia') {
-        const m = tip(i + 1)
-        stitch(crown, 0xfffdfa, [a, [0.76 * m[0], 0, 0.76 * m[2]], b], 0.0068, distant ? 2 : 6)
-      }
-    }
+    for (let i = 0; i < 7; i++) stitch(crown, 0xfffdfa, [tip(i), tip(i + 2)], 0.008, 1)
   }
   return cap
 }

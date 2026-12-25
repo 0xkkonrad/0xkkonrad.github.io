@@ -18,42 +18,49 @@ export function canCarry(hands, kind) {
 export function alcoholic(kind) {
   return ['light', 'dark', 'berry', 'darkBerry', 'blend'].includes(kind)
 }
+export const porcelainBonus = 100
+// A fresh pour at the marked tap takes the stein. A prepared glass
+// can always go straight to the guest, even after the story ends.
+export function porcelainTap(n, plan) {
+  if (!n.clean || n.personalMug) return null
+  return plan.find(row => row.order.porcelain && (!row.ready || row.hand >= 0))?.order.kind ?? null
+}
 export function riskyHand(hands, order) {
   if (!order?.soberOnly || hands.some((m) => m?.kind === 'zero')) return -1
-  return hands.findIndex((m) => m && !m.engraved && !m.water && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19)
+  return hands.findIndex((m) => m && !m.water && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19)
 }
 export function ingredient(order) {
   return order?.kind ?? null
 }
-// A foam preference only breaks ties between otherwise matching mugs.
+// Prefer the requested finish, but any full glass of the right drink works.
 export function drinkHand(hands, order, readyOnly = false) {
   if (!order) return -1
-  let ready = -1,
-    partial = -1
-  for (let i = 0; i < hands.length; i++) {
-    const mug = hands[i]
-    if (!mug || mug.water || mug.kind !== order.kind || !!mug.engraved !== !!order.engraved) continue
-    if (mug.fill >= 0.66 && mug.foam <= 0.19) {
-      if (mug.head === order.head) return i
-      if (ready < 0) ready = i
-    } else partial = i
+  let ready = -1, partial = -1
+  for (const [i, m] of hands.entries()) {
+    if (!m || m.water || m.kind !== order.kind) continue
+    if (m.fill < 0.66 || m.foam > 0.19) {
+      partial = i
+      continue
+    }
+    if (order.head ? m.head === order.head : !!order.porcelain === !!m.porcelain) return i
+    if (ready < 0) ready = i
   }
   return ready >= 0 || readyOnly ? ready : partial
 }
 export const foamNames = { flat: 'Bez piany', tall: 'Z pianą' }
 
-// Assign each filled mug once. First honour foam requests, then complete
+// Assign each filled mug once. First honour preferences, then complete
 // drinks, then bases still needing syrup. Never bind a mug to a guest.
 export function prepPlan(n, waiting = n.waiting) {
   const available = n.hands.map((m) => (m && !m.water && m.fill >= 0.66 ? m : null))
   // The runner's mug is already promised. It needs no second copy from the bar.
   const plan = waiting.map(g => ({ order: g.order, hand: -1, ready: g === n.helper?.job?.g }))
   if (!available.some(Boolean)) return plan
-  for (const exact of [true, false]) {
+  for (const preference of ['porcelain', 'head', null]) {
     for (const row of plan) {
-      if (row.ready || (exact && !row.order.head)) continue
+      if (row.ready || (preference && !row.order[preference])) continue
       const i = available.findIndex((m) =>
-        m?.kind === row.order.kind && !!m.engraved === !!row.order.engraved && (!exact || m.head === row.order.head))
+        m?.kind === row.order.kind && (!preference || m[preference] === row.order[preference]))
       if (i < 0) continue
       row.hand = i
       row.ready = true
@@ -63,7 +70,7 @@ export function prepPlan(n, waiting = n.waiting) {
   for (const row of plan) {
     const base = recipes[row.order.kind].base
     if (row.ready || !base) continue
-    const i = available.findIndex((m) => m?.kind === base && !m.engraved)
+    const i = available.findIndex((m) => m?.kind === base)
     if (i < 0) continue
     row.hand = i
     available[i] = null
@@ -79,8 +86,7 @@ export function unwantedHands(n) {
   for (const [i, m] of n.hands.entries()) {
     if (!m || plan.some((r) => r.hand === i)) continue
     const kind = m.kind === 'half' ? 'blend' : m.kind
-    const ticket = pending.findIndex(({ order }) =>
-      !!order.engraved === !!m.engraved && (order.kind === kind || recipes[order.kind].base === kind))
+    const ticket = pending.findIndex(({ order }) => order.kind === kind || recipes[order.kind].base === kind)
     if (m.water || kind === 'tea' || ticket < 0) unwanted.push(i)
     else pending.splice(ticket, 1)
   }
@@ -94,7 +100,7 @@ export function syrupStep(n, plan = prepPlan(n)) {
   // A single mug can still be mixed by explicitly using the syrup tap,
   // even when a second guest wants that base drink without syrup.
   for (const row of pending) {
-    const i = n.hands.findIndex((m) => m?.kind === recipes[row.order.kind].base && !m.water && !m.engraved && m.fill >= 0.66)
+    const i = n.hands.findIndex((m) => m?.kind === recipes[row.order.kind].base && !m.water && m.fill >= 0.66)
     if (i >= 0) return { order: row.order, hand: i }
   }
   return pending[0]
@@ -110,15 +116,7 @@ export function syrupHint(n, hold = '') {
 }
 export function recipeHint(n, row) {
   const { order, ready, hand } = row
-  if (order.engraved) {
-    if (ready) return '✓ Kufel F'
-    if (n.personalMug === 'dirty') return 'F → zlew'
-    if (n.personalMug && n.personalMug === n.helper.job) return 'F w zmywaniu'
-    if (n.empties.includes(n.personalMug)) return 'Zbierz F'
-    if (n.shards.includes(n.personalMug)) return 'Zamieć szkło'
-    if (n.loose.some((o) => o.m.engraved)) return 'Podnieś F'
-    return 'Kufel F'
-  }
+  if (order.porcelain) return '+' + porcelainBonus
   if (order.soberOnly) return ''
   if (order.head)
     return ready && n.hands[hand]?.head === order.head ? '✓ ' + foamNames[order.head] : '★ ' + foamNames[order.head]
