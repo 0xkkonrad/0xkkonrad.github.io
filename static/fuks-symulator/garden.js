@@ -412,14 +412,15 @@ export function gardenScene(stein, reduced) {
       hero.root.position.y = ground(p.z)
       hero.root.position.z += m.rest * 0.56
       const narrow = clamp((1.2 - camera.aspect) * 1.42)
-      const panorama = smooth((p.z - 6) / 9) * smooth((Math.cos(p.orbit) - 0.58) / 0.42)
+      const vista = walk.arrival ? smooth((p.z - 4.5) / 5.4) : smooth((p.z - 6) / 9)
+      const panorama = vista * smooth((Math.cos(p.orbit) - 0.58) / 0.42)
       const approach = smooth((-p.z - 8.1) / 4.7) * smooth((p.z + 20) / 5.6)
       const offset = cameraDistance(p, 5.45 + 1.5 * narrow)
       const z = p.z + Math.cos(p.orbit) * offset
       camera.position.set(p.x + Math.sin(p.orbit) * offset - 0.51 * m.rest, ground(p.z) + 5.14 - 2.85 * panorama - 1.27 * approach, z)
       const lead = Math.max(0, 1.75 - offset)
-      camera.lookAt(p.x - Math.sin(p.orbit) * lead, ground(p.z) + 0.72 + 1.8 * panorama + 1.04 * approach, p.z - Math.cos(p.orbit) * lead)
-      camera.fov = 52 + 11 * narrow + 9 * approach
+      camera.lookAt(p.x - Math.sin(p.orbit) * lead, ground(p.z) + 0.72 + (walk.arrival ? 2.11 : 1.8) * panorama + 1.04 * approach, p.z - Math.cos(p.orbit) * lead)
+      camera.fov = 52 + 11 * narrow + 9 * approach + (walk.arrival ? 10 * panorama : 0)
     }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()

@@ -124,8 +124,9 @@ function remember(key, value) {
     storageProblem('Zapis niedostępny. Możesz grać dalej bez zapisywania wyników.')
   }
 }
-let winterEnabled = true
+let winterEnabled = true, hasArrived = false
 try {
+  hasArrived = localStorage.getItem('fuks.arrived') === 'true'
   winterEnabled = localStorage.getItem('fuks.winter') !== 'false'
   best = Number(localStorage.getItem('fuks.knajpa.five.best')) || 0
   vibration = localStorage.getItem('fuks.vibration') !== 'false'
@@ -137,7 +138,10 @@ try {
 let scope
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 // The browser test scripts each drive one mechanic and expect it from the first mug.
-if (local && navigator.webdriver) veteran()
+if (local && navigator.webdriver && !new URLSearchParams(location.search).has('arrival')) {
+  veteran()
+  hasArrived = true
+}
 if (local && new URLSearchParams(location.search).has('director'))
   import('./scope.js').then((module) => {
     scope = module.createScope()
@@ -480,7 +484,8 @@ function show(next) {
   resetCeremony()
   document.body.classList.toggle('afterparty', !!night?.afterparty && next === 'play')
   document.body.classList.remove('inMirror')
-  document.body.classList.remove('inGarden')
+  document.body.classList.remove('inGarden', 'arriving')
+  $('arrivalCall').hidden = true
   mode = document.body.dataset.view = next
   trip = null
   resetInput()
@@ -513,6 +518,7 @@ let replyCard
 function play(dare, tutorialMode) {
   // Menu click handlers can pass a DOM event.
   if (!Number.isInteger(dare?.seed)) dare = undefined
+  const arrival = !hasArrived && mode === 'menu' && !dare && !tutorialMode
   accumulated = 0
   replyCard = null
   recentre = false
@@ -530,16 +536,17 @@ function play(dare, tutorialMode) {
   lastReaction = -Infinity
   show('play')
   hud()
-  lineUp(night)
+  if (arrival) goOutside(true)
+  else lineUp(night)
 }
 function aimCamera() {
   resetInput()
   if (camera.enter(garden || night)) mix()
 }
-function goOutside() {
+function goOutside(arrival = false) {
   $('serviceSignal').hidden = true
   resetInput()
-  garden = stroll(winterEnabled && winterSeason())
+  garden = stroll(winterEnabled && winterSeason(), arrival)
   garden.nextSeasonCheck = Date.now() + 1000
   garden.snowball = !!night.snowball
   garden.afterparty = !!night.afterparty
@@ -549,19 +556,30 @@ function goOutside() {
   canvas.style.filter = ''
   canvas.style.cursor = 'default'
   document.body.classList.add('inGarden')
+  document.body.classList.toggle('arriving', arrival)
   lastFrame = performance.now()
   mix()
 }
 function goInside() {
   if (!garden) return
+  const arrival = garden.arrival
   night.snowball = garden.snowball
   resetInput()
   garden = null
-  document.body.classList.remove('inGarden')
+  document.body.classList.remove('inGarden', 'arriving')
+  $('arrivalCall').hidden = true
+  if (arrival) {
+    hasArrived = true
+    remember('arrived', true)
+    lineUp(night)
+  }
   lastFrame = performance.now()
   mix()
 }
 $('backInside').onclick = goInside
+$('arrivalCall').onclick = () => {
+  if (garden?.arrival && active()) garden.goal = gardenRoute(garden.p, door)
+}
 function useGarden() {
   const obj = garden.aim?.obj
   if (obj === door) goInside()
@@ -608,6 +626,15 @@ function walkGarden(dt) {
   speech.hidden = !garden.speech
   if (garden.speech) textIfChanged('foxSpeech', garden.speech)
   room.frame(dt, garden)
+  if (garden.arrival) {
+    const call = $('arrivalCall')
+    const pos = garden.t > 0.45 && garden.t < 3.8 && garden.aim?.obj !== door && room.project(door, 3.36)
+    call.hidden = !pos || pos.y * innerHeight / 100 < 80
+    if (!call.hidden) {
+      call.style.left = pos.x + '%'
+      call.style.top = pos.y + '%'
+    }
+  }
   touchPad(garden, garden.aim)
   drinkHud(night)
   gardenSound(muted ? null : audioContext, garden)
@@ -617,10 +644,11 @@ function walkGarden(dt) {
   }
 }
 function gardenTap(point) {
+  const near = pos => pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52
   for (const obj of [...fixtures, garden.fox]) {
     if (!visibleFixture(garden.p, obj)) continue
-    const pos = room.project(obj, ground(obj.z) + obj.y)
-    if (pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52) {
+    // The door is above and behind the landing where the walk actually ends.
+    if (near(room.project(obj, ground(obj.z) + obj.y)) || (obj === door && near(room.project({ x: 0, z: 0.7 }, 2.8)))) {
       if (obj === garden.fox && garden.aim?.obj === obj) return useGarden()
       garden.goal = gardenRoute(garden.p, obj)
       return

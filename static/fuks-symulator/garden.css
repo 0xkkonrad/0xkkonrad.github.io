@@ -1,5 +1,5 @@
 #backInside,
-.inGarden #hud > :not(#pocket, #touch, #backInside),
+.inGarden #hud > :not(#pocket, #touch, #backInside, #arrivalCall),
 .inGarden #pocket > :not(.clock) {
   display: none;
 }
@@ -27,6 +27,33 @@
 }
 .inGarden #backInside kbd {
   color: var(--gold);
+}
+.arriving #pocket,
+.arriving #backInside span {
+  display: none;
+}
+.arriving #backInside {
+  top: var(--pad);
+}
+#arrivalCall {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: var(--cream);
+  color: var(--ink);
+  border: none;
+  border-radius: 0.8em;
+  font-size: clamp(18px, 2.8vmin, 26px);
+  font-weight: 800;
+  padding: 0.5em 0.85em;
+  box-shadow: 0 3px 12px #29140144;
+}
+#arrivalCall::after {
+  content: '';
+  position: absolute;
+  top: 98%;
+  left: calc(50% - 0.48em);
+  border: 0.48em solid transparent;
+  border-top-color: var(--cream);
 }
 .inGarden.touch #backInside kbd,
 .inGarden:not(.touch) :is(#stickHome, #dash, #use[data-state='idle']) {

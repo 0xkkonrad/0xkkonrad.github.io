@@ -15,9 +15,38 @@ function whistle(ctx, note) {
   voice.stop(t + 0.3)
   return voice
 }
+// The first walk has its own clock. Borrow a recording without starting
+// a song event or moving the hall's playback position.
+let songBuffer
+function voicesInside(ctx, visit, walk) {
+  songBuffer ??= fetch('./assets/clips/hejze-bracia.mp3')
+    .then(response => response.arrayBuffer())
+    .then(data => ctx.decodeAudioData(data))
+    .catch(() => null)
+  songBuffer.then(buffer => {
+    if (!buffer || sound !== visit) return
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    const door = ctx.createBiquadFilter()
+    door.type = 'lowpass'
+    door.frequency.value = 860
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    source.connect(door).connect(gain).connect(ctx.destination)
+    source.start(0, walk.t % buffer.duration)
+    visit.singing = gain.gain
+    visit.closeDoor = () => {
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.015)
+      source.stop(ctx.currentTime + 0.09)
+    }
+  })
+}
+
 let sound
 export function gardenSound(ctx, walk) {
   if (!ctx || !walk) {
+    sound?.closeDoor?.()
     sound?.stop()
     sound = null
     return
@@ -44,6 +73,7 @@ export function gardenSound(ctx, walk) {
       step = filter(3480)
     noise.start()
     sound = { leaves, flag, water, step, last: walk.t, stop: () => { noise.stop(); sound.voice?.stop() } }
+    if (walk.arrival) voicesInside(ctx, sound, walk)
   }
   const beat = Math.floor((walk.t - walk.bellAt - 0.65) / 0.185)
   if (beat !== sound.beat && song[beat] != null) sound.voice = whistle(ctx, song[beat])
@@ -52,6 +82,7 @@ export function gardenSound(ctx, walk) {
   const breeze = 0.5 + 0.5 * Math.sin(walk.t * 1.38)
   sound.leaves.setTargetAtTime(0.021 + 0.039 * breeze, time, 0.3)
   const { x, z } = walk.p
+  sound.singing?.setTargetAtTime(0.58 / (1 + 0.018 * (x*x + z*z)), time, 0.15)
   const pool = Math.min(Math.hypot(x, z + 17.5), Math.hypot(Math.abs(x) - 12, z + 15))
   sound.water.setTargetAtTime(0.123 / (1 + 0.16 * pool * pool), time, 0.11)
   sound.flag.setTargetAtTime(((0.46 * breeze ** 6) / (1 + Math.hypot(x, z))) * Math.sin(walk.t * 17) ** 2, time, 0.04)

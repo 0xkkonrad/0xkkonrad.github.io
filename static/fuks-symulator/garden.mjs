@@ -157,12 +157,18 @@ export function gardenRoute(p, goal) {
 
 // This clock belongs to the walk. No orders, traffic, guests or service timers
 // are advanced here. Only a completed rest can affect the waiting night.
-export function stroll(winter = false) {
+export function stroll(winter = false, arrival = false) {
+  // Start on the right bend, looking straight at the steps. Forward on the
+  // stick follows the camera, so the first push takes you towards the door.
+  const z = arrival ? 9.5 : 3.25
+  const x = arrival ? path(z) : 0
+  const orbit = Math.atan2(x - door.x, z - door.z)
   return {
     outside: true,
+    arrival,
     winter,
     snowball: false,
-    p: { winter, x: 0, z: 3.25, vx: 0, vz: 0, spin: 0, speed: 0, yaw: Math.PI, orbit: 0, nextDash: 0, dashUntil: 0 },
+    p: { winter, x, z, vx: 0, vz: 0, spin: 0, speed: 0, yaw: arrival ? -orbit : Math.PI, orbit, nextDash: 0, dashUntil: 0 },
     t: 0,
     bellAt: -Infinity,
     phase: 'play',
