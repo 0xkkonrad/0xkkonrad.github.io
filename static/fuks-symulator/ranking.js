@@ -1,10 +1,10 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.1.0'
+export const version = '1.1.1'
 const season = 1
-// Set this to the public Apps Script /exec deployment. No sheet credentials in the client.
-const endpoint = ''
+// Public web app. Only the script has access to the private workbook.
+const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'
 const storageKey = 'fuks.ranking.' + season
 
 function cleanName(value) {
