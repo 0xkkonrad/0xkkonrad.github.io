@@ -135,15 +135,16 @@ export function inServiceView(p, g) {
 }
 
 export function collide(p, people, helper) {
-  let guest = null
+  let contact = null
   function push(x, z, r, person) {
     const dx = p.x - x,
       dz = p.z - z,
       d = Math.hypot(dx, dz)
     if (d >= r) return
-    // Test the incoming speed normal to the shoulder. A narrow brush
-    // down a crowded aisle should not count as running through a guest.
-    if (person && -(p.vx * dx + p.vz * dz) > 3.2 * d) guest = person
+    // A shoulder scrape removes little forward momentum. Keep the strongest
+    // normal contact, even if a single step touches two people.
+    const normal = d ? -(p.vx * dx + p.vz * dz) / d : 0
+    if (normal > (contact?.normal || 0)) contact = { person, normal }
     if (!d) {
       p.x += r
       return
@@ -152,7 +153,7 @@ export function collide(p, people, helper) {
     p.z += (dz * (r - d)) / d
   }
   for (const a of people) if (a.present) push(a.x, a.z, a.stand ? 0.75 : 0.65, a)
-  push(helper.x, helper.z, 0.54)
+  push(helper.x, helper.z, 0.54, helper)
   for (const [x, z, w, d] of solids) {
     const west = p.x - x + w / 2,
       east = x + w / 2 - p.x,
@@ -169,7 +170,7 @@ export function collide(p, people, helper) {
   }
   p.x = clamp(p.x, -6.14, 6.14)
   p.z = clamp(p.z, -11, 11)
-  return guest
+  return contact
 }
 
 // Mouse, keyboard and touch share the same reach and line-of-sight rules.

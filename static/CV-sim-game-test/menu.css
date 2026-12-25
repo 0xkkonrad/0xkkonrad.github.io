@@ -285,6 +285,20 @@ dialog[data-panel='tips'] section p {
   margin-top: 1em;
   font-size: 1.09em;
 }
+dialog[data-panel='tips'] .chances {
+  color: #ff8872;
+  letter-spacing: 0.1em;
+}
+dialog[data-panel='tips'] .waitBar {
+  display: inline-block;
+  width: 2em;
+  height: 0.38em;
+  vertical-align: middle;
+  background: linear-gradient(to right, #ffae47 55%, var(--line) 55%);
+}
+dialog[data-panel='tips'] .waitBar.late {
+  background: linear-gradient(to right, #ff685c 20%, var(--line) 20%);
+}
 dialog[data-panel='tips'] .advice {
   display: flex;
   align-items: center;

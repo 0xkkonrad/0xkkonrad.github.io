@@ -70,10 +70,10 @@ export class ServicePace {
 export function excitement(n, queue, pressure) {
   if (n.eks || n.cantus || n.phase !== 'play') return 0
   const deadline = queue.length ? clamp(1 - (queue[0].order.end - n.t) / 11) : 0
-  const sprint = n.p.speed > 5 && n.hands.some(Boolean)
+  const fastCarry = n.p.speed > 5 && n.hands.some(Boolean)
   const urgency = queue.length ? clamp((42 - n.patience) / 42) : 0
   return clamp(
-    Math.max(pressure + (sprint ? 0.08 : 0), deadline * 0.86 + 0.14, urgency * 0.82) +
+    Math.max(pressure + (fastCarry ? 0.08 : 0), deadline * 0.86 + 0.14, urgency * 0.82) +
       (n.block ? 0.07 : 0) +
       (queue.some((g) => g.order.round) ? 0.12 : 0) +
       (n.empties.some((e) => e.slide) ? 0.09 : 0),

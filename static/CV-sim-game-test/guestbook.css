@@ -115,6 +115,20 @@
   width: 100%;
   margin-top: 0.93em;
 }
+#guestSubject {
+  display: flex;
+  gap: 0.4em;
+}
+#guestSubject i {
+  width: 0.55em;
+  height: 0.55em;
+  border: 1px solid;
+  border-radius: 50%;
+}
+#guestSubject i.current {
+  background: currentColor;
+  transform: scale(1.25);
+}
 #guestbook nav button {
   width: 2.45em;
   height: 2.45em;

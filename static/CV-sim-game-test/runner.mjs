@@ -104,6 +104,10 @@ function blockedStep(n, target, dx, dz) {
 
 export function runHelper(n, dt) {
   const f = n.helper
+  if (n.t < f.stumbleUntil) {
+    f.speed = 0
+    return
+  }
   if (n.toastHost === f || (n.offer?.g === f && n.offer.at + 2.5 > n.t && distance(n.p, f) < 3.2)) {
     f.speed = 0
     f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)

@@ -106,7 +106,7 @@ function showSinger(n, room) {
   if (!singing) {
     const ticket = document.createElement('div')
     ticket.className = 'ticket song'
-    ticket.innerHTML = portrait(g) + '<div><strong>Chce śpiewać</strong><small>Podejdź do niego</small></div><b></b>'
+    ticket.innerHTML = portrait(g) + '<div><strong>♪ Pieśń</strong><small>Woła Cię</small></div><b></b>'
     $('tickets').append(ticket)
     const badge = document.createElement('div')
     badge.className = 'badge song'
@@ -179,6 +179,30 @@ let previousCombo = -1,
 const mood = $('mood'),
   moodTitle = mood.querySelector('span'),
   bar = mood.querySelector('i')
+const stock = $('stock')
+const clean = document.createElement('span')
+stock.append(clean)
+
+// Each block represents one carried empty or one occupied place on the bar.
+function capacity(label, description) {
+  const slots = document.createElement('span')
+  slots.setAttribute('role', 'meter')
+  slots.setAttribute('aria-label', description)
+  slots.setAttribute('aria-valuemin', '0')
+  slots.setAttribute('aria-valuemax', '4')
+  slots.innerHTML = label + '<span>' + '<i></i>'.repeat(4) + '</span>'
+  const marks = slots.firstElementChild.children
+  stock.append(slots)
+  return (count) => {
+    if (slots.getAttribute('aria-valuenow') === String(count)) return
+    slots.hidden = !count
+    slots.setAttribute('aria-valuenow', count)
+    for (let i = 0; i < marks.length; i++) marks[i].classList.toggle('filled', i < count)
+  }
+}
+const empties = capacity('Puste', 'Kufle do zlewu')
+const counter = capacity('Blat', 'Kufle na blacie')
+
 export function orders(n, room, aim) {
   showGuestStates(n, room)
   const level = Math.ceil(n.patience)
@@ -195,19 +219,10 @@ export function orders(n, room, aim) {
     if (mood.style.getPropertyValue('--before') !== end) mood.style.setProperty('--before', end)
   }
   words(moodTitle, recentlyLost ? '−' + hit.cost : 'Cierpliwość')
-  const stock = $('stock')
-  const supply =
-    n.clean === 0
-      ? 'Brak czystych kufli'
-      : n.clean === 1
-        ? 'Ostatni kufel'
-        : n.clean === 2
-          ? '2 czyste kufle'
-          : 'Czyste ' + n.clean
   const stored = n.slots.filter((s) => s.m)
-  const text =
-    supply + (n.dirty ? '  ·  Do zlewu ' + n.dirty + '/4' : '') + (stored.length ? '  ·  Blat ' + stored.length + '/4' : '')
-  words(stock, text)
+  words(clean, 'Czyste ' + n.clean)
+  empties(n.dirty)
+  counter(stored.length)
   stock.classList.toggle('low', n.clean <= 2)
   stock.classList.toggle('alert', n.t < n.stockAlert)
   stock.classList.toggle('none', !n.clean)

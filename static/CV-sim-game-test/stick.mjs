@@ -1,5 +1,5 @@
 // The touch stick, in CSS pixels. A full push is a walk at full speed and
-// nothing more. Running belongs to its own button.
+// nothing more. Only the dash button can start a burst.
 const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n))
 const quarter = Math.PI / 2
 // Shares of the radius: a resting thumb may wander this far without moving

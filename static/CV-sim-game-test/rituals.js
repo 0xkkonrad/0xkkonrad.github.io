@@ -1,5 +1,5 @@
 import { index, consult, answerVerse, verseSeconds } from './pagina.mjs'
-import { wall, coughLimit, lowerMug } from './eks.mjs'
+import { wall, coughLimit, eksLimit, lowerMug } from './eks.mjs'
 import { clamp, distance, aisleClear } from './map.mjs'
 
 const $ = (id) => document.getElementById(id)
@@ -50,6 +50,8 @@ $('number').onclick = () => {
 for (const label of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '↵']) {
   const b = document.createElement('button')
   b.textContent = label
+  if (label === '⌫') b.setAttribute('aria-label', 'Usuń cyfrę')
+  if (label === '↵') b.setAttribute('aria-label', 'Podaj numer strony')
   b.onclick = () => ritualKey(sim, label === '↵' ? 'Enter' : label === '⌫' ? 'Backspace' : label)
   $('digits').append(b)
 }
@@ -86,7 +88,7 @@ function verse(q, t) {
   const v = q.verse
   if (v !== printedVerse) {
     printedVerse = v
-    words(versePanel.querySelector('header span'), q.title + ' · str. ' + q.page + '   +' + q.points)
+    words(versePanel.querySelector('header span'), q.title + ' · +' + q.points + ' pkt')
     words($('verseLine'), '„' + v.prompt + (v.prompt.endsWith('?') ? '' : '…') + '”')
     options.forEach((b, i) => words(b.lastElementChild, v.choices[i]))
     versePanel.focus({ preventScroll: true })
@@ -110,15 +112,27 @@ grip.onlostpointercapture =
       if (event.isPrimary) sim?.gulp(false)
     }
 
+const lives = $('eksLives')
+lives.innerHTML = '<svg aria-hidden="true"><use href="#lifeIcon" /></svg>'.repeat(coughLimit)
 function balance(n, e, touch) {
   const panel = $('rhythm')
   const done = e.hits === 5
   const warning = $('eksWarning')
-  const remaining = Math.ceil(e.deadline - n.t)
-  warning.hidden = done || e.last || e.repeat || !Number.isFinite(remaining)
+  const remaining = Number.isFinite(e.deadline) ? Math.max(0, Math.ceil(e.deadline - n.t)) : eksLimit
+  warning.hidden = done || e.last || e.repeat
   if (!warning.hidden) {
-    warning.classList.toggle('urgent', !!e.extra || e.misses === coughLimit - 1 || remaining <= 5)
-    words(warning, e.extra ? 'Będzie poprawka!' : 'Kaszel ' + e.misses + '/' + coughLimit + '   ·   ' + remaining + ' s')
+    const left = Math.max(0, coughLimit - e.misses)
+    if (lives.dataset.left !== String(left)) {
+      lives.dataset.left = left
+      lives.setAttribute('aria-label', 'Pozostałe serca: ' + left + ' z ' + coughLimit)
+      Array.from(lives.children).forEach((heart, i) => heart.classList.toggle('lost', i >= left))
+    }
+    // The timer can force a second mug even with lives left.
+    lives.hidden = !!e.extra && left > 0
+    $('eksClock').hidden = !!e.extra
+    $('eksExtra').hidden = !e.extra
+    warning.classList.toggle('urgent', !!e.extra || remaining <= 5)
+    words(warning.querySelector('time'), remaining + ' s')
   }
   words(panel.querySelector('h2'), e.repeat ? 'Bis!' : 'Eks!')
   const high = e.tilt > e.target + e.width
@@ -132,36 +146,20 @@ function balance(n, e, touch) {
   target.style.width = 200 * e.width + '%'
   $('tiltNeedle').style.left = e.tilt * 100 + '%'
   const swallows = $('swallows')
-  words(swallows, 'Łyki ' + e.hits + '/5')
+  if (swallows.getAttribute('aria-valuenow') !== String(e.hits)) swallows.setAttribute('aria-valuenow', e.hits)
   swallows.style.setProperty('--done', e.progress * 100 + '%')
   grip.classList.toggle('now', good)
   grip.classList.toggle('pressed', e.held)
   const lower = lowerMug(e)
   words(grip, done ? '✓' : (touch ? '' : 'E · ') + (lower ? 'Puść' : 'Trzymaj'))
-  words(
-    $('beatCue'),
-    done
-      ? e.extra
-        ? 'Jeszcze jeden!'
-        : 'Do dna!'
-      : high && !choking
-        ? 'Za wysoko!'
-        : good || choking
-          ? e.hits === 4 && good
-            ? 'Ostatni łyk!'
-            : ''
-          : 'Za nisko!',
-  )
-  words(
-    $('beatHelp'),
-    done
-      ? e.extra || (e.bonus ? '+' + e.bonus + ' cierpliwości' : '')
-      : e.releaseNeeded
-        ? 'Kaszel! Złap oddech'
-        : high
-          ? 'Zaraz się zakrztusisz'
-          : 'Na zielonym piwo płynie',
-  )
+  let cue = high ? 'Za wysoko!' : 'Za nisko!'
+  if (good) cue = e.hits === 4 ? 'Ostatni łyk!' : 'W sam raz!'
+  if (choking) cue = 'Złap oddech!'
+  if (done) cue = e.extra ? 'Jeszcze jeden!' : 'Do dna!'
+  words($('beatCue'), cue)
+  const help = $('beatHelp')
+  help.hidden = !warning.hidden
+  words(help, done ? e.extra || (e.bonus ? '+' + e.bonus + ' cierpliwości' : '') : e.last ? 'Ostatni kufel' : 'Bez limitu czasu')
   $('heckle').hidden = done || !(e.asideUntil > n.t)
   if (!$('heckle').hidden) words($('heckle'), e.aside)
 }
@@ -253,12 +251,24 @@ export function rituals(n, touch, aim) {
     const hall = Math.abs(n.p.z) <= 6.7
     const number = $('number')
     const v = q.verse
-    const heading = !v ? 'Pagina!' : v.won ? 'Wiwat!' : v.answer < 0 ? 'Za późno!' : 'Fałsz!'
+    let heading = 'Pagina!'
+    if (!active) {
+      if ((v?.answer ?? q.answer) < 0) heading = 'Za późno!'
+      else if (v) heading = v.won ? 'Wiwat!' : 'Fałsz!'
+      else heading = 'Zła strona!'
+    }
     const detail = active ? q.title : v ? '„' + v.choices[v.correct] + '”' : 'Strona ' + q.page
     const tail = v ? '+' + q.points + (v.won ? ' pkt' : ' za stronę') : ''
     words(number.querySelector('strong'), heading)
     words(number.querySelector('span'), detail)
-    words(number.querySelector('b'), active ? (hall ? (q.typed || '___') + ' ↵   ' : '') + remaining + ' s' : tail)
+    const entry = number.querySelector('b')
+    const clock = number.querySelector('time')
+    entry.hidden = active ? !hall : !tail
+    clock.hidden = !active
+    words(entry, active ? (q.typed || 'Nr strony') + (touch ? '' : ' ↵') : tail)
+    words(clock, remaining + ' s')
+    if (active && hall) number.setAttribute('aria-expanded', String(!$('digits').hidden))
+    else number.removeAttribute('aria-expanded')
     number.classList.toggle('urgent', active && remaining <= 10)
     $('pagina').querySelector('i').hidden = !active
     $('pagina').querySelector('i').style.transform = 'scaleX(' + clamp((q.until - n.t) / q.limit) + ')'

@@ -91,7 +91,7 @@ export function motion() {
     sweep += ((n.recovery?.type === 'sweep' ? 1 : 0) - sweep) * fast
 
     // Advance the feet using actual travel. Stepping slows on contact with a
-    // table, even when the player is still holding the run button down.
+    // table, even when the player is pushing forward.
     const run = smooth((speed - 2.85) / 3.75)
     const stepLength = 0.53 + 0.345 * smooth(speed / 3.6) + 0.365 * run
     const previous = Math.floor(phase / Math.PI)

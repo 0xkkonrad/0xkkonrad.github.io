@@ -14,6 +14,7 @@ import { showGuide } from './guidebook.js'
 import { rituals, ritualKey } from './rituals.js'
 import { consult } from './pagina.mjs'
 import { createScene } from './scene.js'
+import { dashCooldown } from './physics.mjs'
 import { Night } from './night.mjs'
 import { acrossWall, atCounter, clamp, angle, distance, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
@@ -52,7 +53,6 @@ let room,
 let lastFrame = 0,
   dash = false,
   recentre = false,
-  sprint = null,
   orbit,
   joystick,
   cursor,
@@ -61,6 +61,7 @@ let lastFrame = 0,
   armed = null
 const fingers = new Map()
 const pad = $('touch'),
+  dashButton = $('dash'),
   useButton = $('use'),
   stickRing = $('stick')
 const touch = () => document.body.classList.contains('touch')
@@ -320,7 +321,7 @@ let pourStop = 0
 function pourSound() {
   const s = sound.nalewanie
   if (!s.loop) return
-  if (night?.pouring >= 0) {
+  if (night?.pouring >= 0 && !night.pourFix?.high) {
     if (s.currentTime > 0.95) s.currentTime = 0.1
     return
   }
@@ -412,17 +413,15 @@ document.addEventListener('fullscreenchange', () => {
 function resetInput() {
   keys.clear()
   dash = false
-  action = orbit = joystick = cursor = sprint = landed = armed = null
-  // A pause or a call in the middle of a run must not be a hard stop.
+  action = orbit = joystick = cursor = landed = armed = null
   if (trip) halt(night, trip)
   if (trip?.phase === 'end') trip = null
   fingers.clear()
   stickRing.hidden = true
-  pad.dataset.run = 'false'
+  pad.dataset.dash = 'idle'
   useButton.classList.remove('pressed')
   night?.release()
-  // Keys dropped here are not a stop he chose, so a running fuks coasts out of it.
-  if (night) night.p.coast = true
+  if (night) night.p.dashUntil = 0
 }
 function show(next) {
   mode = document.body.dataset.view = next
@@ -520,7 +519,9 @@ function hint(aim) {
   const hold = holdKey && holdKey + '  ·  '
   if (n.drinking || n.phase !== 'play' || n.pouring >= 0 || n.charge) return ''
   if (n.toasting) return ''
-  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : hold + 'Toast  +1 kufel'
+  // The touch button already names the action and draws its progress.
+  if (touch() && (n.recovery || ['camera', 'guestbook', 'sweep', 'empty', 'loose', 'rapier', 'piano'].includes(aim?.type))) return ''
+  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : touch() ? '+1 kufel' : hold + 'Toast · +1 kufel'
   if (aim?.type === 'guestbook') return use + 'Wpisz się do księgi'
   if (aim?.type === 'camera') return use + 'Weź aparat'
   if (n.recovery) {
@@ -540,18 +541,19 @@ function hint(aim) {
       ' s'
     )
   }
-  if (n.prep) return n.prep.kind === 'milk' ? 'Wstrząsasz mlekiem…' : 'Otwierasz butelkę…'
+  if (n.prep) return n.prep.kind === 'milk' ? 'Wstrząsanie' : 'Otwieranie'
   if (aim?.type === 'slot') return slotHint(n, aim.obj, key)
   if (aim?.type === 'sweep') return hold + (aim.obj.spill ? 'Wytrzyj kałużę' : 'Zamieć szkło')
   if (aim?.type === 'book')
     return use + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
-  if (n.cantus?.answer === null && n.cantus.consulted && Math.abs(p.z) < 6.7)
-    return touch() ? 'Sala czeka na numer strony' : 'Numer strony + Enter'
+  if (n.cantus?.answer === null && n.cantus.consulted && Math.abs(p.z) < 6.7) return ''
   if (n.empties.some((e) => e.slide)) return 'Łap kufel!'
-  if (!aim && !n.freeReturns && !full && n.dirty) return '4/4 · Do zlewu'
+  if (!aim && !n.freeReturns && !full && n.dirty) return 'Do zlewu'
   if (aim?.type === 'empty') return use + 'Zbierz kufle'
-  if (aim?.type === 'sink')
-    return hold + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Opróżnij zbędne kufle' : 'Napij się wody')
+  if (aim?.type === 'sink') {
+    if (!key) return n.dirty || n.hands.some(Boolean) ? '' : 'Pewna ręka · 21 s'
+    return hold + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Opróżnij kufle' : 'Napij się wody')
+  }
   if (aim?.type === 'sofa')
     return !n.drinks
       ? 'Nie chce Ci się spać'
@@ -594,14 +596,7 @@ function hint(aim) {
   if (p.z < -6.7 && n.waiting.length) return 'Wróć na salę'
   if (!full && n.waiting.length && (n.intro || p.z > 4)) {
     if (p.z > 6.56) return 'Podejdź do baru'
-    if (n.intro && p.z < 0)
-      return touch()
-        ? 'Ruch po lewej  ·  Kuchnia ↓'
-        : Math.abs(p.orbit) < 0.08
-          ? 'S  ·  Do kuchni ↓'
-          : 'WASD  ·  Idź za strzałkami'
-    // Em spaces keep the two instructions apart, where a run of plain spaces would collapse.
-    return touch() ? 'Na prostej możesz biec' : 'Shift  ·  Bieg\u2003\u2003Spacja  ·  Zryw'
+    return 'Kuchnia'
   }
   if (
     aim?.type === 'person' &&
@@ -659,19 +654,31 @@ function textIfChanged(id, str) {
 // The touch button prints what a press does to the thing in reach. With
 // nothing to act on it goes dim, and a held chore fills its rim.
 function touchPad(n, aim) {
+  const cooldown = clamp((n.p.nextDash - n.t) / dashCooldown)
+  const phase = n.p.stumbleUntil > n.t ? 'hit' : n.p.dashUntil > n.t ? 'active' : cooldown ? 'cooldown' : 'idle'
+  if (pad.dataset.dash !== phase) pad.dataset.dash = phase
+  const unavailable = cooldown > 0 || !!(n.charge || n.pouring >= 0 || n.recovery || n.prep || n.drinking || n.toasting || n.cantus?.open)
+  if (dashButton.disabled !== unavailable) dashButton.disabled = unavailable
+  const ready = (1 - cooldown).toFixed(2)
+  if (dashButton.style.getPropertyValue('--done') !== ready) dashButton.style.setProperty('--done', ready)
   const act = actionFor(n, aim)
   const [verb, how] = useButton.children
   const label = act?.verb || ''
-  if (verb.textContent !== label) {
+  if (n.pourFix) {
+    if (!verb.firstElementChild) {
+      verb.innerHTML = '<svg aria-hidden="true"><use href="#clockIcon" /></svg>'
+      useButton.setAttribute('aria-label', 'Poprawka · 1 sekunda')
+    }
+  } else if (verb.firstElementChild || verb.textContent !== label) {
     verb.textContent = label
     useButton.classList.toggle('long', label.length > 8)
     useButton.setAttribute('aria-label', label ? label + (act.hold ? ' · przytrzymaj' : '') : 'Nic w zasięgu')
   }
-  const grip = act?.hold && action !== 'latch' ? 'trzymaj' : ''
+  const grip = act?.hold && action !== 'latch' && !n.recovery && !n.charge && n.pouring < 0 ? 'trzymaj' : ''
   if (how.textContent !== grip) how.textContent = grip
   const state = n.pouring >= 0 || n.charge || n.recovery ? 'busy' : act ? 'ready' : 'idle'
   if (useButton.dataset.state !== state) useButton.dataset.state = state
-  const chore = n.recovery
+  const chore = n.pourFix || n.recovery
   const done = chore ? clamp((n.t - chore.at) / chore.total).toFixed(2) : '0'
   if (useButton.style.getPropertyValue('--done') !== done) useButton.style.setProperty('--done', done)
 }
@@ -714,7 +721,16 @@ function hud(aim = night.aim) {
   const meter = $('meter'),
     shot = n.shot || n.activePour
   meter.hidden = !shot && n.pouring < 0
-  if (!meter.hidden) {
+  meter.toggleAttribute('data-fixing', !!n.pourFix)
+  if (n.pourFix) {
+    const { at, total, high } = n.pourFix
+    const foam = high && n.tapKind !== 'berry' && n.tapKind !== 'milk'
+    meter.style.setProperty('--fixed', clamp((n.t - at) / total) * 100 + '%')
+    textIfChanged('doing', (high ? 'Za dużo' : 'Za mało') + '  ·  −1 s')
+    textIfChanged('prompt', !high ? 'Dolewam…' : foam ? 'Piana opada…' : 'Poprawiam…')
+    $('headHint').hidden = $('centreHint').hidden = true
+    if (meter.dataset.ready !== 'false') meter.dataset.ready = 'false'
+  } else if (shot) {
     const pouring = n.pouring >= 0
     const action = pouring ? (n.tapKind === 'berry' ? 'Dolej sok' : 'Nalewaj') : 'Podaj'
     const drink = pouring ? (n.tapKind === 'berry' ? n.mixture : n.tapKind) : n.hands[n.charge.hand].kind
@@ -738,13 +754,13 @@ function hud(aim = night.aim) {
     $('needle').style.left = shot.power * 100 + '%'
     const label =
       shot.error > shot.width
-        ? 'Kreska wróci'
+        ? '↶'
         : shot.error >= -shot.width
           ? head && Math.abs(shot.power - shot.foamTarget) <= 0.05
             ? '★ Teraz!'
             : 'Teraz!'
           : head
-            ? '★ premia za pianę'
+            ? '★ +25'
             : ''
     const cue = shot.split ? [shot.half ? 'Pół na pół' : 'Jasne', label].filter(Boolean).join(' · ') : label
     textIfChanged('prompt', cue)
@@ -835,15 +851,15 @@ function summon(moment) {
   $('pageTime').hidden = !!e
   if (!e) showPageTime(moment)
   if (e?.repeat) {
-    $('eventHelp').textContent = e.last ? 'Jeszcze jeden eks i po knajpie.' : 'Drugi eks. Tym razem do dna, fuksie.'
+    $('eventHelp').textContent = e.last ? 'Piąty kufel kończy knajpę.' : 'Do dna, tym razem bez limitu czasu.'
   } else if (e) {
     $('eventHelp').textContent = e.last
-      ? 'Kufel do dna. To Twój piąty: po nim koniec knajpy.'
-      : `Kufel do dna w ${eksLimit} s. ${coughLimit} zakrztuszenia i pijesz drugi.`
+      ? 'Piąty kufel kończy knajpę.'
+      : `Do dna w ${eksLimit} s. Po utracie ${coughLimit} serc pijesz drugi kufel.`
   } else {
-    $('eventHelp').textContent =
-      'Sala czeka na numer strony. ' +
-      (moment.misplaced ? 'Śpiewnik ma filister w sali klubowej.' : 'Śpiewnik leży w sali klubowej.')
+    $('eventHelp').textContent = moment.misplaced
+      ? 'Która strona? Śpiewnik ma filister w sali klubowej.'
+      : 'Która strona? Śpiewnik jest w sali klubowej.'
   }
   $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Do dna' : 'Pod ścianę') : 'Ruszam'
   alertScreen.hidden = false
@@ -1024,7 +1040,7 @@ function tapped({ picked }) {
 function buttonBeside(point) {
   let found = null,
     least = 30
-  for (const button of [useButton, $('sprint')]) {
+  for (const button of [useButton, dashButton]) {
     const gap = outside(point.x, point.y, button.getBoundingClientRect())
     if (gap < least) {
       least = gap
@@ -1047,7 +1063,7 @@ function lift(source, cancel = false) {
   else night.lift()
 }
 const moveKeys = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
-const steering = (k) => moveKeys.includes(k) || k === 'ShiftLeft' || k === 'ShiftRight'
+const steering = (k) => moveKeys.includes(k)
 document.addEventListener('keydown', (e) => {
   down.add(e.code)
   if (e.metaKey || e.ctrlKey || e.altKey || paused() || camera?.active) return
@@ -1055,7 +1071,6 @@ document.addEventListener('keydown', (e) => {
   // Space and Enter tilt the mug. Held through the last gulp or after a click, their
   // repeats must not press the ending's first button or the one that kept focus.
   if (e.repeat && mode !== 'menu' && [' ', 'Enter'].includes(e.key)) e.preventDefault()
-  // A digit is read from the key itself, so Shift held from a run still types it.
   const key = /^(Digit|Numpad)\d$/.test(k) ? k.at(-1) : e.key
   if (opening || eventCard) {
     if (k === 'KeyM') $('audio').click()
@@ -1085,7 +1100,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (active() && (moveKeys.includes(k) || k === 'Space' || k === 'KeyE')) e.preventDefault()
   // A pause or a call drops the keys. Only the last key pressed repeats, so its next repeat
-  // brings back every steering key still down, Shift and a second direction included.
+  // restores all directions that are still held.
   if (e.repeat && steering(k) && active() && !night.cantus?.open)
     for (const code of down) if (steering(code)) keys.add(code)
   if (e.repeat) return
@@ -1107,7 +1122,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (!active()) return
   keys.add(k)
-  if (k === 'Space') dash = true
+  if (k === 'Space') requestDash()
   if (k === 'KeyE') press('use')
 })
 document.addEventListener('keyup', (e) => {
@@ -1190,7 +1205,7 @@ canvas.onpointerdown = (e) => {
     steerOrPoint(track(e), room.pick(night, point))
     return
   }
-  // Beside Bieg a touch means nothing: a run only starts on the button itself.
+  // Near misses must never trigger a dash.
   const button = e.pointerType === 'touch' && buttonBeside(point)
   if (button) {
     if (button === useButton) useButton.onpointerdown(e)
@@ -1257,23 +1272,23 @@ useButton.onpointerdown = (e) => {
     useButton.animate({ translate: ['0', '-5px', '5px', '0'] }, { duration: 170 })
   press(e.pointerId)
 }
-// Running on touch is this button and nothing else: held on purpose, lit
-// while it lasts and over the moment the thumb lifts.
-$('sprint').onpointerdown = (e) => {
-  if (!active()) return
-  e.preventDefault()
-  $('sprint').setPointerCapture(e.pointerId)
-  sprint = e.pointerId
-  pad.dataset.run = 'true'
+// Consume one edge, never repeat a held key or thumb. Snapshot the heading
+// here so a release or a turn before the next simulated frame cannot erase it.
+function requestDash() {
+  if (!active() || dash || night.t < night.p.nextDash) return
+  const direction = movement()
+  if (direction.x || direction.forward) dash = direction
 }
-useButton.oncontextmenu = $('sprint').oncontextmenu = (e) => e.preventDefault()
+dashButton.onpointerdown = (e) => {
+  if (e.button !== 0 || !active()) return
+  e.preventDefault()
+  dashButton.setPointerCapture(e.pointerId)
+  requestDash()
+}
+useButton.oncontextmenu = dashButton.oncontextmenu = (e) => e.preventDefault()
 function endPointer(e) {
   if (night?.eks?.active && (e.target === canvas || e.target === useButton)) night.gulp(false)
   if (e.target === useButton) useButton.classList.remove('pressed')
-  if (e.pointerId === sprint) {
-    sprint = null
-    pad.dataset.run = 'false'
-  }
   if (e.pointerId === orbit?.id) {
     if (active() && !orbit.moved && e.type === 'pointerup') {
       if (night.charge) lift(action, true)
@@ -1350,7 +1365,7 @@ function simulate(dt, input) {
     lead = arriving(night, staged)
   while (accumulated + 1e-10 >= step) {
     // Without input a call covers the screen. A trip still slows down behind it.
-    night.tick(step, trip ? pilot(input || { x: 0, forward: 0, run: false }, step) : input)
+    night.tick(step, trip ? pilot(input || { x: 0, forward: 0 }, step) : input)
     accumulated -= step
     if (input) dash = input.dash = false
     const reply = challenge.tick(night)
@@ -1365,27 +1380,26 @@ function simulate(dt, input) {
   }
 }
 
-// One step of a trip. A push of a key or of the stick takes over, once the
-// fuks has dropped out of his run.
+// A manual direction takes over immediately from a tapped destination.
 function pilot(manual, step) {
-  if (manual.x || manual.forward) halt(night, trip)
+  if (manual.dash || manual.x || manual.forward) halt(night, trip)
   const auto = steer(night, trip, step)
   if (auto) return auto
   landed = trip
   trip = null
   return manual
 }
-function advance(dt) {
+function movement() {
   const held = (a, b) => keys.has(a) || keys.has(b)
-  const input = {
-    ...screenMotion(
-      night.p,
-      held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + (joystick?.dx || 0),
-      held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - (joystick?.dy || 0),
-    ),
-    run: held('ShiftLeft', 'ShiftRight') || sprint !== null,
-    dash,
-  }
+  return screenMotion(
+    night.p,
+    held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + (joystick?.dx || 0),
+    held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - (joystick?.dy || 0),
+  )
+}
+function advance(dt) {
+  const input = movement()
+  if (dash) input.dash = dash
   simulate(dt, input)
   if (landed) {
     const done = landed

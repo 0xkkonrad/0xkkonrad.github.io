@@ -600,7 +600,7 @@ function packagedDrink(tap, id) {
   let last = 0,
     tilt = 0
   return (n, reduced) => {
-    const pouring = n.pouring >= 0 && n.tapKind === id
+    const pouring = n.pouring >= 0 && !n.pourFix?.high && n.tapKind === id
     const preparing = n.prep?.kind === id
     const u = preparing ? clamp((n.t - n.prep.at) / n.prep.total) : 0
     const pop = milk ? 0 : clamp((u - 0.18) / 0.82)

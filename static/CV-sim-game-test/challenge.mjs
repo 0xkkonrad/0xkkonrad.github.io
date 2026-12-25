@@ -2,7 +2,7 @@ import { draw } from './rules.mjs'
 
 // A postcard is a friendly claim. Only a fixed set of small numbers travels.
 // Refresh these versions when the envelope, scoring rules or song deck change.
-const version = '1.8.0'
+const version = '1.9.0'
 const goals = [
   'served',
   'score',
@@ -80,7 +80,8 @@ export function encodeDare(d) {
 export function decodeDare(text) {
   if (typeof text !== 'string' || text.length > 135) return null
   const raw = text.replace(/^#w=/, '')
-  if (!raw.startsWith(version + '.')) return null
+  const previous = raw.startsWith('1.8.0.')
+  if (!previous && !raw.startsWith(version + '.')) return null
   const fields = raw.slice(version.length + 1).split('.')
   if (fields.length < 10 || fields.length > 14 || fields.some((x) => !/^(0|[1-9a-z][0-9a-z]{0,6})$/.test(x))) return null
   const [seed, id, ticks, best, latest, wins, day, required, delivered, prompt, ...splits] = fields.map((x) =>
@@ -102,7 +103,8 @@ export function decodeDare(text) {
   } else if (ticks || best || latest || required || delivered || wins || splits.length) return null
   const result = { seed, goal, ticks, best, latest, wins, day, required, delivered, splits }
   if (prompt) result.prompt = prompt - 1
-  return result
+  // The faster walk and automatic pours make the old target incomparable.
+  return previous && numeric(goal) ? freeDare(seed) : result
 }
 
 const elapsed = (n) => Math.round(Math.min(n.lostAt ?? Infinity, n.t) * rate)
@@ -247,7 +249,7 @@ export function challengeProgress(n) {
   if (d.goal === 'drawing') return 'Księga gości'
   if (d.goal === 'photo') return 'Aparat przy fortepianie'
   if (d.goal === 'free') return seedCode(n.seed)
-  if (d.goal === 'tidy') return n.served + '/' + d.required + ' · Szkło ' + n.broken + '/' + (d.best - 1)
+  if (d.goal === 'tidy') return 'Podane ' + n.served + '/' + d.required + ' · ' + (n.broken < d.best ? 'Stłuczone ' + n.broken : 'Limit stłuczeń!')
   const progress = value(n, d.goal)
   const suffix = d.day && !d.best ? '' : ' / ' + (d.best + 1)
   return label[d.goal] + ' ' + progress + suffix
@@ -273,7 +275,7 @@ export function challengeTarget(d) {
     case 'bestRun':
       return 'Podaj ' + mugs(count) + ' raz za razem'
     case 'catches':
-      return 'Złap ' + mugs(count) + ' w biegu'
+      return 'Złap ' + mugs(count)
     case 'sung':
       return 'Zaśpiewaj ' + count + ' ' + noun(count, 'pieśń', 'pieśni', 'pieśni') + ' bez fałszu'
     case 'bestChain':

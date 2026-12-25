@@ -13,7 +13,7 @@ export function balance(n, m) {
   const free = toast || m.drinkTime >= 0 || m.reduced ? 0 : 1 - Math.max(m.wash, m.sweep, m.focus, m.rest, m.fall)
   const swagger = level > 0 ? free * m.stride : 0
   const bounce = level >= 2 ? swagger * (level === 2 ? 1 : 0.46) : 0
-  const dodge = level === 2 ? free * (n.brushSide || 1) * pulse(n.t - (n.brushAt ?? -20), 0, 0.12, 0.04, 0.27) : 0
+  const dodge = free * (n.brushSide || 1) * pulse(n.t - (n.brushAt ?? -20), 0, 0.12, 0.04, 0.27)
   const skid = level >= 3 ? n.t - (n.skidAt ?? -20) : -1
   const brake = free * (pulse(skid, 0.05, 0.17, 0.04, 0.31) - 0.47 * pulse(skid, 0.33, 0.2, 0.03, 0.31))
   const impact = free * pulse(n.t - (n.impactAt ?? -20), 0, 0.098, 0.025, 0.27)

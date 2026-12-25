@@ -1,6 +1,10 @@
 import { draw, nextOpportunity } from './rules.mjs'
 import { clamp, angle, collide, acrossWall, tables, floorMark, stopRadius } from './map.mjs'
 
+export const dashDuration = 0.16
+export const dashCooldown = 0.68
+export const walkSpeed = (level) => 4.2 * (level === 1 ? 1.1 : level === 2 || level === 3 ? 1.15 : 1)
+
 export function mug(water = false, fill = 0, kind = 'light') {
   return { water, fill, kind, foam: 0, sx: 0, sz: 0, dx: 0, dz: 0, trail: 0, ready: false }
 }
@@ -11,18 +15,6 @@ function surge(state, speed, nx, nz, force, guest) {
   const { p, hands, t, impairment } = state
   const side = Math.sign(p.vx * nz - p.vz * nx) || 1
   if (guest && (state.eks || state.pendingEks || t - guest.wetAt < 2.5 || guest.roaming?.yielding)) return
-  if (guest && impairment === 2 && (!guest.blocking || guest.roaming)) {
-    // At two drinks a glancing hit becomes a sidestep. Keep the physical
-    // shoulder solid, and never let this bypass a pair closing an aisle.
-    const dx = guest.x - p.x,
-      dz = guest.z - p.z
-    if (nx * dx + nz * dz < 0.83 * Math.hypot(dx, dz)) {
-      state.brushAt = t
-      state.brushSide = Math.sign(nx * dz - nz * dx) || side
-      return
-    }
-  }
-  if (!guest && t - (state.skidAt ?? -1) < 0.33) return
   state.skidAt = t
   state.skidSide = side
   const risk = impairment >= 3 ? 1.28 : 1
@@ -101,11 +93,16 @@ export function walk(state, input, dt) {
   // Dash accelerates through the same contact solver as an ordinary step.
   let dx = input.x || 0,
     dz = input.forward || 0
-  if (input.dash && (dx || dz) && state.t >= p.nextDash && !state.charge && state.pouring < 0) {
-    p.dashUntil = state.t + 0.16
-    p.nextDash = state.t + 0.68
-    p.dashX = dx
-    p.dashZ = dz
+  const staggered = state.t < p.stumbleUntil
+  const burst = input.dash === true ? input : input.dash
+  if (burst && (burst.x || burst.forward) && state.t >= p.nextDash && !staggered &&
+      !state.charge && state.pouring < 0 && !state.recovery && !state.prep) {
+    p.dashUntil = state.t + dashDuration
+    p.nextDash = state.t + dashCooldown
+    // A slight push and a full push commit to the same distance.
+    const length = Math.hypot(burst.x || 0, burst.forward || 0)
+    p.dashX = (burst.x || 0) / length
+    p.dashZ = (burst.forward || 0) / length
     state.effect('step', 1, 0)
   }
   const dash = state.t < p.dashUntil && !state.drinking && !state.cantus?.open
@@ -113,11 +110,10 @@ export function walk(state, input, dt) {
     dx = p.dashX
     dz = p.dashZ
   }
-  const commandX = dx,
-    commandZ = -dz
+  if (staggered) dx = dz = 0
   // At three glasses momentum lingers. At four, steering also lags.
   // Read the original input above for hard cuts, never a wobble alone.
-  if (drunk >= 3 && !state.drinking && !state.cantus?.open) {
+  if (drunk >= 3 && !dash && !staggered && !state.drinking && !state.cantus?.open) {
     const delay = drunk === 3 ? 0.076 : 0.23
     const mix = 1 - Math.exp(-dt / delay)
     p.intendedX = (p.intendedX || 0) + (dx - (p.intendedX || 0)) * mix
@@ -133,17 +129,16 @@ export function walk(state, input, dt) {
   const length = Math.max(1, Math.hypot(dx, dz))
   dx /= length
   dz /= length
-  const sprint = drunk === 1 ? 1.1 : drunk === 2 || drunk === 3 ? 1.15 : 1
-  const speed = dash ? 9.8 : state.charge ? 2.45 : input.run ? 6.6 * sprint : 2.85
+  const speed = dash ? 9.8 : state.charge ? 2.45 : walkSpeed(drunk)
   let wantX = dx * speed,
     wantZ = -dz * speed
   // Bevel the two tight door corners: a straight run down either central
   // aisle brushes past the jamb. Deliberate lateral input always wins.
-  if (!dx && Math.abs(p.x) < 2.12 && Math.abs(p.x) > 0.8) {
+  if (!dash && !dx && Math.abs(p.x) < 2.12 && Math.abs(p.x) > 0.8) {
     if (dz < 0 && p.z > 4.15 && p.z < 6.65 && Math.abs(p.x) > 1.3) wantX = -Math.sign(p.x) * speed * 0.42
     if (dz > 0 && p.z < 6.26 && p.z > 3.38 && Math.abs(p.x) < 1.86) wantX = Math.sign(p.x) * speed * 0.44
   }
-  if (drunk >= 3) wantX += Math.sin(state.t * 2.7) * drunk * 0.29 * Math.min(Math.abs(wantZ), 1)
+  if (!dash && drunk >= 3) wantX += Math.sin(state.t * 2.7) * drunk * 0.29 * Math.min(Math.abs(wantZ), 1)
   const oldYaw = p.yaw
   if (state.charge) {
     const g = state.charge.obj
@@ -153,26 +148,25 @@ export function walk(state, input, dt) {
   p.spin = clamp(angle(p.yaw - oldYaw) / dt, -10, 10)
   const inertia = drunk >= 3 ? drunk * 3.1 : 0
   const factor = 1 - Math.exp(-dt * ((dash ? 37 : dx || dz ? 18 : 24) - inertia))
-  const ox = p.x,
-    oz = p.z,
-    vx = p.vx,
-    vz = p.vz
-  p.vx += (wantX - vx) * factor
-  p.vz += (wantZ - vz) * factor
+  const ox = p.x, oz = p.z
+  p.vx += (wantX - p.vx) * factor
+  p.vz += (wantZ - p.vz) * factor
   const incomingX = p.vx,
     incomingZ = p.vz
   p.x += p.vx * dt
   p.z += p.vz * dt
   if (state.shards.length) avoid(p, ox, oz, state.shards, true)
   if (state.puddles.length) avoid(p, ox, oz, state.puddles, true)
-  let guest = collide(p, people, helper)
+  let contact = collide(p, people, helper)
   const block = state.block
   if (aisleClosed(block, state.t) && Math.abs(p.x - block.x) < 1.86) {
     const line = (block.pair[0].seatZ + block.pair[1].seatZ) * 0.5
     // Close the entire gap from table to table, even when dashing diagonally.
     const stop = oz < line ? Math.min(p.z, line - 0.37) : Math.max(p.z, line + 0.37)
-    if (stop !== p.z && !guest && Math.abs(incomingZ) > 3.6)
-      guest = Math.abs(p.x - block.pair[0].x) < Math.abs(p.x - block.pair[1].x) ? block.pair[0] : block.pair[1]
+    if (stop !== p.z && Math.abs(incomingZ) > (contact?.normal || 0)) {
+      const [a, b] = block.pair
+      contact = { person: Math.abs(p.x - a.x) < Math.abs(p.x - b.x) ? a : b, normal: Math.abs(incomingZ) }
+    }
     p.z = stop
   }
   // A moving guest or a second barrier can push back into the first.
@@ -194,28 +188,27 @@ export function walk(state, input, dt) {
     p.speed = along
   }
   p.stride += p.speed * dt * 2.2
-  // A straight run and a shift down to walking are safe. Compare the
-  // pre-collision speed against the intended step, so an obstacle does
-  // not grant a free stop. Ignore a stationary player's push against it.
-  const previous = Math.hypot(vx, vz)
-  const incoming = Math.hypot(incomingX, incomingZ)
-  const deflection = Math.hypot(incomingX - p.vx, incomingZ - p.vz)
-  // The lyric choice holds the fuks still, as the open songbook does.
-  const choosing = state.cantus?.verse?.active && !state.eks
-  // After the game itself took the controls, the stop that follows is not the
-  // player's. It lasts until he steers again or has slowed to a walk. Read his own keys,
-  // because a dash in flight keeps steering after the game took them.
-  if (p.coast && (input.x || input.forward || previous <= 3.6)) p.coast = false
-  if (guest && incoming > 3.85) {
-    surge(state, incoming, incomingX / incoming, incomingZ / incoming, 0.29, guest)
-  } else if (previous > 3.6 && deflection > 3.35) {
-    surge(state, previous, vx / previous, vz / previous, 0.23)
-  } else if (previous > 3.6 && !state.drinking && !state.cantus?.open && !choosing && !state.toasting && !p.coast) {
-    const command = Math.hypot(commandX, commandZ)
-    const cosine = command ? (vx * commandX + vz * commandZ) / (previous * command) : 0
-    if (cosine < 0.6) {
-      const force = command ? 0.17 - cosine * 0.052 : 0.135
-      surge(state, previous, vx / previous, vz / previous, force)
+  // Walking, steering and the end of a clean dash never charge a spill.
+  // Only the component into the obstacle counts. A hard hit ends the
+  // burst immediately, so it cannot charge a second impact on the next tick.
+  if (dash) {
+    const incoming = Math.hypot(incomingX, incomingZ)
+    const normal = contact?.normal ?? Math.hypot(incomingX - p.vx, incomingZ - p.vz)
+    const person = contact?.person
+    const guest = person === helper ? null : person
+    const dodge = drunk === 2 && guest && (!guest.blocking || guest.roaming)
+    if (normal > Math.max(1.5, incoming * (dodge ? 0.83 : 0.6))) {
+      p.dashUntil = 0
+      p.stumbleUntil = state.t + 0.35
+      if (person === helper) helper.stumbleUntil = p.stumbleUntil
+      state.impactAt = state.t
+      state.effect('stuk', 0.9)
+      surge(state, incoming, incomingX / incoming, incomingZ / incoming, guest ? 0.29 : 0.23, guest)
+      p.speed = p.vx = p.vz = 0
+    } else if (person && normal > 0.25 && state.t - (state.brushAt ?? -1) > dashDuration) {
+      state.brushAt = state.t
+      state.brushSide = Math.sign(incomingX * (person.z - p.z) - incomingZ * (person.x - p.x)) || 1
+      if (guest && !guest.order && !guest.roaming?.yielding) state.say(guest, 'Ostrożnie!', 0.8)
     }
   }
   for (let i = 0; i < 2; i++) {

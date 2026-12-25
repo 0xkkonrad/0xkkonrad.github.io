@@ -76,7 +76,7 @@ export function addDrink(n, voluntary) {
     n.lastClock = n.clock
     return
   }
-  const lines = ['', 'Szybszy bieg', 'Dalsze podania  ·  13 s na kolejne', 'Zwolnij przed zakrętem', 'Jeszcze jeden i leżysz']
+  const lines = ['', 'Szybszy krok', 'Dalsze podania  ·  13 s na kolejne', 'Trudniej wyhamować', 'Jeszcze jeden i leżysz']
   n.note(lines[n.drinks], 2.4, n.drinks >= 3 ? 2 : 1)
   if (n.drinks === 2) n.effect('cheer', 0.68)
 }

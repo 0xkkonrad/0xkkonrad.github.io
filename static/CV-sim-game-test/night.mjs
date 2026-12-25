@@ -31,7 +31,7 @@ import { updateRoaming } from './traffic.mjs'
 import { runHelper, startWash } from './runner.mjs'
 import { walk, spray, droplets } from './physics.mjs'
 
-import { startTap, finishTap, pourWindow, filling } from './kitchen.mjs'
+import { startTap, cancelTap, finishTap, pourWindow, filling } from './kitchen.mjs'
 import { collect, leaveEmpty, returnGlasses, returnLimit } from './returns.mjs'
 import { Director } from './director.mjs'
 import {
@@ -65,7 +65,7 @@ import {
   requestLine,
   cheers,
 } from './service.mjs'
-const empty = () => ({ x: 0, forward: 0, run: false })
+const empty = () => ({ x: 0, forward: 0 })
 export function clockText(t) {
   const mins = 1140 + Math.floor(t)
   return [Math.floor(mins / 60) % 24, mins % 60].map((n) => String(n).padStart(2, '0')).join(':')
@@ -92,7 +92,7 @@ export class Night {
       spin: 0,
       dashUntil: 0,
       nextDash: 0,
-      coast: false,
+      stumbleUntil: 0,
     }
     this.t = 0
     this.next = 0.44
@@ -149,6 +149,7 @@ export class Night {
     this.drops = []
     this.splash = { hit: false }
     this.pouring = -1
+    this.pourFix = null
     this.charge = this.hover = null
     this.drinks = 0
     this.penalties = 0
@@ -716,7 +717,7 @@ export class Night {
   }
   release() {
     if (this.eks?.active) this.gulp(false)
-    this.pouring = -1
+    cancelTap(this)
     this.recovery = this.charge = null
   }
   // Release input is distinct from cancellation on blur, pause or a penalty.
@@ -879,11 +880,11 @@ export class Night {
   }
   discard(kind, i = this.hands[0] ? 0 : 1) {
     const m = this.hands[i]
-    if (!m || this.phase !== 'play' || this.eks) return
+    if (!m || this.phase !== 'play' || this.eks || this.pouring >= 0) return
     if (kind === 'set' && atCounter(this.p)) {
       const empty = this.slots.filter((slot) => !slot.m).sort((a, b) => distance(this.p, a) - distance(this.p, b))
       if (empty.length) this.useSlot(empty.includes(this.hover) ? this.hover : empty[0])
-      else this.note('Blat pełny · 4/4', 1.2)
+      else this.note('Blat pełny', 1.2)
       return
     }
     if ((kind === 'throw' || kind === 'drink') && m.fill > 0 && !this.freeReturns) {
@@ -902,7 +903,7 @@ export class Night {
       if (!m.water) this.penalty('Na zdrowie!')
     } else {
       const pos = restingPlace(this.p)
-      if (this.p.speed > 4.5) {
+      if (this.t < this.p.dashUntil) {
         if (!m.water) this.spilled += m.fill * 0.5
         this.breakGlass(this.p)
       } else {
@@ -988,7 +989,7 @@ export class Night {
     }
     walk(
       this,
-      this.toasting || this.drinking || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input,
+      this.pourFix || this.toasting || this.drinking || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input,
       dt,
     )
     droplets(this, dt)

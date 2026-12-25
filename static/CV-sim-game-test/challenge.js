@@ -50,14 +50,14 @@ function rememberDaily(d) {
 
 function describe(d) {
   if (d.goal === 'drawing') return guestbookDares[d.prompt] + ' Księga czeka w sali klubowej.'
-  if (d.goal === 'photo') return 'Weź aparat przy fortepianie. Kto lepiej uchwyci minę filistra?'
+  if (d.goal === 'photo') return 'Kto lepiej uchwyci minę filistra? Aparat leży przy fortepianie.'
   if (d.goal === 'free') return 'Ci sami goście, te same pieśni.'
   if (d.required) return 'Podania drugiego fuksa też się liczą.'
-  if (d.day && !d.best) return 'Dziś wszyscy gramy z tymi samymi gośćmi i pieśniami.'
+  if (d.day && !d.best) return 'Dziś wszyscy gramy z tymi samymi gośćmi.'
   if (d.latest !== d.best) return 'Ostatnio ' + d.latest + ' · Rekord ' + d.best
   if (d.goal === 'served') return 'Mój wynik to ' + mugs(d.best) + '. A Twój?'
   if (d.goal === 'bestPerfect') return 'Traf w sam środek przy nalewaniu i podaniu każdego kufla.'
-  if (d.goal === 'bestRun') return 'Na kolejne podanie masz 9 s. Po dwóch kuflach masz 13 s.'
+  if (d.goal === 'bestRun') return 'Kolejne podanie w 9 s, po dwóch piwach w 13 s.'
   if (d.goal === 'sung') return 'Podaj stronę i wybierz następny wers.'
   if (d.goal === 'bestChain') return 'Trafiaj w sam środek przy nalewaniu, podawaj i łap puste kufle.'
   return 'Za moich czasów ten wynik dało się pobić jedną ręką!'
@@ -127,7 +127,7 @@ function invitation(d) {
   if (!d) {
     dialog(
       'Wyzwanie',
-      `<h2>Inny wieczór?</h2><p>Ten link jest niepełny albo pochodzi z innej wersji gry.</p>
+      `<h2>Link nie działa</h2><p>Brakuje części kodu albo zmieniły się zasady gry.</p>
    <button class="brass" id="newDare">Nowy wieczór</button>`,
     )
     $('newDare').onclick = () => launch()
@@ -165,7 +165,7 @@ function shareDare(card, getFile) {
   box.querySelector('p').textContent = reply
     ? card.line
     : d !== card.dareData
-      ? 'Zasady się zmieniły. Zagraj ten sam wieczór bez porównywania wyników.'
+      ? 'Po zmianie zasad możesz powtórzyć wieczór bez porównania wyników.'
       : describe(d)
   box.querySelector('strong').textContent = seedCode(d.seed)
   const field = $('dareLink'),
@@ -195,7 +195,7 @@ function shareDare(card, getFile) {
       if (err.name !== 'AbortError') status.textContent = 'Nie udało się udostępnić. Skopiuj link.'
     }
   }
-  status.textContent = 'Link zawiera wynik. Zdjęcie wyślij osobno.'
+  status.textContent = d.goal === 'free' ? 'Link odtwarza wieczór.' : 'Link nie zawiera zdjęcia.'
   $('copyDare').focus()
 }
 

@@ -1,5 +1,6 @@
 // Tap or click to go: the room as a lattice of places to stand, the way
 // between two of them, and steering that runs it without spilling.
+import { walkSpeed } from './physics.mjs'
 import { solids, stopRadius, target, clamp } from './map.mjs'
 
 // A 20 cm lattice with a line down the middle of both central aisles.
@@ -15,9 +16,7 @@ const body = 0.225
 const roomy = 0.45
 const snug = 0.25
 const bare = 0.03
-const walkPace = 2.85
-const runPace = 6.6
-// Every spill in physics.walk needs more speed than this.
+// Slow down near other people and at the end of a route.
 export const calm = 3.3
 const tiny = 1e-9
 
@@ -406,11 +405,10 @@ export function begin(state, { obj = null, x, z, eye = null, pointer = null }) {
   const trip = { obj, spot, pointer, phase: 'go', result: null, pace: state.p.speed, retried: false }
   return chart(state, trip) ? trip : null
 }
-// However a trip ends, a running fuks first drops to a walk on the same
-// line. A sudden stop or a thumb pushed sideways would cost beer.
+// Slow gently on arrival. Manual steering can take over immediately.
 function finish(state, trip, result) {
   trip.result = result
-  trip.phase = state.p.speed > calm ? 'brake' : 'end'
+  trip.phase = result === 'arrived' && state.p.speed > calm ? 'brake' : 'end'
 }
 // Stop for a reason: the player took over, or something came up.
 export function halt(state, trip, result = 'cancelled') {
@@ -492,7 +490,7 @@ export function steer(state, trip, dt) {
   const { p } = state
   if (trip.phase === 'go' && engaged(state)) halt(state, trip)
   if (trip.phase === 'brake') {
-    if (p.speed > calm) return { x: p.vx / p.speed || tiny, forward: -p.vz / p.speed, run: false }
+    if (p.speed > calm) return { x: 0, forward: 0 }
     trip.phase = 'end'
   }
   if (trip.phase === 'end') return null
@@ -559,10 +557,9 @@ export function steer(state, trip, dt) {
   dx /= length
   dz /= length
 
-  // Run on the straight, ease off before a bend and before the last steps.
-  const boost = state.impairment === 1 ? 1.1 : state.impairment === 2 || state.impairment === 3 ? 1.15 : 1
-  // From the third glass the floor sways under him. No running on trust.
-  const top = state.impairment >= 4 ? 2.6 : state.impairment === 3 ? walkPace : runPace * boost
+  // The same walking speed applies to the stick, keyboard and a tapped destination.
+  const walkPace = walkSpeed(state.impairment)
+  const top = state.impairment >= 4 ? 2.6 : state.impairment === 3 ? 2.85 : walkPace
   let limit = Math.min(top, Math.sqrt(0.36 + 13 * rest))
   let before = legLength(path, trip.seg) * (1 - trip.along)
   for (let v = trip.seg + 1; v <= last && before < 4; v++) {
@@ -576,16 +573,6 @@ export function steer(state, trip, dt) {
     limit = Math.min(limit, Math.sqrt(through * through + 14 * before))
     before += legLength(path, v)
   }
-  if (p.speed > calm) {
-    // Never ask a running fuks for a turn that physics reads as a hard cut.
-    const turn = Math.atan2(dx * p.vz - dz * p.vx, dx * p.vx + dz * p.vz)
-    if (Math.abs(turn) > 0.55) {
-      const a = Math.atan2(p.vx, p.vz) + Math.sign(turn) * 0.55
-      dx = Math.sin(a)
-      dz = Math.cos(a)
-      limit = Math.min(limit, walkPace)
-    }
-  }
   if (limit > calm) {
     const look = 0.5 + 0.2 * Math.max(p.speed, calm)
     const moving = p.speed > 1
@@ -598,9 +585,7 @@ export function steer(state, trip, dt) {
       limit = calm
   }
   trip.pace = Math.min(limit, Math.max(trip.pace, 1.2) + 14 * dt)
-  const pace = trip.pace
-  const run = pace > walkPace
-  const push = run ? Math.min(1, pace / (runPace * boost)) : pace / walkPace
+  const push = trip.pace / walkPace
   // An exact zero would switch on the door-jamb assist meant for the keyboard.
-  return { x: dx * push || tiny, forward: -dz * push, run }
+  return { x: dx * push || tiny, forward: -dz * push }
 }

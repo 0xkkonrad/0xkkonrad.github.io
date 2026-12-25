@@ -1,7 +1,6 @@
-import { forgetStreak } from './service-beats.mjs'
 import { beginTiming, cueEntry, sweep, targetBand } from './timing.mjs'
 import { mug } from './physics.mjs'
-import { distance } from './map.mjs'
+import { clamp, distance } from './map.mjs'
 import { recipes, foamNames, prepPlan, syrupHint, syrupStep } from './service.mjs'
 
 const headTargets = { flat: 0.748, tall: 0.862 }
@@ -33,7 +32,8 @@ export function startTap(n, tap) {
       return
     }
   }
-  if (!n.hands[i]) {
+  const fresh = !n.hands[i]
+  if (fresh) {
     if (!n.clean) {
       n.note(
         n.dirty
@@ -79,7 +79,7 @@ export function startTap(n, tap) {
   n.pouring = i
   // The glass fills visually once. Only releasing commits a dose, so a
   // second sweep cannot drain a half, duplicate syrup or spend another mug.
-  n.pourTiming = { ...beginTiming(n), floor: syrup ? 0 : m.fill, preview: { ...m } }
+  n.pourTiming = { ...beginTiming(n), fresh, floor: syrup ? 0 : m.fill, preview: { ...m } }
   n.intro = false
   n.notice = null
   n.p.goal = Math.PI
@@ -88,7 +88,7 @@ export function startTap(n, tap) {
 }
 
 export function pourWindow(n) {
-  if (n.pouring < 0) return null
+  if (n.pouring < 0 || n.pourFix) return null
   const syrup = n.tapKind === 'berry'
   const timing = n.pourTiming
   const power = sweep((n.t - timing.at) * n.spout.rate, timing.floor)
@@ -100,49 +100,59 @@ export function pourWindow(n) {
   const foamHint = foamNames[n.pourHead] || ''
   return { ...(half ? first : full), half, split, other: half ? full : first, foamHint, foamTarget }
 }
-export function finishTap(n) {
-  const shot = n.activePour,
-    m = n.hands[n.pouring]
-  const syrup = n.tapKind === 'berry'
-  // Syrup is measured separately. Cancelling or releasing early leaves
-  // the original mug intact and available to finish at the same tap.
-  n.pouring = -1
-  if (syrup && shot.error < -shot.width) {
-    n.note('Dolej soku', 1.4)
-    return
+// Cancelling a hold leaves the original drink alone. A correction that has
+// already started belongs to the tap and survives a pause or another press.
+export function cancelTap(n) {
+  if (n.pouring < 0 || n.pourFix) return
+  if (n.pourTiming?.fresh) {
+    n.hands[n.pouring] = null
+    n.clean++
   }
-  if (!syrup) m.fill = shot.power
-  m.perfect = shot.perfect
-  m.ready = shot.error >= -shot.width && !shot.half
-  if (shot.half && Math.abs(shot.error) <= shot.width) {
+  n.pouring = -1
+}
+
+export function finishTap(n) {
+  const shot = n.activePour
+  if (!shot) return
+  if (Math.abs(shot.error) <= shot.width) return commitPour(n, shot, false)
+
+  // Keep the selected dose (including a half or syrup) fixed on release.
+  // The room clock keeps running for one second while the tap corrects it.
+  const high = shot.error > 0
+  n.pourFix = { at: n.t, total: 1, high, shot }
+  Object.assign(n.p, { vx: 0, vz: 0, speed: 0, intendedX: 0, intendedZ: 0, dashUntil: 0 })
+  n.effect(high ? 'splash' : 'stuk', 0.6)
+}
+
+function commitPour(n, shot, corrected) {
+  const i = n.pouring
+  const m = n.hands[i]
+  const syrup = n.tapKind === 'berry'
+  n.pouring = -1
+  n.pourFix = null
+  if (!syrup) m.fill = corrected ? shot.center : shot.power
+  m.foam = 0
+  m.perfect = !corrected && shot.perfect
+  m.ready = !shot.half
+  m.head = !corrected && n.pourHead && Math.abs(shot.power - shot.foamTarget) <= 0.05 ? n.pourHead : null
+  if (shot.half) {
     m.kind = 'half'
     n.effect('toast', 0.5)
-    n.note('Teraz dolej ciemnego', 1.7)
-  } else if (!m.ready) n.note('Za mało · Dolej', 1.4)
-  else {
-    if (syrup) {
-      m.kind = n.mixture
-      m.fill = Math.min(0.94, m.fill + 0.045)
-    } else if (m.mixing) m.kind = 'blend'
-    if (shot.error > shot.width) {
-      m.foam = 0.44
-      m.fill = 0.91
-      n.combo = n.streak = 0
-      forgetStreak(n)
-      n.effect('splash', 0.72)
-      n.note(syrup ? 'Za dużo soku!' : n.tapKind === 'milk' ? 'Za dużo mleka' : 'Poczekaj, aż piana opadnie', 1.55)
-    } else {
-      m.head = n.pourHead && Math.abs(shot.power - shot.foamTarget) <= 0.05 ? n.pourHead : null
-      if (m.perfect) {
-        n.chain()
-        n.effect('perfect')
-      }
-      if (syrup) n.note(recipes[m.kind].label + ' gotowe!', 1.4)
-      else if (syrupStep(n)?.hand === n.hands.indexOf(m)) n.note('Dolej soku przy różowym kranie', 1.65)
-      else if (m.head) n.note('★ ' + foamNames[m.head] + '!', 1.2)
-      n.effect('toast', 0.32)
-    }
+    n.note('½ jasnego → ciemne', 1.7)
+    return
   }
+  if (syrup) {
+    m.kind = n.mixture
+    m.fill = Math.min(0.94, m.fill + 0.045)
+  } else if (m.mixing) m.kind = 'blend'
+  if (m.perfect) {
+    n.chain()
+    n.effect('perfect')
+  }
+  if (!syrup && syrupStep(n)?.hand === i) n.note('Dolej sok · różowy kran', 1.65)
+  else if (m.head) n.note('★ ' + foamNames[m.head] + '!', 1.2)
+  else if (corrected || syrup) n.note('✓ ' + recipes[m.kind].label, 1)
+  n.effect('toast', 0.32)
 }
 export function filling(n, dt) {
   if (n.prep) {
@@ -156,8 +166,18 @@ export function filling(n, dt) {
     }
   }
   if (n.pouring < 0) return
-  const w = n.activePour
   const { preview } = n.pourTiming
+  if (n.pourFix) {
+    const { at, total, high, shot } = n.pourFix
+    const u = clamp((n.t - at) / total)
+    if (n.tapKind !== 'berry') {
+      preview.fill = shot.power + (shot.center - shot.power) * u
+      if (high) preview.foam = 0.44 * (1 - u)
+    }
+    if (u >= 1 - 1e-9) commitPour(n, shot, true)
+    return
+  }
+  const w = n.activePour
   if (n.tapKind !== 'berry') preview.fill = Math.max(preview.fill, Math.min(0.9, w.power))
   cueEntry(n, n.pourTiming, w)
   if (distance(n.p, n.spout) > n.spout.reach) n.finishPour()

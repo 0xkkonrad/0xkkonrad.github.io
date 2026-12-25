@@ -298,7 +298,7 @@ export function createScene(canvas) {
     const tapsOpen = state?.taps
     for (const tap of taps) {
       tap.root.visible = !!tapsOpen?.includes(recipes[tap.id])
-      tap.flow.visible = state?.pouring >= 0 && state.tapKind === tap.id
+      tap.flow.visible = state?.pouring >= 0 && !state.pourFix?.high && state.tapKind === tap.id
       tap.handle.rotation.x = tap.flow.visible ? 0.8 : 0
     }
     atTap.root.visible = state?.pouring >= 0

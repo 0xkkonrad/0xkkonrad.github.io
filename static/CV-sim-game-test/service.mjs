@@ -98,7 +98,7 @@ export function storageHand(n) {
 }
 export function slotHint(n, slot, use) {
   const hand = storageHand(n)
-  if (slot.m && !n.hands.includes(null)) return n.slots.every((s) => s.m) ? 'Blat pełny · 4/4' : 'Najpierw odłóż jeden kufel'
+  if (slot.m && !n.hands.includes(null)) return n.slots.every((s) => s.m) ? 'Blat pełny' : 'Najpierw odłóż jeden kufel'
   if (!slot.m && hand < 0) {
     if (n.hands.some((m) => m?.foam > 0.19)) return 'Poczekaj, aż piana opadnie.'
     if (n.hands.some((m) => m?.kind === 'half')) return 'Najpierw dolej ciemnego.'

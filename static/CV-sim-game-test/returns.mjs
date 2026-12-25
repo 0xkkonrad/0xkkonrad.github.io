@@ -16,19 +16,19 @@ export function collect(n, item) {
   n.dirty += batch.length
   if (!caught) {
     n.effect('pickup', 0.72, item)
-    n.note('Do zlewu ' + n.dirty + '/' + returnLimit, 1)
+    if (n.dirty === returnLimit) n.note('Do zlewu', 1)
     return
   }
-  const sprint = n.p.speed > 5.1
+  const fastCatch = n.p.speed > 5.1
   n.catchAt = n.t
   n.catches++
-  n.chain(sprint ? 2 : 1)
-  const points = (sprint ? 125 : 75) * n.multiplier
+  n.chain(fastCatch ? 2 : 1)
+  const points = (fastCatch ? 125 : 75) * n.multiplier
   n.score += points
   n.patienceChange(5)
   n.effect('catch', 1)
   n.effect('perfect')
-  n.note((sprint ? 'W biegu!' : 'Złapany!') + ' +' + points, 1)
+  n.note((fastCatch ? 'W biegu!' : 'Złapany!') + ' +' + points, 1)
 }
 
 function startSlide(n, e) {
@@ -68,7 +68,7 @@ export function returnGlasses(n) {
       continue
     }
     leaveEmpty(n, g)
-    if (n.empties.length === 1 && n.clean <= 6 && n.freeReturns) n.note('Puste kufle zabierz po drodze do zlewu.', 2)
+    if (n.empties.length === 1 && n.clean <= 6 && n.freeReturns) n.note('Puste kufle → zlew', 2)
   }
   for (const e of [...n.empties]) {
     const s = e.slide

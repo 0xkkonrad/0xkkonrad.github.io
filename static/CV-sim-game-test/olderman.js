@@ -97,24 +97,23 @@ function hide() {
 const lessons = {
   welcome: [
     'Pierwsza knajpa, fuksie? Widzisz tego z wąsem?',
-    'S ↓ · Piwo czeka w kuchni',
     'Piwo czeka w kuchni ↓',
   ],
-  tap: ['Tylko powoli. Piwa też trochę nalej.', 'Zielone pole to pełny kufel'],
-  run: ['No, teraz do wąsacza.', 'Bieg na zakręcie rozlewa piwo'],
+  tap: ['Tylko powoli. Piwa też trochę nalej.', 'Na zielonym od razu. Pudło kosztuje sekundę.'],
+  run: ['No, teraz do wąsacza.', 'Wpadniesz na kogoś, rozlejesz piwo'],
   pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Za mocno i piwo ląduje na kamizelce'],
   served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],
-  storage: ['Możesz sobie nalać na zapas.', 'Blat przy soku · Cztery miejsca'],
+  storage: ['Nalej na zapas, fuksie.', 'Cztery miejsca przy soku'],
   wash: ['Nie biegaj z każdym z osobna.', 'Zlew myje cztery kufle naraz'],
-  catch: ['Łap, fuksie!', 'Błękitne koło: tam dojedzie kufel'],
+  catch: ['Łap, fuksie!', 'Kufel leci w błękitne koło'],
   camera: ['Zrób nam zdjęcie, póki jeszcze wyglądamy.', 'Aparat leży przy fortepianie'],
-  berry: ['Raz przyniosłem sok osobno. Do dziś za mną wołają „Kompot”!', 'Dolej sok do tego samego kufla'],
+  berry: ['Podałem sok osobno. Do dziś wołają „Kompot”!', 'Sok do tego samego kufla'],
   dizzy: ['Fuksie, popatrz na mnie. Na tego pośrodku.', 'Kanapa w sali klubowej · Drzemka 10 s'],
-  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Zaprasza Cię na toast'],
+  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Do toastu obie ręce wolne'],
   chain: ['Dawaj następny, póki klaszczą.', 'Dwa podania w 9 sekund dają premię'],
   sweep: ['Fuksie, miotła!', 'Zamiecione szkło wraca jako kufel'],
   foam: ['Ten to akurat ma wymagania co do piany.', '★ na mierniku to jego piana'],
-  song: ['Słyszysz? Ktoś ma ochotę zaśpiewać.', 'Podejdź do niego · Poda Ci pieśń'],
+  song: ['Słyszysz? Będą śpiewać!', 'Gość z nutką zna tytuł'],
 }
 function tip(n, aim) {
   if (aim?.type === 'slot') return
@@ -168,11 +167,10 @@ export function mentor(n, touch, aim) {
     return hide()
   if (n.t < nextTip && (!current || n.t > current.until)) return hide()
   const step = tip(n, aim)
-  // Running on touch moved from the stick to its own button. Whoever
-  // learned the old way hears the lesson once more.
-  const lesson = touch && step === 'run' ? 'bieg' : step
+  // Show the new collision cue once, even to players who learned to sprint.
+  const lesson = step === 'run' ? 'zryw' : step
   if (!step || (step !== current?.id && (learned.has(lesson) || n.t < nextTip))) return hide()
-  const [text, keyboard, mobile] = lessons[step]
+  const [text, detail] = lessons[step]
   if (current?.id !== step) {
     current = { id: step, until: n.t + (n.served === 0 ? 8 : 5) }
     learned.add(lesson)
@@ -185,8 +183,7 @@ export function mentor(n, touch, aim) {
   }
   if (n.t > current.until) return hide()
   hud.classList.toggle('barAdvice', n.p.z > 6.7)
-  const control =
-    step === 'welcome' && Math.abs(n.p.orbit) > 0.08 ? 'Za strzałkami do kuchni' : touch && mobile ? mobile : keyboard
+  const control = step === 'welcome' && Math.abs(n.p.orbit) > 0.08 ? 'Za strzałkami do kuchni' : detail
   const instruction = step === 'chain' && n.impairment === 2 ? 'Dwa podania w 13 sekund dają premię' : control
   if (cue.textContent !== instruction) cue.textContent = instruction
   if (card.hidden) {

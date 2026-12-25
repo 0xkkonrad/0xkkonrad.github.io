@@ -53,10 +53,10 @@ function details(n) {
     ['Pieśni bez pomyłki', n.asked ? n.sung + ' / ' + n.asked : '—'],
   ])
   column('Na sali', [
-    ['Złapane kufle', n.catches],
-    ['Podania drugiego fuksa', n.delegated],
-    ['Umyte przez niego kufle', n.helper.washed],
-    ['Złapane przez niego kufle', n.helper.catches],
+    ['Twoje złapane kufle', n.catches],
+    ['Drugi fuks · podane', n.delegated],
+    ['Drugi fuks · umyte', n.helper.washed],
+    ['Drugi fuks · złapane', n.helper.catches],
     ['Rozlano', decimal(n.spilled, 2) + ' l'],
     ['Oblani goście', n.soaked, 'splashed'],
     ['Stłuczone kufle', n.broken],
@@ -76,7 +76,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
         <div class="resultScore">${points(n.score)}</div>
         <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : 'Koniec knajpy'}</div>
         <dl>${[['Podano', n.served], ['Seria', n.bestChain], last].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
-        <div class="duet">Podania &nbsp; Ty <b>${n.served - n.delegated}</b> · Drugi fuks <b>${n.delegated}</b></div>
+        <div class="duet">Ty <b>${n.served - n.delegated}</b> · Drugi fuks <b>${n.delegated}</b></div>
         <div id="rematch"></div>
         <div class="finalActions">
           <button id="again" class="gold">Jeszcze raz ${arrow}</button><button id="toMenu">Menu</button>
@@ -170,7 +170,7 @@ function browse(box, rolls, requested, retake, remember) {
     const frame = manual ? card.frame : (card.choice ?? card.frame)
     $('#position').textContent = current + 1 + ' / ' + roll.cards.length
     $('#typePrint').hidden = !manual
-    $('#typePrint').textContent = original ? 'Zrób pocztówkę' : 'Pokaż samo zdjęcie'
+    $('#typePrint').textContent = original ? 'Z ramką' : 'Bez ramki'
     $('#typePrint').onclick = () => {
       original = !original
       draw()
@@ -326,7 +326,7 @@ export function postcards(onChange) {
       <div class="albumTop"><h2>Pocztówki z knajpy</h2><select id="evening" aria-label="Wybierz wieczór" hidden></select>
       <button id="closeAlbum">${closeLabel} ×</button></div>
       <p id="storageStatus" role="alert" hidden>Nie udało się zapisać albumu. Pobierz zdjęcia przed zamknięciem karty.</p>
-      <div id="noPictures" hidden>${cap}<h3>Pierwsze zdjęcie</h3><p>Podaj pierwszy kufel albo zrób zdjęcie aparatem przy fortepianie.</p></div>
+      <div id="noPictures" hidden>${cap}<h3>Pusty album</h3><p>Pierwsza pocztówka po podaniu kufla. Aparat znajdziesz przy fortepianie.</p></div>
       <div id="collection" hidden>
         <div class="contact"><div id="printStage"></div>
         <nav><button id="previousPrint" aria-label="Poprzednia">${arrow}</button><span id="position"></span><button id="nextPrint" aria-label="Następna">${arrow}</button></nav>
@@ -334,7 +334,7 @@ export function postcards(onChange) {
         <section class="picker">
           <nav id="cardList" aria-label="Wybierz pocztówkę"></nav>
           <div id="ownFrames"></div>
-          <div class="photoSwitch"><button id="typePrint"></button><button id="another">Kolejne zdjęcie</button></div>
+          <div class="photoSwitch"><button id="typePrint"></button><button id="another">Następne ujęcie</button></div>
           <div id="dareButton"></div>
           <div id="printButtons"><button id="savePrint" class="gold" disabled>Pobierz PNG</button><button id="sharePrint" hidden disabled>Udostępnij</button></div>
           <p id="exportStatus" role="status"></p>

@@ -19,6 +19,7 @@ export function actionFor(n, aim = n.aim) {
   }
   if (type === 'sweep') return hold(obj.spill ? 'Wytrzyj' : 'Zamieć')
   if (type === 'tap') {
+    if (n.pourFix) return null
     // A fresh mug exists from the first moment of the pour. Keep the verb.
     if (n.pouring >= 0) return hold(obj.id === 'berry' || n.pourTiming.floor > 0 ? 'Dolej' : 'Nalej')
     if (obj.id === 'berry') return syrupStep(n)?.hand >= 0 ? hold('Dolej') : null

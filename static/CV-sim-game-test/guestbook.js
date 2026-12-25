@@ -85,7 +85,7 @@ function makeDialog() {
       <div class="subject"><strong>Olderman</strong><p id="guestDare"></p></div>
       <nav aria-label="Temat wpisu">
         <button id="prevDare" aria-label="Poprzedni temat">${subjectArrow}</button>
-        <span id="guestSubject"></span>
+        <span id="guestSubject" role="img">${'<i></i>'.repeat(guestbookDares.length)}</span>
         <button id="nextDare" aria-label="Następny temat">${subjectArrow}</button>
       </nav>
     </div>
@@ -141,11 +141,7 @@ export function createGuestbook({ onChange, save, view, prompt }) {
     show.hidden = !signed || !view || !pair.card
     undo.disabled = sign.disabled = !current.draft.length
     discard.disabled = !current.draft.length && !current.editing
-    hint.textContent = signed
-      ? '„Za moich czasów dało się to przeczytać” – mruczy filister.'
-      : side
-        ? 'Pióro chodzi na odwrót.'
-        : 'Podpisz się lub coś narysuj.'
+    hint.textContent = signed ? reply : side ? 'Pióro chodzi na odwrót.' : 'Miejsce na podpis lub rysunek'
   }
 
   function release() {
@@ -160,7 +156,9 @@ export function createGuestbook({ onChange, save, view, prompt }) {
     pair = pages[subject] ??= [{ draft: [] }, { draft: [] }]
     current = pair[side]
     $('#guestDare').textContent = guestbookDares[subject]
-    $('#guestSubject').textContent = 'Temat ' + (subject + 1) + ' / ' + guestbookDares.length
+    const markers = $('#guestSubject')
+    markers.setAttribute('aria-label', 'Temat ' + (subject + 1) + ' z ' + guestbookDares.length)
+    for (const [i, mark] of [...markers.children].entries()) mark.classList.toggle('current', i === subject)
     const previous = pair[1 - side]
     $('.keeper figure').hidden = !previous.signed
     $('.keeper .elder').toggleAttribute('hidden', !!previous.signed)

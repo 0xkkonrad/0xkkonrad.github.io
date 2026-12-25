@@ -577,6 +577,15 @@ noscript {
   background: repeating-linear-gradient(-45deg, #5e2b26 0 0.16em, #6f352c 0.16em 0.32em);
   border: 0.1em solid var(--cream);
 }
+#meter[data-fixing] #power {
+  background: linear-gradient(90deg, var(--gold) var(--fixed), var(--green) var(--fixed));
+}
+#meter[data-fixing] #power > * {
+  display: none;
+}
+#meter[data-fixing] .action {
+  color: var(--warning);
+}
 #foamMark {
   position: absolute;
   height: 0.86em;
@@ -694,7 +703,7 @@ noscript {
    a notch and of the home indicator. */
 body.touch {
   --action: clamp(80px, 22vmin, 100px);
-  --sprint: calc(var(--action) * 0.76);
+  --dash: calc(var(--action) * 0.76);
   --edge-l: max(4vw, env(safe-area-inset-left));
   --edge-r: max(4vw, env(safe-area-inset-right));
   --edge-b: max(3.4vh, 14px, env(safe-area-inset-bottom));
@@ -703,14 +712,14 @@ body.touch #touch {
   display: block;
 }
 #use,
-#sprint,
+#dash,
 #stickHome {
   position: absolute;
   bottom: var(--edge-b);
   border-radius: 50%;
 }
 #use,
-#sprint {
+#dash {
   touch-action: none;
   font-weight: 700;
   line-height: 1;
@@ -733,6 +742,11 @@ body.touch #touch {
 }
 #use > * {
   pointer-events: none;
+}
+#use b svg {
+  display: block;
+  width: 2em;
+  height: 2em;
 }
 #use small {
   color: var(--gold);
@@ -758,6 +772,7 @@ body.touch #touch {
   color: inherit;
 }
 /* A held chore fills the rim: washing, sweeping, a nap, a toast. */
+#dash::after,
 #use::after {
   content: '';
   position: absolute;
@@ -768,24 +783,41 @@ body.touch #touch {
   mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   pointer-events: none;
 }
-#sprint {
+#dash {
   right: calc(var(--edge-r) + var(--action) + 12px);
-  bottom: calc(var(--edge-b) + (var(--action) - var(--sprint)) / 2);
-  width: var(--sprint);
-  height: var(--sprint);
+  bottom: calc(var(--edge-b) + (var(--action) - var(--dash)) / 2);
+  width: var(--dash);
+  height: var(--dash);
   border: 2px solid var(--cream);
   background: var(--ink);
   font-size: clamp(14px, 4vmin, 17px);
+  flex-direction: column;
+  gap: 0.1em;
 }
-#touch[data-run='true'] #sprint {
+#dash svg {
+  width: 1.65em;
+  height: 1em;
+  pointer-events: none;
+}
+#touch[data-dash='idle'] #dash::after {
+  display: none;
+}
+#dash:disabled {
+  opacity: 0.55;
+}
+#touch[data-dash='hit'] #dash {
+  border-color: var(--warning);
+}
+#touch[data-dash='active'] #dash {
+  opacity: 1;
   color: var(--ink);
   background: var(--gold);
   border-color: var(--gold);
   scale: 0.94;
 }
 @media (orientation: landscape) {
-  #sprint {
-    right: calc(var(--edge-r) + (var(--action) - var(--sprint)) / 2);
+  #dash {
+    right: calc(var(--edge-r) + (var(--action) - var(--dash)) / 2);
     bottom: calc(var(--edge-b) + var(--action) + 10px);
   }
   body.touch #chain {
@@ -834,10 +866,10 @@ body.touch #touch {
 #stick:not([hidden]) + #stickHome {
   visibility: hidden;
 }
-#touch[data-run='true'] #stick {
+#touch[data-dash='active'] #stick {
   border-color: var(--gold);
 }
-#touch[data-run='true'] #stick i {
+#touch[data-dash='active'] #stick i {
   background: var(--gold);
 }
 body.touch :is(#meter, #hint, #notice, #way) {
@@ -890,12 +922,19 @@ kbd {
   text-transform: uppercase;
   color: var(--gold);
 }
-#number b {
+#number b,
+#number time {
   font-variant-numeric: tabular-nums;
   color: var(--mint);
-  white-space: pre;
+  white-space: nowrap;
 }
-#number.urgent b {
+#number time {
+  font-size: 1em;
+}
+#number[aria-expanded] b {
+  border-bottom: 1px solid;
+}
+#number.urgent time {
   color: var(--warning);
 }
 #pagina i {
@@ -1012,12 +1051,28 @@ kbd {
   font-size: clamp(17px, min(2.1vw, 3.65vh), 40px);
 }
 #eksWarning {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
   font-variant-numeric: tabular-nums;
-  text-align: center;
-  letter-spacing: 0.05em;
-  font-size: max(13px, 0.85em);
+  font-weight: 750;
   color: var(--gold);
-  margin-bottom: 0.28em;
+}
+#eksLives,
+#eksClock {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+}
+#eksLives svg {
+  width: 1.33em;
+  height: 1.33em;
+  color: var(--warning);
+  fill: currentColor;
+}
+#eksLives svg.lost {
+  fill: none;
+  color: #87a6a4;
 }
 #eksWarning.urgent {
   color: var(--warning);
@@ -1035,20 +1090,12 @@ kbd {
   font-size: 1.72em;
 }
 #swallows {
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-  font-weight: 750;
-}
-#swallows:after {
-  content: '';
-  display: block;
-  margin-top: 0.23em;
-  height: 0.39em;
-  width: 5.2em;
+  height: 0.68em;
+  width: 5.5em;
+  border-radius: 0.1em;
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(20% - 3px), var(--ink) calc(20% - 3px) 20%),
-    linear-gradient(to right, var(--gold) var(--done), #39615d var(--done));
+    repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), var(--ink) calc(20% - 2px) 20%),
+    linear-gradient(to right, var(--gold) var(--done), #486966 var(--done));
 }
 #tiltGauge {
   position: relative;
