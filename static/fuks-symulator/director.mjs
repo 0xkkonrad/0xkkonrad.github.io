@@ -64,6 +64,9 @@ export class Director {
   // Time alone cannot unlock the last two places. Lowering the cap never
   // removes a ticket the player has already seen.
   capacity(n) {
+    if (n.preset?.id === 'rush' || n.preset?.id === 'major') return 5
+    if (n.secondKettle) return 4
+    if (n.preset?.id === 'minute') return 3
     const tempo = this.tempo(n)
     const form = this.service.form
     if (!n.served) return 1
@@ -92,6 +95,7 @@ export class Director {
   // Time lifts the ceiling even after a slow start. Challenge selection below
   // still requires enough room to show a new ingredient on its own.
   eligible(n) {
+    if (n.preset) return recipes.filter(([id]) => n.introduced.has(id))
     const progress = Math.max(n.served, Math.floor(n.t / 21))
     return recipes.filter(([, count, ...deps]) => progress >= count && deps.every((id) => n.introduced.has(id)))
   }
@@ -334,7 +338,7 @@ export class Director {
   tableCall(n, queue) {
     // At each change of service, a table can call together. The early table
     // uses familiar drinks; an existing rush or an eks already supplies pressure.
-    if (!n.shift || this.tableShift >= n.shift || !Number.isFinite(n.next) || !n.served) return false
+    if (n.secondKettle || !n.shift || this.tableShift >= n.shift || !Number.isFinite(n.next) || !n.served) return false
     if (n.elapsed > Math.min(shifts[n.shift].at + 35, duration - 15)) {
       this.tableShift = n.shift
       return false
@@ -371,7 +375,7 @@ export class Director {
     this.heat = this.pressure(n, queue)
     this.ease(n, excitement(n, queue, this.heat))
     if (n.eks || n.cantus || n.singer || n.toasting || n.t < n.silence) return
-    if (n.elapsed >= duration - 10) return
+    if (n.elapsed >= duration - (n.preset?.id === 'minute' ? 4 : 10)) return
     if (this.tableCall(n, queue)) return
     if (!n.leak && n.elapsed < duration - 55 && this.music(n, queue)) return
     if (n.story || n.t < this.settleUntil) return
@@ -453,7 +457,14 @@ export class Director {
         n.helper.job = { wall: true, route: 0 }
       }
     }
-    if (n.t < n.next || timing(n) || sliding(n) || (this.draining && queue.length)) return
+    if (n.t < n.next || timing(n) || sliding(n)) return
+    // Keep these queues moving even after a burst. Two kettles can cover two simultaneous teas.
+    const continuous = ['minute', 'rush', 'tea'].includes(n.preset?.id)
+    if (continuous && !resting && !urgent && !group && n.clean > 0) {
+      if (queue.length < this.capacity(n)) this.callGuest(n, queue, false)
+      return
+    }
+    if (this.draining && queue.length) return
     const cap = this.capacity(n)
     // Five tickets alone can fill the pressure meter. For the last two
     // calls check actual danger and available glassware instead.
@@ -519,7 +530,7 @@ export class Director {
     const calm = !queue.length && !resting && !sliding(n) && (!n.block || n.block.until - n.t < 2.5)
     if (!queue.length && n.block && !calm && !resting && this.eligible(n).some(([id]) => !n.introduced.has(id))) return
     const canTellStory =
-      !n.lastOrders && queue.length > 0 &&
+      !n.secondKettle && n.preset?.id !== 'minute' && !n.lastOrders && queue.length > 0 &&
       queue.length < 4 &&
       (!occupied(n) || this.capacity(n) <= 4) &&
       !resting &&
@@ -548,7 +559,10 @@ export class Director {
     const repeat =
       !resting && !newDrink && !queue.some((a) => a.order.lesson) && g.rank !== 'filister' && wantsRepeat(n, g, queue, kind)
     if (repeat && g.kind !== 'tea') kind = g.kind
-    if (!n.teaOrdered && !g.buzz && !resting && !n.lastOrders && calm && n.clean >= 2 &&
+    if (n.secondKettle && n.spawned % 2 === 0 && queue.filter(a => a.order.kind === 'tea').length < 2) {
+      g = guest(available.filter(a => a.buzz < 2)) || g
+      kind = 'tea'
+    } else if (!n.teaOrdered && (!n.preset || n.preset.taps.some(tap => tap.id === 'tea')) && !g.buzz && !resting && !n.lastOrders && calm && n.clean >= 2 &&
         n.elapsed >= 70 + n.seed % 90 && n.elapsed < 235 && n.served >= 5 && n.seed % 5 < 3) kind = 'tea'
     const lesson = g.buzz >= 2 ? !this.hasServedZero : !n.introduced.has(kind)
     if (g.buzz >= 2) this.hasServedZero = true
@@ -589,6 +603,7 @@ export class Director {
     // Extra invitations come sooner during a strong run. Current promises,
     // movement and the player's timing windows are always left intact.
     const gap = (2.55 + 5.35 * (1 - this.tempo(n)) ** 2 - 0.85 * this.service.form) * (1 - 0.12 * Math.min(n.shift, 2))
-    n.next = n.t + (resting ? 7 : this.capacity(n) > 4 && occupied(n) ? Math.max(1.12, gap * 0.55) : gap)
+    const delay = n.preset?.id === 'rush' ? gap / 2 : this.capacity(n) > 4 && occupied(n) ? gap * 0.55 : gap
+    n.next = n.t + (resting ? 7 : Math.max(1.12, delay))
   }
 }

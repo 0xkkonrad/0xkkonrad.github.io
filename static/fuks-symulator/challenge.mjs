@@ -198,6 +198,8 @@ function splitsFor(n, goal, ticks) {
 }
 
 export function stampDare(n, card) {
+  // A normal evening link cannot reproduce a preset's starting conditions.
+  if (n.preset) return card
   const saved = state(n).awards.get(card.key)
   const stats = saved || sample(n, elapsed(n))
   if (saved) {

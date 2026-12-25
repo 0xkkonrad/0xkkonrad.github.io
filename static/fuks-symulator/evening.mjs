@@ -20,6 +20,6 @@ export function clockLeft(seconds) {
   return Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
 }
 
-export function grade(score) {
-  return grades.filter((g) => score >= g.points).length
+export function grade(score, scale = grades) {
+  return scale.filter((g) => score >= g.points).length
 }

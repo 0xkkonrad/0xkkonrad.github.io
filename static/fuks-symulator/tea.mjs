@@ -1,10 +1,15 @@
+import { recipes } from './service.mjs'
 import { mug } from './physics.mjs'
 
 export const heatSeconds = 12
 export const boilSeconds = 9
 
-export function kettleAction(n) {
-  switch (n.kettle.phase) {
+// The left kettle replaces the syrup bottle during Angielska herbatka.
+export const secondPot = { ...recipes.tea, x: recipes.berry.x }
+export const potFor = (n, tap) => tap === secondPot ? n.secondKettle : n.kettle
+
+export function kettleAction(n, tap) {
+  switch (potFor(n, tap).phase) {
     case 'heating': return 'Grzeje się'
     case 'ready': return n.hands.some(Boolean) || !n.clean ? 'Wyłącz' : 'Weź herbatę'
     case 'steeped': return 'Weź herbatę'
@@ -13,9 +18,16 @@ export function kettleAction(n) {
   }
 }
 
-export function teaHint(n, ready) {
+export function teaHint(n, ready, index = 0) {
   if (ready) return '✓ Gotowa'
-  const k = n.kettle
+  if (!n.secondKettle) return potHint(n, n.kettle)
+  const pots = [n.secondKettle, n.kettle]
+  const active = pots.filter(k => k.phase !== 'idle')
+  const k = [...active, ...pots.filter(k => k.phase === 'idle')][index] || n.kettle
+  return (k === n.secondKettle ? '← ' : '→ ') + potHint(n, k)
+}
+
+function potHint(n, k) {
   if (k.phase === 'heating') return '♨ ' + Math.max(0, Math.ceil(k.readyAt - n.t)) + ' s'
   if (k.phase === 'ready') return 'Zdejmij · ' + Math.max(0, Math.ceil(k.boilAt - n.t)) + ' s'
   if (k.phase === 'steeped') return 'Do odbioru'
@@ -24,19 +36,21 @@ export function teaHint(n, ready) {
 }
 
 export function useKettle(n, tap) {
-  const k = n.kettle
+  const k = potFor(n, tap)
   if (k.phase === 'dirty') {
     n.recovery = { type: 'kettleClean', obj: tap, at: n.t, total: 3 }
     n.effect('wipe', .75, tap)
   } else if (k.phase === 'idle') {
-    if (!n.waiting.some((g) => g.order.kind === 'tea')) { n.note('Brak zamówień na herbatę', 1.4); return }
-    const alreadyMade = [...n.hands, ...n.loose.map((s) => s.m), n.helper.job?.m].some((m) => m?.kind === 'tea')
-    if (alreadyMade) { n.note('Herbata już gotowa', 1.4); return }
+    const orders = n.waiting.filter(g => g.order.kind === 'tea').length
+    if (!orders) { n.note('Brak zamówień na herbatę', 1.4); return }
+    const alreadyMade = [...n.hands, ...n.loose.map((s) => s.m), n.helper.job?.m].filter(m => m?.kind === 'tea').length
+    const brewing = [n.kettle, n.secondKettle].filter(pot => pot && ['heating', 'ready', 'steeped'].includes(pot.phase))
+    if (alreadyMade + brewing.length >= orders) { n.note('Herbata już gotowa', 1.4); return }
     Object.assign(k, { phase: 'heating', errand: false, readyAt: n.t + heatSeconds, boilAt: n.t + heatSeconds + boilSeconds, served: n.served })
     n.effect('setdown', .85, tap)
     n.note('Woda się grzeje', 1.5)
   } else if (k.phase === 'heating') {
-    n.note(teaHint(n, false), 1)
+    n.note(potHint(n, k), 1)
   } else {
     k.phase = 'steeped'
     if (n.hands.some(Boolean) || !n.clean || (!n.personalMug && n.clean === 1 && n.waiting.some((g) => g.order.engraved))) {
@@ -51,11 +65,12 @@ export function useKettle(n, tap) {
 }
 
 export function tickKettle(n, tap) {
-  const k = n.kettle
+  const k = potFor(n, tap)
   if (k.phase === 'heating') {
     if (n.served > k.served) k.errand = true
     if (n.t < k.readyAt) return
     k.phase = 'ready'
+    if (n.secondKettle?.phase === 'ready' && n.kettle.phase === 'ready') n.medals.add('Na dwa gwizdki')
     n.effect('whistle', 1, tap)
     n.note('Zdejmij czajnik!', 2, 2)
   }

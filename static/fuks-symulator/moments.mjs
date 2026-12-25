@@ -11,6 +11,9 @@ const mugs = (n) => plural(n, 'kufel', 'kufle', 'kufli')
 // The keys also identify saved challenges. A displayed title can change
 // without changing the award that triggered it.
 const medals = {
+  'Na dwa gwizdki': ['Na dwa gwizdki', 'Oba czajniki gwiżdżą!', 'Zdążysz zdjąć oba?'],
+  'Lisia kita': ['Lisia kita', 'Pożyczona od lisa.', 'Gdzie jest lis?'],
+  'Słowo fuksa': ['Słowo fuksa', 'Kita wróciła do właściciela.', 'Dotrzymasz słowa?'],
   'Suchą stopą': ['Suchą stopą', 'Zakręciłem kran, zanim pierwsza kropla spadła na podłogę.', 'Zdążysz w sześć sekund?'],
   'W pół drogi': ['W pół drogi', 'Dostał kufel, zanim doszedł do kuchni.', 'Złapiesz go w przejściu?'],
   'Rzutem na taśmę': ['Rzutem na taśmę', 'Cały stół obsłużony w ostatnich pięciu sekundach.', 'Zdążysz przed północą?'],
@@ -208,6 +211,7 @@ export function track(roll, snapshot, save) {
 
 export function closeNight(roll, n, best, snapshot) {
   if (roll.finished) return
+  if (n.preset) roll.preset = n.preset.id
   const dare = n.score ? 'Pobijesz ' + points(n.score) + '?' : 'Ile kufli doniesiesz do stołu?'
   const latest =
     roll.cards.findLast((c) => c.category === 'Odznaka' && c.frame >= 0) ||

@@ -320,7 +320,7 @@ export function createScene(canvas) {
     dust.rotation.y = time * 0.009 * sway
     const tapsOpen = state?.taps
     for (const tap of taps) {
-      tap.root.visible = !!tapsOpen?.includes(recipes[tap.id])
+      tap.root.visible = !!tapsOpen?.includes(tap.station)
       const stuck = state?.leak?.tap.id === tap.id && state.t - state.leak.at > 0.16
       tap.flow.visible = stuck || (state?.pouring >= 0 && !state.pourFix?.high && state.tapKind === tap.id)
       tap.handle.rotation.x = tap.flow.visible ? 0.8 : 0

@@ -71,18 +71,23 @@ export function foxModel(scene) {
           .applyQuaternion(camera.quaternion).add(camera.position)
       }
       const point = head.getWorldPosition(head.position.clone()).project(camera)
-      info.fox = Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1
+      info.fox = (info.photobomb || lens.z < -8.18) && Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1
     }
   }
 }
 
-const loop = [[1.7, 3.95], [4, 8], [2, 11.6], [-3, 13], [-4.6, 8], [-2.4, 4.1]]
+// The fox waits behind the house, on a circuit clear of the fountain and the pavilion.
+const loop = [[3.2, -13.25], [4.85, -17.5], [3.6, -21.5], [-3.6, -21.5], [-4.85, -17.5], [-3.2, -13.25], [0, -11.9]]
 export function meetFox(walk, night) {
   walk.borrowedTail = !!night.borrowedTail
-  walk.fox = { x: loop[0][0], z: loop[0][1], y: 0.48, reach: 1.16, next: 1, yaw: -1.9, chase: 0 }
+  walk.fox = { x: loop[0][0], z: loop[0][1], y: 0.48, reach: 1.42, next: 1, yaw: -1.9, chase: 0 }
 }
 
-function exchange(walk, night, borrow) {
+export function visitFox(walk, night) {
+  if (walk.aim?.obj !== walk.fox || walk.speech || distance(walk.p, walk.fox) > walk.fox.reach) return
+  const borrow = !walk.borrowedTail
+  night.medals.add(borrow ? 'Lisia kita' : 'Słowo fuksa')
+  walk.aim = null
   walk.borrowedTail = night.borrowedTail = borrow
   walk.fox.running = false
   walk.fox.chase = 0
@@ -93,23 +98,17 @@ function exchange(walk, night, borrow) {
   walk.effect?.('flourish', 2)
 }
 
-export function returnTail(walk, night) {
-  if (walk.borrowedTail && distance(walk.p, walk.fox) <= walk.fox.reach) exchange(walk, night, false)
-}
-
-export function chaseFox(walk, night, dt) {
+export function chaseFox(walk, dt) {
   const { fox: f, p, t } = walk
   const gap = distance(p, f)
   if (t >= walk.quietAt) walk.speech = ''
-  if (walk.borrowedTail && !walk.speech && gap <= f.reach && !walk.aim)
-    walk.aim = { obj: f, type: 'outside', verb: 'Oddaj kitę' }
-  if (gap > 1.65) f.returned = false
+  if (gap > 2.4) f.returned = false
   const alert = !f.returned && !walk.borrowedTail && !walk.speech && !walk.recovery
-  if (alert && gap <= 0.9) {
-    exchange(walk, night, true)
-    return
-  }
-  f.running = alert && gap < (f.chase ? 2.25 : 1.65)
+  // Once caught up, the player gets time to use the action button or tap the fox.
+  const close = gap <= f.reach
+  if (close && !walk.speech && !f.returned && !walk.aim)
+    walk.aim = { obj: f, type: 'outside', verb: walk.borrowedTail ? 'Oddaj kitę' : 'Złap lisa' }
+  f.running = alert && !close && gap < (f.chase ? 3.35 : 2.85)
   let yaw = Math.atan2(p.x - f.x, p.z - f.z)
   if (f.running) {
     f.chase += dt

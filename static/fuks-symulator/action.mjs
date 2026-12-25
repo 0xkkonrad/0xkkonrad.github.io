@@ -1,4 +1,4 @@
-import { kettleAction } from './tea.mjs'
+import { kettleAction, potFor } from './tea.mjs'
 import { householdVerb } from './household.mjs'
 import { pourHand } from './kitchen.mjs'
 import { canCarry, drinkHand, syrupStep, unwantedHands } from './service.mjs'
@@ -19,7 +19,7 @@ export function actionFor(n, aim = n.aim) {
   if (type === 'toast') return hold('Toast')
   if (type === 'sweep') return hold(obj.spill ? 'Wytrzyj' : 'Zamieć')
   if (type === 'tap') {
-    if (obj.id === 'tea') return n.kettle.phase === 'dirty' ? hold('Wyczyść') : press(kettleAction(n))
+    if (obj.id === 'tea') return potFor(n, obj).phase === 'dirty' ? hold('Wyczyść') : press(kettleAction(n, obj))
     if (n.pourFix) return null
     if (n.leak?.tap === obj) return press('Zakręć')
     // A fresh mug exists from the first moment of the pour. Keep the verb.

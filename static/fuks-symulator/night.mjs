@@ -64,7 +64,7 @@ import {
   cheers,
 } from './service.mjs'
 import { useHousehold, tickHousehold } from './household.mjs'
-import { tickKettle, useKettle } from './tea.mjs'
+import { tickKettle, useKettle, potFor, secondPot } from './tea.mjs'
 import { duration, shiftAt } from './evening.mjs'
 const empty = () => ({ x: 0, forward: 0 })
 export function clockText(t) {
@@ -213,9 +213,10 @@ export class Night {
   }
   // Time raises the pace. Fast deliveries introduce new requests sooner.
   get pace() {
-    return 1 - Math.exp(-(this.t + Math.min(120, this.served * 3)) / 340)
+    return Math.max(this.preset?.tempo || 0, 1 - Math.exp(-(this.t + Math.min(120, this.served * 3)) / 340))
   }
   get taps() {
+    if (this.preset) return this.preset.taps
     const experience = Math.max(this.served, Math.floor(this.t / 21))
     return drinks.filter((d) => d.after <= experience || (d.id === 'tea' && this.teaOrdered) || (d.id === 'zero' && this.needZero))
   }
@@ -266,6 +267,7 @@ export class Night {
     } else this.order(g, kind)
   }
   serviceLimit(round = false) {
+    if (this.preset) return this.preset.limit + (round ? 9 : 0)
     if (!this.served) return 58
     const tempo = this.director.tempo(this)
     // Only squeeze the final seconds if the player is still ahead after
@@ -329,6 +331,10 @@ export class Night {
       this.midnight = true
       this.cheerUntil = this.t + 1.55
       this.effect('midnightBell', 1)
+      this.phase = 'finished'
+      this.lastClock = '00:00'
+      // The short scenarios have their own awards. Whole-evening badges take five minutes.
+      if (this.preset && this.preset.seconds < duration) return
       this.medals.add('Do rana')
       // An eks already called counts, even if the fuks hasn't reached the wall yet.
       const owed = this.eks || this.pendingEks
@@ -336,8 +342,6 @@ export class Night {
         this.medals.add('Abstynent')
         if (this.served - this.delegated > this.delegated) this.medals.add('Ja prowadzę')
       } else if (!this.drinks && (this.penalties || this.toasts)) this.medals.add('Trzeźwy jak filister')
-      this.phase = 'finished'
-      this.lastClock = '00:00'
     }
   }
   deadlines(dt) {
@@ -961,9 +965,10 @@ export class Night {
     if (tickFiducit(this, dt)) {
       this.looking = false
       // The room is silent and the player cannot leave the duet to intervene.
-      if (this.kettle.phase === 'heating' || this.kettle.phase === 'ready') {
-        this.kettle.readyAt += dt
-        this.kettle.boilAt += dt
+      for (const k of [this.kettle, this.secondKettle]) {
+        if (k?.phase !== 'heating' && k?.phase !== 'ready') continue
+        k.readyAt += dt
+        k.boilAt += dt
       }
       if (this.leak) {
         this.leak.at += dt
@@ -977,6 +982,7 @@ export class Night {
       return
     }
     tickKettle(this, recipes.tea)
+    if (this.secondKettle) tickKettle(this, secondPot)
     soundCues(this, dt)
     if (this.notice?.until <= this.t) this.notice = null
     if (this.t >= this.splash.until || !this.splash.until) this.splash = { hit: false, until: this.t + 1.28 }
@@ -1016,7 +1022,7 @@ export class Night {
         } else if (rest.type === 'sweep') {
           if (this.clearFloor(rest.obj)) this.note(rest.obj.spill ? 'Droga wolna!' : '+1 czysty kufel', 1.45)
         } else if (rest.type === 'kettleClean') {
-          this.kettle.phase = 'idle'
+          potFor(this, rest.obj).phase = 'idle'
           this.note('Kuchenka czysta', 1)
         } else if (rest.wash) {
           // A sink also lets you recover from two obsolete or partial orders.

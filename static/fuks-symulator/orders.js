@@ -1,4 +1,4 @@
-import { teaHint } from './tea.mjs'
+import { teaHint, secondPot } from './tea.mjs'
 import { recipes, drinks, recipeHint, prepPlan } from './service.mjs'
 import { clamp, stations } from './map.mjs'
 import { icon, iconFile, iconNames } from './icons.mjs'
@@ -130,12 +130,12 @@ function showSinger(n, room) {
 }
 const tickets = new Map()
 const tags = new Map()
-for (const tap of [...drinks, stations.sink, stations.cupboard]) {
+for (const tap of [...drinks, secondPot, stations.sink, stations.cupboard].sort((a, b) => a.x - b.x)) {
   const el = document.createElement('button')
   el.type = 'button'
   el.className = 'tapName'
   const cupboard = tap === stations.cupboard
-  el.dataset.recipe = cupboard ? 'cupboard' : tap.id || 'sink'
+  el.dataset.recipe = tap === secondPot ? 'secondPot' : cupboard ? 'cupboard' : tap.id || 'sink'
   const syrup = tap.id === 'berry'
   if (cupboard) {
     el.innerHTML = icon('shelf') + '+2'
@@ -147,6 +147,7 @@ for (const tap of [...drinks, stations.sink, stations.cupboard]) {
   tags.set(tap, el)
 }
 export function stationFor(button) {
+  if (button.dataset.recipe === 'secondPot') return secondPot
   return recipes[button.dataset.recipe] || stations[button.dataset.recipe]
 }
 // On a short landscape screen the taps stand too close together: only the tap in use shows its picture.
@@ -296,7 +297,7 @@ export function orders(n, room, aim) {
     const step = plan[index]
     words(
       item.steps,
-      remember ? '+100 pkt' : o.kind === 'tea' ? teaHint(n, step.ready) : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
+      remember ? '+100 pkt' : o.kind === 'tea' ? teaHint(n, step.ready, plan.slice(0, index).filter(row => row.order.kind === 'tea' && !row.ready).length) : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
     )
     item.ticket.classList.toggle('needs-juice', !remember && !!d.base && !step.ready && step.hand >= 0)
     item.ticket.classList.toggle('wants-foam', !!o.head || !!o.engraved)
@@ -330,7 +331,9 @@ export function orders(n, room, aim) {
   for (const [tap, el] of tags) {
     const show = atBar && (tap === stations.sink || (tap === stations.cupboard && !n.reserveUsed) || available.includes(tap))
     const syrup = tap.id === 'berry'
-    const pos = show && room.project({ x: tap.x + (syrup ? 0.18 : 0), z: 10.18 }, 1.06)
+    const twin = n.secondKettle && tap.id === 'tea'
+    const pos = show && (twin ? room.project(tap, 1.95)
+      : room.project({ x: tap.x + (syrup ? 0.18 : 0), z: 10.18 }, 1.06))
     const top = innerWidth <= 620 ? 110 : innerHeight <= 500 ? 48 : 68
     const x = pos && (pos.x * innerWidth) / 100
     const aimed = aim?.obj === tap

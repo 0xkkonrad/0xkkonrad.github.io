@@ -71,16 +71,17 @@ function details(n) {
     ['Koniec knajpy', n.clock],
   ])
 }
-import { grades, grade } from './evening.mjs'
+import { grades as standardGrades, grade } from './evening.mjs'
 export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
   const cover = roll.cards[0]
-  const rank = grade(n.score), end = n.phase === 'finished'
+  const grades = n.preset?.grades || standardGrades
+  const rank = grade(n.score, grades), end = n.phase === 'finished'
   const title = end ? (grades[rank - 1]?.title || 'Do poprawki') : 'WASTED'
   const last = n.asked ? ['Pagina', n.sung + '/' + n.asked] : ['Złapane', n.catches]
   ending.innerHTML = `
     <div class="finalSpread">
       <section class="finalScore">
-        <div class="lastCall">${cap}<span>${end ? 'Północ' : 'Piąty kufel'}</span><i></i>${n.clock}</div>
+        <div class="lastCall">${cap}<span>${n.preset?.title || (end ? 'Północ' : 'Piąty kufel')}</span><i></i>${n.clock}</div>
         <h2 class="wasted ${end ? 'verdict' : ''}">${title}</h2>
         <div class="dekle" role="img" aria-label="Dekle ${rank} z 3">${grades.map((_, i) => '<img alt="" class="' + (i < rank ? 'earned' : '') + '" src="./assets/dekiel.svg">').join('')}</div>
         <div class="resultScore">${points(n.score)}</div>
@@ -97,7 +98,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
       <button id="openPrints"><span class="cover"></span><span>${icon}Pocztówki <b>${roll.cards.length}</b></span></button>
     </div>`
   const $ = (s) => ending.querySelector(s)
-  $('#again').onclick = () => play(n.challenge || { seed: n.seed })
+  $('#again').onclick = () => play(n.preset || n.challenge || { seed: n.seed })
   challenge.ending($('#rematch'), n)
   $('#toMenu').onclick = menu
   $('#details').onclick = () => details(n)
@@ -116,7 +117,7 @@ function archive(onError) {
   let db
   function prune(store) {
     const sorted = list()
-    const record = sorted.find((r) => r.best)
+    const record = sorted.find((r) => r.best && !r.preset)
     for (const r of sorted.slice(5)) {
       if (r === record) continue
       rolls.delete(r.id)
@@ -358,9 +359,10 @@ export function postcards(onChange) {
   document.getElementById('hud').append(tag)
   let until = 0
   function notify(n, unlocked) {
-    if (unlocked?.category !== 'Odznaka') return unlocked
-    tag.innerHTML = icon
-    tag.append(unlocked.title)
+    const fresh = challenge.collect(n)
+    if (!fresh.length) return unlocked
+    tag.innerHTML = picture('trophy')
+    tag.append(fresh.at(-1))
     until = n.t + 2.8
     return unlocked
   }
@@ -473,6 +475,10 @@ export function postcards(onChange) {
       if (frame) card.frame = roll.frames.push(frame) - 1
       roll.cards.push(card)
       store.save(roll)
+    },
+    async savedRolls() {
+      await store.ready
+      return store.list()
     },
     async pastEntries() {
       await store.ready

@@ -207,7 +207,7 @@ export function showGuide(dialog, view, ctx) {
     button('Poradnik', () => showGuide(dialog, 'tips', ctx))
     button('Sterowanie', () => showGuide(dialog, 'controls', ctx))
     if (album) button('Pocztówki', () => album()).className = 'pauseAlbum'
-    button('Od nowa', play)
+    button('Od nowa', () => play(night.preset || night.challenge))
     button('Menu', menu)
   } else if (view === 'controls') {
     article.innerHTML = controls(touch)

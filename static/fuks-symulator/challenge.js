@@ -14,12 +14,17 @@ import {
   startDare,
   stepDare,
 } from './challenge.mjs'
+import { icon } from './icons.mjs'
+import { presets, beginPreset } from './presets.mjs'
+import { collection, badgeCount, sections } from './honours.mjs'
 import { guestbookDares } from './guestbook.mjs'
 
 const $ = (id) => document.getElementById(id)
 const dailyKey = 'czarny-konwent.daily.v1'
 let play, box, tag, last, message, began, kept
 let dated = ''
+let temporary = false
+const honours = collection(() => localStorage, () => { temporary = true })
 function stored() {
   try {
     return decodeDare(localStorage.getItem(dailyKey))
@@ -70,6 +75,7 @@ function date(day) {
 const title = (d) => (d.day ? 'Knajpa dnia · ' + date(d.day) : 'Zagraj mój wieczór')
 function dialog(label, html) {
   box?.close()
+  box?.remove()
   const panel = document.createElement('dialog')
   panel.id = 'challengePanel'
   panel.setAttribute('aria-label', label)
@@ -92,7 +98,61 @@ function launch(d) {
   box?.close()
   play(d)
 }
+function badges(fromMenu = true) {
+  dialog('Odznaki · ' + honours.earned.size + ' / ' + badgeCount, '<div id="badgeBook"></div>')
+  const book = $('badgeBook')
+  // Keep the most recent award visible even on a short phone.
+  const earnedRows = new Map(sections.flatMap(([, rows]) => rows.map(row => [row[0], row])))
+  const latest = [...honours.earned].reverse().map(name => earnedRows.get(name))
+  const pages = latest.length ? [['Zdobyte', latest]] : []
+  for (const [title, rows] of sections) {
+    const waiting = rows.filter(([name]) => !honours.earned.has(name))
+    if (waiting.length) pages.push([title, waiting])
+  }
+  book.innerHTML = pages.map(([title, rows]) =>
+    '<h3>' + title + '</h3>' + rows.map(([name, picture, hint]) => {
+      const earned = honours.earned.has(name)
+      return '<div class="badgeRow' + (earned ? ' earned' : '') + '">' + icon(picture) +
+        '<div><b>' + name + '</b><small>' + hint + '</small></div>' +
+        '<span aria-label="' + (earned ? 'Zdobyta' : 'Niezdobyta') + '">' + (earned ? '✓' : '○') + '</span></div>'
+    }).join('')).join('')
+  const back = $('leaveDare')
+  if (fromMenu) {
+    back.textContent = '←'
+    back.onclick = menuDialog
+  }
+  back.focus()
+}
+
+function listPresets() {
+  const panel = $('presetList')
+  if (!panel) return
+  const badgeButton = $('badgeButton')
+  badgeButton.innerHTML = icon('trophy') + ' Odznaki <b>' + honours.earned.size + '/' + badgeCount + '</b>'
+  badgeButton.onclick = () => badges()
+  if (!honours.unlocked) {
+    panel.innerHTML = '<div id="lockedPresets">' + icon('keys') +
+      '<div><b>5 wyzwań</b><small>Dotrwaj do północy z 1000 pkt lub wpisz kod.</small></div></div>'
+  } else {
+    panel.replaceChildren()
+    for (const p of presets) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.dataset.preset = p.id
+      const record = honours.records.get(p.id)
+      const rank = p.targets.filter(x => record >= x).length
+      btn.innerHTML = icon(p.icon) + '<span><b>' + p.title + '</b><small>' + p.hint + '</small></span>' +
+        '<span class="presetTime">' + p.seconds / 60 + ':00<small>' +
+        (rank ? '★'.repeat(rank) + ' ' : '') + (record ? record + ' pkt' : '›') + '</small></span>'
+      btn.onclick = () => launch(p)
+      panel.append(btn)
+    }
+  }
+  if (temporary) $('seedForm').querySelector('p').textContent = 'Brak zapisu. Postępy tylko w tej karcie.'
+}
+
 function menuDialog() {
+  honours.read()
   const d = readDaily()
   dialog(
     'Wyzwania',
@@ -100,22 +160,37 @@ function menuDialog() {
  <button id="dailyDare" class="brass">
    <strong></strong><span></span><i>›</i>
  </button>
+ <section id="presetList" aria-label="Wyzwania"></section>
  <form id="seedForm">
-   <label for="seedCode">Kod z pocztówki</label>
-   <div><input id="seedCode" placeholder="XXXX-XXXX" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
-   <button id="playSeed">Zagraj</button></div>
-   <p role="status">Kod odtwarza wieczór. Link zawiera też wynik.</p>
+   <div><input id="seedCode" placeholder="Kod" aria-label="Kod wieczoru lub odblokowania" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
+   <button id="playSeed" aria-label="Użyj kodu">OK</button></div>
+   <p role="status"></p>
  </form>`,
   )
+  box.classList.add('challengeMenu')
+  const badge = document.createElement('button')
+  badge.id = 'badgeButton'
+  box.querySelector('.dareHead').insertBefore(badge, $('leaveDare'))
+  listPresets()
   const daily = $('dailyDare')
   daily.firstElementChild.textContent = title(d)
   daily.querySelector('span').textContent = target(d)
   daily.onclick = () => launch(d)
   $('seedForm').onsubmit = (e) => {
     e.preventDefault()
-    const seed = readSeed($('seedCode').value)
+    const field = $('seedCode')
+    if (field.value.trim() === '1883') {
+      honours.unlock()
+      field.value = ''
+      field.blur()
+      $('seedForm').querySelector('p').textContent = ''
+      listPresets()
+      $('presetList').firstElementChild.focus()
+      return
+    }
+    const seed = readSeed(field.value)
     if (seed === null) {
-      $('seedForm').querySelector('p').textContent = 'Sprawdź osiem znaków na pocztówce.'
+      $('seedForm').querySelector('p').textContent = 'Sprawdź kod.'
       $('seedCode').focus()
       return
     }
@@ -203,8 +278,12 @@ export const challenge = {
   get open() {
     return !!box?.open
   },
-  setup(begin) {
+  setup(begin, savedRolls) {
     play = begin
+    savedRolls.then(rolls => {
+      honours.restore(rolls)
+      if (box?.open && $('presetList')) listPresets()
+    })
     tag = document.createElement('div')
     tag.id = 'darePace'
     tag.hidden = true
@@ -219,7 +298,26 @@ export const challenge = {
   menu() {
     if (tag) tag.hidden = true
   },
+  collect(n) {
+    if (n.medalCount === n.medals.size && (n.firstServed || !n.served)) return []
+    n.medalCount = n.medals.size
+    n.firstServed = n.served > 0
+    const fresh = honours.award(n.firstServed ? ['Pierwszy kufel', ...n.medals] : n.medals)
+    n.newBadges.push(...fresh)
+    return fresh
+  },
+  record(n) {
+    this.collect(n)
+    const unlocked = honours.unlocked
+    const size = honours.earned.size
+    const previous = honours.finish(n)
+    n.unlockedPresets = !unlocked && honours.unlocked
+    if (honours.earned.size > size) n.newBadges.push(n.preset?.title || 'Zaliczone')
+    return previous
+  },
   start(n, d) {
+    n.newBadges = []
+    if (honours.unlocked && presets.includes(d)) beginPreset(n, d)
     last = -1
     message = dated = ''
     began = dayInWarsaw()
@@ -264,6 +362,14 @@ export const challenge = {
     container.append(btn)
   },
   ending(container, n) {
+    if (!n.challenge && (n.unlockedPresets || n.preset || n.newBadges.length)) {
+      container.hidden = false
+      const button = document.createElement('button')
+      container.replaceChildren(button)
+      button.textContent = n.unlockedPresets ? 'Odblokowano 5 wyzwań ›' : n.preset ? 'Wyzwania ›' : 'Odznaki +' + n.newBadges.length
+      button.onclick = n.unlockedPresets || n.preset ? menuDialog : () => badges(false)
+      return
+    }
     container.hidden = !n.challenge
     if (container.hidden) return
     const result = n.challengeResult?.card

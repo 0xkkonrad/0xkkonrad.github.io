@@ -1,4 +1,4 @@
-import { meetFox, chaseFox, returnTail } from './fox.js'
+import { meetFox, chaseFox, visitFox } from './fox.js'
 import { coughLimit, eksLimit } from './eks.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { foley, quietFoley } from './foley.mjs'
@@ -505,6 +505,7 @@ function play(dare) {
   choirUntil = 0
   night = new Night(fx, dare?.seed)
   challenge.start(night, dare)
+  shownSecond = -1
   album.start(() => room.snapshot(850, true), () => room.develop(850))
   lastReaction = -Infinity
   show('play')
@@ -538,8 +539,10 @@ $('backInside').onclick = goInside
 function useGarden() {
   const obj = garden.aim?.obj
   if (obj === door) goInside()
-  else if (obj === garden.fox) returnTail(garden, night)
-  else if (obj === tripod) {
+  else if (obj === garden.fox) {
+    visitFox(garden, night)
+    album.observe(night)
+  } else if (obj === tripod) {
     night.foxPeek = !night.foxPeek
     garden.peek = night.foxPeek
     aimCamera()
@@ -558,7 +561,7 @@ function walkGarden(dt) {
   const { p, goal } = garden
   if (goal) {
     const gap = distance(p, goal)
-    if (gap < (goal === garden.fox && !garden.borrowedTail ? 0.8 : goal.reach || 0.13)) garden.goal = goal.next || null
+    if (gap < (goal.reach || 0.13)) garden.goal = goal.next || null
     else {
       const step = Math.max(gap, dt * 4.2)
       input.x = (goal.x - p.x) / step
@@ -566,7 +569,7 @@ function walkGarden(dt) {
     }
   }
   stepGarden(garden, night, dt, input)
-  chaseFox(garden, night, dt)
+  chaseFox(garden, dt)
   const speech = $('foxSpeech')
   speech.hidden = !garden.speech
   if (garden.speech) textIfChanged('foxSpeech', garden.speech)
@@ -576,7 +579,7 @@ function walkGarden(dt) {
   gardenSound(muted ? null : audioContext, garden)
   if (goal?.reach && goal === garden.aim?.obj) {
     garden.goal = null
-    useGarden()
+    if (goal !== garden.fox) useGarden()
   }
 }
 function gardenTap(point) {
@@ -584,6 +587,7 @@ function gardenTap(point) {
     if (!visibleFixture(garden.p, obj)) continue
     const pos = room.project(obj, ground(obj.z) + obj.y)
     if (pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52) {
+      if (obj === garden.fox && garden.aim?.obj === obj) return useGarden()
       garden.goal = gardenRoute(garden.p, obj)
       return
     }
@@ -624,8 +628,8 @@ modal.oncancel = (e) => {
   resume()
 }
 function finish() {
-  const previous = best
-  if (night.score > best) {
+  const previous = challenge.record(night) ?? best
+  if (!night.preset && night.score > best) {
     best = night.score
     remember('knajpa.five.best', best)
   }
@@ -673,7 +677,7 @@ function hint(aim) {
   }
   if (n.prep) return 'Otwieranie'
   if (aim?.type === 'tap' && n.leak?.tap === aim.obj) return touch() ? '' : use + 'Zakręć kran'
-  if (aim?.type === 'tap' && aim.obj.id === 'tea') return touch() ? '' : use + kettleAction(n)
+  if (aim?.type === 'tap' && aim.obj.id === 'tea') return touch() ? '' : use + kettleAction(n, aim.obj)
   if (aim?.type === 'sweep') return hold + (aim.obj.spill ? 'Wytrzyj kałużę' : 'Zamieć szkło')
   if (aim?.type === 'book')
     return use + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
@@ -869,15 +873,16 @@ function gauge(shot) {
 function serviceClock(n) {
   const phase = shifts[n.shift]
   const remaining = Math.max(0, Math.ceil(duration - n.elapsed))
-  textIfChanged('shiftName', n.lastOrders ? 'Finał' : phase.label)
+  textIfChanged('shiftName', n.lastOrders ? 'Finał' : n.preset?.title || phase.label)
   if (shownSecond !== remaining) {
-    $('nightTimeline').style.setProperty('--remaining', remaining / duration)
+    $('nightTimeline').style.setProperty('--remaining', remaining / (n.preset?.seconds || duration))
+    $('nightTimeline').classList.toggle('shortNight', !!n.preset && n.preset.seconds < duration)
     shownSecond = remaining
   }
   const signal = $('serviceSignal')
   const midnight = n.phase === 'finished'
   const countdown = remaining > 0 && remaining <= 10
-  const minute = remaining <= 60 && remaining > 57
+  const minute = n.preset?.seconds !== 60 && remaining <= 60 && remaining > 57
   const announceShift = n.shift > 0 && n.elapsed < phase.at + 3.6
   signal.hidden = n.phase !== 'play' && !midnight || !midnight && !countdown && !minute && !announceShift
   if (signal.hidden) return
@@ -895,9 +900,10 @@ function hud(aim = night.aim) {
   const left = clockLeft(n.elapsed)
   if (time.textContent !== left) time.textContent = left
   time.classList.toggle('lastOrders', n.lastOrders)
-  const rank = grade(n.score)
+  const scale = n.preset?.grades || grades
+  const rank = grade(n.score, scale)
   textIfChanged('livePoints', n.score + ' pkt')
-  textIfChanged('scoreGoal', rank < grades.length ? ' / ' + grades[rank].points : ' ★★★')
+  textIfChanged('scoreGoal', rank < scale.length ? ' / ' + scale[rank].points : ' ★★★')
   textIfChanged('toastBonus', n.toastBonus === 2 ? '×2 · ' + Math.ceil(n.toastBonusUntil - n.t) + ' s' : '')
   toastHud(n)
   document.body.classList.toggle('inMirror', !!n.looking)
@@ -991,7 +997,7 @@ function hud(aim = night.aim) {
   orders(n, room, aim)
   call(n, room, summoned)
   rituals(n, touch(), aim)
-  mentor(inRitual() ? null : n, touch(), aim)
+  mentor(inRitual() || n.preset ? null : n, touch(), aim)
 }
 
 const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
@@ -1799,5 +1805,5 @@ try {
   problem('Gra wymaga przeglądarki z obsługą WebGL 2.')
 }
 menu()
-if (room) challenge.setup(play)
+if (room) challenge.setup(play, album.savedRolls())
 requestAnimationFrame(frame)

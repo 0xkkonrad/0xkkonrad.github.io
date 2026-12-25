@@ -25,7 +25,7 @@ export function veteran() {
   leniency.spills = 0
 }
 
-export const open = (n, what) => (plain ? n.served >= (before[what] || 0) : n.director.rung > rung[what])
+export const open = (n, what) => (plain && !n.preset ? n.served >= (before[what] || 0) : n.director.rung > rung[what])
 
 // One mug handed over by the fuks. `slack` is the director's own reading of
 // it: how much of the guest's clock was left, plus timing. A mug that only
@@ -52,7 +52,7 @@ export function slip(d) {
 export const leniency = { spills: 1 }
 
 export function warned(n, reason) {
-  if (n.warnings >= leniency.spills) return false
+  if (n.preset?.id === 'major' || n.warnings >= leniency.spills) return false
   n.warnings++
   n.say(n.people[0], 'Fuksie, uważaj! Następnym razem eks!', 3.6)
   n.note(reason + '  ·  Ostrzeżenie', 3, 3)

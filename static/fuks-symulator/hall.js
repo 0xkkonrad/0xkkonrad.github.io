@@ -1,5 +1,6 @@
 import { shield } from './shield.js'
 import { rows, guests, clamp, stations } from './map.mjs'
+import { potFor, secondPot } from './tea.mjs'
 import { drinks } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import {
@@ -644,7 +645,7 @@ function packagedDrink(tap, id) {
     )
   }
 }
-function kettleModel(tap) {
+function kettleModel(tap, station) {
   box(tap, 0x263936, 0,.048,0,.68,.095,.57)
   cyl(tap, 0x543b32,0,.105,0,.255,.255,.045,18)
   const pot = group(tap)
@@ -664,8 +665,10 @@ function kettleModel(tap) {
   bake(mess)
   bake(tap)
   return (n,reduced) => {
-    const phase = n.kettle.phase
-    steam.visible = phase === 'ready' || phase === 'heating' && n.kettle.readyAt - n.t < 4
+    const pot = potFor(n, station)
+    if (!pot) return
+    const phase = pot.phase
+    steam.visible = phase === 'ready' || phase === 'heating' && pot.readyAt - n.t < 4
     steam.position.y = .54 + (reduced ? 0 : .045*Math.sin(n.t*7))
     steam.scale.setScalar(phase === 'ready' ? 1.4 : .8)
     mess.visible = phase === 'dirty'
@@ -679,12 +682,12 @@ function counter(g, lights) {
   box(g, oak, 0.36, 1.054, -2.92, 6.72, 0.037, 1.286)
   for (let i = 0; i < 9; i++) box(g, oak, (i - 3.5) * 0.72, 0.504, -2.268, 0.607, 0.72, 0.036)
   candle(g, -2.85, 1.075, -3.28, 0.37, lights)
-  return drinks.map((d) => {
+  return [...drinks, secondPot].map((d) => {
     const tap = group(g, -d.x, 1.074, -2.847)
     const handle = group(tap, 0, 0.63, 0.184)
     let animate
     if (d.id === 'tea') {
-      animate = kettleModel(tap)
+      animate = kettleModel(tap, d)
     } else if (d.id === 'zero') {
       animate = packagedDrink(tap, d.id)
     } else {
@@ -716,7 +719,7 @@ function counter(g, lights) {
     const flow = group(tap)
     cyl(flow, d.color, 0.32, 0.252, 0.238, 0.024, 0.024, 0.522)
     bake(flow)
-    return { root: tap, handle, flow, id: d.id, animate }
+    return { root: tap, handle, flow, id: d.id, station: d, animate }
   })
 }
 
