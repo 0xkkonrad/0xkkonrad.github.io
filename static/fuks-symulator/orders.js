@@ -55,9 +55,10 @@ function showGuestStates(n, room) {
   nap.hidden = !sofa || (sofa.y * innerHeight) / 100 < safeTop()
   if (!nap.hidden) at(nap, sofa)
   const f = n.helper
-  const speech = f.until > n.t && !n.charge && !n.cantus && !n.eks && n.pouring < 0 && !(n.people[n.lastCall]?.until > n.t)
+  const speech = !n.lesson && f.until > n.t && !n.charge && !n.cantus && !n.eks && n.pouring < 0 &&
+    $('serviceSignal').hidden && (f.job?.helpUntil > n.t || !(n.people[n.lastCall]?.until > n.t))
   const pos = speech && room.project(f, 2.15)
-  runner.hidden = !pos || pos.y < 30 || pos.y > 77
+  runner.hidden = !pos || pos.y < 30 || pos.y > 77 || pos.y * innerHeight / 100 < safeTop() + 74
   if (!runner.hidden) {
     words(runner, f.words)
     at(runner, { x: clamp(pos.x, 18, 82), y: pos.y })
@@ -248,6 +249,7 @@ export function orders(n, room, aim) {
     }
   }
   const waiting = n.waiting
+  const assigned = n.helper.job?.g
   const plan = prepPlan(n, waiting)
   for (const [index, g] of waiting.entries()) {
     const o = g.order,
@@ -289,16 +291,24 @@ export function orders(n, room, aim) {
       const face = approaching ? '<span class="face" style="background-position:' + faceAt(g) + '"></span>' : ''
       item.badge.innerHTML = face + (remember ? '<strong>?</strong>' : cup(d))
     }
-    const heading = headingTo(n, g)
+    const claimed = assigned === g
+    const cover = claimed && n.helper.job.helpUntil > n.t
+    const heading = headingTo(n, cover ? n.helper : g)
     if (item.heading !== heading) {
       item.heading = heading
       item.arrow.style.transform = 'rotate(' + heading + 'deg)'
     }
     const step = plan[index]
-    words(
-      item.steps,
-      remember ? '+100 pkt' : o.kind === 'tea' ? teaHint(n, step.ready, plan.slice(0, index).filter(row => row.order.kind === 'tea' && !row.ready).length) : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
-    )
+    item.ticket.classList.toggle('runner', claimed || n.helper.split?.g === g)
+    item.ticket.classList.toggle('cover', cover)
+    let instruction
+    if (claimed) instruction = cover ? 'Przejmij!' : 'W drodze'
+    else if (remember) instruction = '+100 pkt'
+    else if (o.kind === 'tea') {
+      const earlier = plan.slice(0, index).filter(row => row.order.kind === 'tea' && !row.ready)
+      instruction = teaHint(n, step.ready, earlier.length)
+    } else instruction = recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : '')
+    words(item.steps, instruction)
     item.ticket.classList.toggle('needs-juice', !remember && !!d.base && !step.ready && step.hand >= 0)
     item.ticket.classList.toggle('wants-foam', !!o.head || !!o.engraved)
     item.ticket.classList.toggle('engraved', !!o.engraved)
@@ -313,7 +323,7 @@ export function orders(n, room, aim) {
     // The seal lives with the bubbles, even while the guest is speaking
     // or selected. Don't float a contradictory regular beer above his head.
     badge.hidden =
-      o.soberOnly ||
+      claimed || o.soberOnly ||
       !!n.eks ||
       !point ||
       (point.y * innerHeight) / 100 < safeTop() + pillHeight() ||
@@ -329,7 +339,9 @@ export function orders(n, room, aim) {
   if (atBar) reach ??= measure()
   const row = []
   for (const [tap, el] of tags) {
-    const show = atBar && (tap === stations.sink || (tap === stations.cupboard && !n.reserveUsed) || available.includes(tap))
+    const show = atBar && (n.lesson
+      ? (n.lessonAction === 'tap' || n.lesson.demo) && available.includes(tap)
+      : tap === stations.sink || (tap === stations.cupboard && !n.reserveUsed) || available.includes(tap))
     const syrup = tap.id === 'berry'
     const twin = n.secondKettle && tap.id === 'tea'
     const pos = show && (twin ? room.project(tap, 1.95)
@@ -367,7 +379,7 @@ export function orders(n, room, aim) {
 export function call(n, room, summoned = false) {
   const el = $('call'),
     g = n.people[n.lastCall]
-  if ((n.eks && !summoned) || !g || g.until <= n.t || n.phase !== 'play') {
+  if ((n.eks && !summoned) || !g || g.until <= n.t || n.phase !== 'play' || !runner.hidden || !$('serviceSignal').hidden) {
     el.hidden = true
     return
   }

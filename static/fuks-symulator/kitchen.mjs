@@ -179,9 +179,9 @@ function commitPour(n, shot, corrected) {
   }
   if (!syrup && syrupStep(n)?.hand === i) n.note('Dolej sok · różowy kran', 1.65)
   else if (m.head) n.note('★ ' + foamNames[m.head] + '!', 1.2)
-  else if (corrected || syrup) n.note('✓ ' + recipes[m.kind].label, 1)
+  else if (!n.lesson && (corrected || syrup)) n.note('✓ ' + recipes[m.kind].label, 1)
   n.effect('toast', 0.32)
-  if (!corrected) springTap(n, m)
+  if (!corrected && !n.lesson) springTap(n, m)
 }
 export function filling(n, dt) {
   tickLeak(n)

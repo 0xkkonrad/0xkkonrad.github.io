@@ -488,3 +488,70 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
     padding: 0.55em 0.4em;
   }
 }
+
+.startOptions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3cqw;
+  margin-bottom: 0.45em;
+}
+#home .startOptions #play {
+  grid-column: auto;
+  gap: 0.35em;
+  margin: 0;
+  padding-inline: 0.52em;
+}
+#home #tutorial {
+  justify-content: center;
+  font-size: clamp(14px, 5cqw, 36px);
+  color: var(--gold);
+  border-block: 1px solid #d6aa6375;
+}
+#home #tutorial:hover, #home #tutorial:focus-visible {
+  border-color: var(--gold);
+}
+@media (max-aspect-ratio: 1/1), (max-height: 540px) {
+  #home #tutorial { min-width: 37cqw; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #home .startOptions #play { font-size: clamp(15px, 6cqw, 26px); }
+  #home #tutorial { font-size: clamp(12px, 5cqw, 21px); }
+}
+.practice :is(#pocket, #chain, #centreHint, #run, .ticket > b) { display: none; }
+#skipLesson {
+  position: absolute;
+  top: max(4px, env(safe-area-inset-top));
+  left: max(5px, env(safe-area-inset-left));
+  z-index: 3;
+  background: var(--ink);
+  color: var(--gold);
+  font-size: clamp(15px, 1.2vw, 24px);
+  min-height: 44px;
+  padding-inline: 0.64em;
+  gap: 0.25em;
+}
+#skipLesson svg { width: .86em; }
+#lessonCue {
+  position: absolute;
+  z-index: 2;
+  top: max(54px, calc(var(--ticket-bottom, 0px) + 10px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: min(94%, 28em);
+  padding: 0.52em 0.92em;
+  background: var(--ink);
+  border-block: 1px solid var(--gold);
+  font-size: clamp(15px, 1.6vw, 26px);
+  text-align: center;
+}
+#lessonCue span { color: var(--gold); }
+#lessonCue strong { font-weight: 600; }
+@media (max-height: 500px) {
+  #lessonCue { font-size: 14px; padding-block: 0.25em; }
+}

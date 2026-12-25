@@ -83,7 +83,12 @@ const tips = [
     'Zmywanie',
     'Osiem kufli na całą salę',
     'Każda błękitna kreska to pusty kufel w ręce. Zlew mieści cztery naraz. Możesz je też oddać drugiemu fuksowi.',
-    'Jak nie masz pustych, weźmie pełny i sam go zaniesie.',
+  ],
+  [
+    'Duet',
+    'Po jednym na głowę',
+    'Nalej dwa zamówione napoje. Portret fuksa pokaże, który chce zanieść. Wybierz „Przekaż”. Dwa podania w odstępie do 5 s dają +150 pkt.',
+    'Wołają go na eks? Przejmij kufel i zanieś go za +100 pkt. Gdy chwieje mu się taca, zdejmij z niej jeden pusty kufel.',
   ],
   [
     'Bąbelki',
@@ -202,7 +207,8 @@ export function showGuide(dialog, view, ctx) {
     view === 'pause' ? resume() : back()
   }
   if (view === 'pause') {
-    article.innerHTML = `<span>Godzina<b>${night.clock}</b></span><span>Podano<b>${night.served}</b></span><span>Punkty<b>${night.score}</b></span>`
+    if (night.lesson) dialog.querySelector('h2').textContent = 'Samouczek'
+    else article.innerHTML = `<span>Godzina<b>${night.clock}</b></span><span>Podano<b>${night.served}</b></span><span>Punkty<b>${night.score}</b></span>`
     button('Wznów', resume)
     button('Poradnik', () => showGuide(dialog, 'tips', ctx))
     button('Sterowanie', () => showGuide(dialog, 'controls', ctx))

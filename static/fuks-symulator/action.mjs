@@ -34,6 +34,7 @@ export function actionFor(n, aim = n.aim) {
   }
   if (type === 'empty') return press('Zbierz')
   if (type === 'book') return press(n.cantus?.misplaced && !n.cantus.consulted ? 'Poproś' : 'Otwórz')
+  if (type === 'helper' && n.helper.job) return press(n.helper.job.m ? 'Przejmij' : 'Pomóż')
   if (type === 'helper')
     return n.dirty || n.waiting.some((g) => drinkHand(n.hands, g.order, true) >= 0) ? press('Przekaż') : null
   if (type === 'person') {

@@ -318,18 +318,19 @@ export function createScene(canvas) {
     dust.visible = budget > 320000
     dust.position.y = 0.095 * Math.sin(time * 0.45) * sway
     dust.rotation.y = time * 0.009 * sway
+    const demo = state?.lesson?.demo
     const tapsOpen = state?.taps
     for (const tap of taps) {
       tap.root.visible = !!tapsOpen?.includes(tap.station)
       const stuck = state?.leak?.tap.id === tap.id && state.t - state.leak.at > 0.16
-      tap.flow.visible = stuck || (state?.pouring >= 0 && !state.pourFix?.high && state.tapKind === tap.id)
+      tap.flow.visible = (demo && tap.id === 'light') || stuck || (state?.pouring >= 0 && !state.pourFix?.high && state.tapKind === tap.id)
       tap.handle.rotation.x = tap.flow.visible ? 0.8 : 0
     }
-    atTap.root.visible = state?.pouring >= 0
+    atTap.root.visible = !!demo || state?.pouring >= 0
     if (atTap.root.visible) {
-      atTap.root.position.x = state.spout.x - 0.32
+      atTap.root.position.x = (demo ? 0 : state.spout.x) - 0.32
       atTap.root.scale.x = -1
-      atTap.fill(state.pourTiming?.preview || state.hands[state.pouring], PI, -1)
+      atTap.fill(demo || state.pourTiming?.preview || state.hands[state.pouring], PI, -1)
     }
     let used = 0
     if (state) for (const item of state.loose) showMug(item, used++)
@@ -497,7 +498,7 @@ export function createScene(canvas) {
     for (const e of n.empties) if (!e.slide) test(e, 1.08, r * 0.55)
     for (const e of n.shards) test(e, 0.11, r * 0.79)
     for (const e of n.puddles) test(e, 0.11, r * 0.79)
-    if (n.hands.some(Boolean) || n.dirty || n.waterOffered || n.toastTarget === n.helper) test(n.helper, 1.24, r * 0.85)
+    if (n.hands.some(Boolean) || n.dirty || n.helper.job?.helpUntil > n.t || n.waterOffered || n.toastTarget === n.helper) test(n.helper, 1.24, r * 0.85)
     for (const item of n.loose) test(item, item.y + 0.18, r * 0.56)
     return selected
   }

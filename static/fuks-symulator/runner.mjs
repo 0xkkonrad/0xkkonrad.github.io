@@ -1,6 +1,7 @@
-import { angle, aisleClear, distance, stopRadius } from './map.mjs'
+import { acrossWall, angle, aisleClear, distance, stopRadius } from './map.mjs'
 import { inviteToast } from './sobriety.mjs'
-import { pick } from './service.mjs'
+import { canCarry, pick, prepPlan } from './service.mjs'
+import { begin } from './route.mjs'
 
 const tour = [
   [-2.47, -3.04],
@@ -30,6 +31,7 @@ function needsHelp(n) {
 
 export function startWash(n, count, engraved = false) {
   const f = n.helper
+  f.split = null
   f.job = { dirty: count, route: 0 }
   if (engraved) n.personalMug = f.job
   f.nextWash = n.t + 36
@@ -104,8 +106,108 @@ function blockedStep(n, target, dx, dz) {
   return true
 }
 
+// A proposal never takes a mug. Keep the two tickets stable as the player
+// moves, and invalidate them when a glass or an order changes.
+function propose(n) {
+  const f = n.helper
+  if (f.job || f.eks || n.eks || n.pouring >= 0 || n.charge) return null
+  if (!n.hands.every(m => m && m.fill >= 0.66 && m.foam <= 0.19)) return null
+  const old = f.split
+  if (old && old.g.order === old.order && old.partner.order === old.other &&
+      n.hands[old.hand] === old.m && n.hands[1 - old.hand] === old.second) return old
+  const guests = n.waiting
+  const plan = prepPlan(n, guests)
+  const pair = guests.filter((g, i) => plan[i].ready)
+  if (pair.length !== 2) return null
+  const [g, partner] = pair.sort((a, b) => distance(n.p, b) - distance(n.p, a))
+  const hand = plan[guests.indexOf(g)].hand
+  quip(n, ['Daj jeden, pobiegnę!'])
+  return { g, partner, order: g.order, other: partner.order, hand, m: n.hands[hand], second: n.hands[1 - hand] }
+}
+
+export function handOff(n, g, hand) {
+  const f = n.helper
+  const split = f.split
+  const m = n.hands[hand]
+  f.job = { g, m }
+  if (split) {
+    f.pair = { ours: split.other, his: split.order }
+    f.split = null
+  }
+  n.hands[hand] = null
+  n.gestures[hand] = { kind: 'pass', at: n.t }
+  if (!n.lesson && n.delegated && n.t >= (f.nextCall ?? 75) && !n.eks && !n.cantus) {
+    f.nextCall = n.t + 85
+    f.job.helpUntil = n.t + 5
+    f.words = 'Wołają mnie na eks! Przejmiesz?'
+    f.until = f.job.helpUntil
+    n.effect('knock', 0.72, f)
+  } else quip(n, [split ? 'Ty tam, ja tu!' : 'Zaniosę!'])
+}
+
+export function helpRunner(n) {
+  const f = n.helper, job = f.job
+  if (!(job?.helpUntil > n.t)) return
+  if (job.m && canCarry(n.hands, job.m.kind)) {
+    n.hands[n.hands.indexOf(null)] = job.m
+    job.g.order.cover = true
+    f.pair = null
+    if (f.z > 5.2) f.away = true
+    f.job = { wall: true, route: 0 }
+    quip(n, ['Dzięki! Zaraz wracam!'])
+  } else if (job.dirty > 1 && n.freeReturns) {
+    job.dirty--
+    n.dirty++
+    job.helpUntil = 0
+    f.rushUntil = n.t + 4
+    quip(n, ['Uff, dzięki!'])
+  }
+}
+
+// Match actual orders, never a later refill for the same guest.
+export function teamBonus(n, order, byHelper) {
+  const f = n.helper, pair = f.pair
+  if (!byHelper && order.cover) return 100
+  if (!pair || order !== (byHelper ? pair.his : pair.ours)) return 0
+  if (!pair.until) {
+    pair.until = n.t + 5
+    return 0
+  }
+  f.pair = null
+  return n.t <= pair.until ? 150 : 0
+}
+
+// Use the same walkable floor as tap-to-move for trips off the circuit.
+// Re-plan a moving rendezvous only when the player has actually moved.
+function shortcut(n) {
+  const f = n.helper, g = f.job?.g
+  if (g && !f.away && !f.pair && f.z < 5.2) return
+  const lane = (g?.x ?? f.x) < 0 ? -2.47 : 2.47
+  const goal = f.split ? n.p : g ? { x: g.id === 1 ? 0 : lane, z: Math.max(-3.04, g.z) }
+    : f.away ? { x: lane, z: f.z > 0 ? 4.52 : -3.04 } : null
+  if (!goal) return
+  const task = f.split || g || 'return'
+  if (f.path?.task !== task || (n.t >= f.path.review && distance(goal, f.path) > 0.85)) {
+    const from = { ...n, p: f }
+    // When both aisles are blocked, walk up to the obstruction. The
+    // normal stride check below stops him and starts sweeping.
+    const trip = begin(from, goal) || begin({ ...from, shards: [], puddles: [], block: null }, goal)
+    f.path = {
+      task, x: goal.x, z: goal.z, review: n.t + 0.4,
+      points: trip ? trip.path.slice(1).map(p => [p.x, p.z]) : [],
+    }
+    f.away = !!trip
+    f.leg = lane < 0 ? 0 : 2
+  }
+  if (f.path.points.length) return f.path.points[0]
+  f.path = null
+  f.away = false
+}
+
 export function runHelper(n, dt) {
   const f = n.helper
+  if (f.pair?.until < n.t) f.pair = null
+  f.split = propose(n)
   if (n.t < f.stumbleUntil) {
     f.speed = 0
     return
@@ -115,7 +217,7 @@ export function runHelper(n, dt) {
     f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
     return
   }
-  if (n.waterOffered && !f.job && !f.eks && distance(n.p, f) < 3.2) {
+  if (n.waterOffered && !f.job && !f.split && !f.eks && distance(n.p, f) < 3.2) {
     f.speed = 0
     f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
     return
@@ -128,10 +230,20 @@ export function runHelper(n, dt) {
     }
     f.sweep = null
   }
-  collectOnRoute(n)
+  if (!f.split && !n.lesson) collectOnRoute(n)
   const job = f.job
+  if ((job?.helpUntil > n.t && job.m) || (f.split && distance(f, n.p) < 1.28 && !acrossWall(f, n.p))) {
+    f.speed = 0
+    f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
+    return
+  }
+  if (job?.dirty > 1 && job.helpUntil == null && n.t > 40 && !job.returning) {
+    job.helpUntil = n.t + 5
+    f.words = 'Łap jeden, bo upuszczę!'
+    f.until = job.helpUntil
+  }
   // Walk the rectangular circuit in the two free aisles, stopping beside a customer.
-  if (job?.g && distance(f, job.g) < (job.g.z < -3 ? 3.32 : 2.96)) {
+  if (job?.g && !acrossWall(f, job.g) && distance(f, job.g) < (job.g.z < -3 ? 3.32 : 2.96)) {
     f.job = null
     if (!n.serve(job.g, job.m, true)) startWash(n, 1, job.m.engraved)
     else if (f.leadAt !== n.t) quip(n, ['Ty następny, ja łapię oddech!', 'Do usług! Kto następny?', 'W duecie raźniej!'])
@@ -152,8 +264,9 @@ export function runHelper(n, dt) {
     f.job = null
     return
   }
+  const stepTo = shortcut(n)
   const errand = f.job?.dirty || f.job?.wall || f.job?.returning ? f.job : null
-  if (errand && !errand.points) {
+  if (!stepTo && errand && !errand.points) {
     const lane = f.x < 0 ? -2.07 : 2.07
     errand.points = errand.dirty
       ? [
@@ -177,15 +290,24 @@ export function runHelper(n, dt) {
     }
     f.leg = errand.wall ? (lane < 0 ? 1 : 2) : lane < 0 ? 0 : 3
   }
-  const target = errand ? errand.staging || errand.points[errand.route] : tour[f.leg]
+  const target = stepTo || (errand ? errand.staging || errand.points[errand.route] : tour[f.leg])
   if (f.detour && f.detour.target !== target) f.detour = null
   const [x, z] = f.detour?.points[0] || target,
     dx = x - f.x,
     dz = z - f.z
   const length = Math.hypot(dx, dz),
-    speed = errand || job || f.rushUntil > n.t ? 3.7 : 1.28,
+    speed = job?.dirty && job.helpUntil > n.t ? 1.15 : stepTo || errand || job || f.rushUntil > n.t ? 3.7 : 1.28,
     step = Math.min(length, dt * speed)
   f.speed = speed
+  // Let a walking player slip past. A stationary player at the sink
+  // must not pin the runner there after giving him the tray.
+  if (job && distance(n.p, f) < 1.25 && (n.p.x - f.x) * dx + (n.p.z - f.z) * dz > 0) {
+    if (n.p.vx * dx + n.p.vz * dz < -length) f.yieldUntil = n.t + 0.65
+    if (n.t < f.yieldUntil) {
+      f.speed = 0
+      return
+    }
+  }
   const walker = n.roamer
   if (walker && distance(f, walker) < 0.9 && (walker.x - f.x) * dx + (walker.z - f.z) * dz > 0) {
     f.speed = 0
@@ -194,6 +316,10 @@ export function runHelper(n, dt) {
   if (length < 0.035) {
     if (f.detour?.points.length) {
       f.detour.points.shift()
+      return
+    }
+    if (stepTo) {
+      f.path.points.shift()
       return
     }
     if (errand?.staging) {

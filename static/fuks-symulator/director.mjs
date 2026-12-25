@@ -442,7 +442,7 @@ export class Director {
       n.next = Math.max(n.next, n.t + 1.7)
       return
     }
-    if (!n.helper.job && !n.helper.eks && n.t - this.helperAt > 65 && room && !n.block && n.served > 4) {
+    if (!n.helper.job && !n.helper.split && !n.helper.away && !n.helper.eks && n.t - this.helperAt > 65 && room && !n.block && n.served > 4) {
       if (this.heat > 0.49 && n.clean > 1) {
         this.helperAt = n.t
         n.helper.rushUntil = n.t + 6

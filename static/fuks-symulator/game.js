@@ -20,6 +20,7 @@ import { songSeconds } from './fiducit.mjs'
 import { prepareVoices, singVoices } from './duet-sound.js'
 import { createScene } from './scene.js'
 import { dashCooldown } from './physics.mjs'
+import { startLesson, lessonCue } from './lesson.mjs'
 import { Night } from './night.mjs'
 import { acrossWall, clamp, angle, distance, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
@@ -474,6 +475,9 @@ function show(next) {
   $('record').hidden = mode !== 'menu' || !best
   $('record').textContent = 'Rekord  ·  ' + points(best)
   $('hud').hidden = mode !== 'play'
+  const practice = !!night?.lesson
+  $('hud').classList.toggle('practice', practice)
+  $('skipLesson').hidden = $('lessonCue').hidden = !practice
   $('pause').hidden = mode !== 'play'
   ending.hidden = mode !== 'lost' && mode !== 'finished'
   opening = eventCard = null
@@ -492,7 +496,7 @@ function menu() {
 let midnightBeat = 0
 let accumulated = 0
 let replyCard
-function play(dare) {
+function play(dare, practice = false) {
   // Menu click handlers can pass a DOM event.
   if (!Number.isInteger(dare?.seed)) dare = undefined
   accumulated = 0
@@ -503,7 +507,10 @@ function play(dare) {
   storageSolved()
   spatialSound()
   choirUntil = 0
+  const leavingLesson = !!night?.lesson
   night = new Night(fx, dare?.seed)
+  if (practice === true) startLesson(night)
+  if (leavingLesson) night.skipAdvice = true
   challenge.start(night, dare)
   shownSecond = -1
   album.start(() => room.snapshot(850, true), () => room.develop(850))
@@ -605,7 +612,7 @@ function pause() {
       if (vibration) navigator.vibrate(12)
     },
   }
-  showGuide(modal, mode === 'play' ? 'pause' : 'controls', { resume, play, menu, night, haptics, album: gallery, touch: touch() })
+  showGuide(modal, mode === 'play' ? 'pause' : 'controls', { resume, play: night?.lesson ? tutorial : play, menu, night, haptics, album: gallery, touch: touch() })
   mix()
 }
 function resume() {
@@ -617,6 +624,9 @@ function resume() {
   mix()
 }
 $('pause').onclick = $('rules').onclick = pause
+const tutorial = () => play(undefined, true)
+$('tutorial').onclick = tutorial
+$('skipLesson').onclick = () => play()
 $('play').onclick = play
 $('album').onclick = gallery
 $('tips').onclick = () => {
@@ -702,7 +712,10 @@ function hint(aim) {
   if (aim?.type === 'rapier') return use + 'Rapier'
   if (aim?.type === 'piano') return use + 'Fortepian'
   if (aim?.type === 'loose') return use + 'Podnieś'
-  if (aim?.type === 'helper') return use + (n.dirty ? 'Przekaż brudne kufle' : 'Przekaż kufel')
+  if (aim?.type === 'helper') {
+    const act = actionFor(n, aim)
+    return touch() || !act ? '' : use + act.verb
+  }
   if (aim?.type === 'tap' && aim.obj.id === 'berry') return syrupHint(n, holdKey)
   if (!full && !n.clean && !n.hands.some(Boolean)) {
     if (n.dirty) return 'Zlew po prawej'
@@ -896,7 +909,18 @@ function serviceClock(n) {
 
 function hud(aim = night.aim) {
   const n = night
-  serviceClock(n)
+  if (n.lesson) {
+    const [words, goal] = lessonCue(n, touch())
+    const cue = $('lessonCue')
+    const label = cue.querySelector('strong')
+    if (label.textContent !== words) label.textContent = words
+    const arrow = cue.querySelector('span')
+    arrow.hidden = !goal || aim?.obj === goal
+    if (!arrow.hidden) {
+      const turn = Math.atan2(goal.x - n.p.x, n.p.z - goal.z) + n.p.orbit
+      arrow.style.transform = 'rotate(' + (turn - Math.PI / 2) + 'rad)'
+    }
+  } else serviceClock(n)
   const left = clockLeft(n.elapsed)
   if (time.textContent !== left) time.textContent = left
   time.classList.toggle('lastOrders', n.lastOrders)
@@ -985,7 +1009,7 @@ function hud(aim = night.aim) {
     const ready = String(Math.abs(shot.error) <= shot.width)
     if (meter.dataset.ready !== ready) meter.dataset.ready = ready
   }
-  const tip = hint(aim)
+  const tip = n.lesson ? '' : hint(aim)
   showHint(tip)
   if (touch()) touchPad(n, aim)
   const notice = n.notice
@@ -997,7 +1021,7 @@ function hud(aim = night.aim) {
   orders(n, room, aim)
   call(n, room, summoned)
   rituals(n, touch(), aim)
-  mentor(inRitual() || n.preset ? null : n, touch(), aim)
+  mentor(inRitual() || n.lesson || n.skipAdvice || n.preset ? null : n, touch(), aim)
 }
 
 const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
@@ -1637,7 +1661,7 @@ function simulate(dt, input) {
     night.tick(step, trip ? pilot(input || { x: 0, forward: 0 }, step) : input)
     accumulated -= step
     if (input) dash = input.dash = false
-    const reply = challenge.tick(night)
+    const reply = !night.lesson && challenge.tick(night)
     if (reply) replyCard = reply
     if (!previousRitual && inRitual()) {
       resetInput()
@@ -1736,6 +1760,10 @@ function frame(now) {
       if ((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus) pace = 0.52
       advance(dt * pace)
     }
+    if (night.lesson?.start <= night.t) {
+      play()
+      return
+    }
     if (night.phase === 'play' && pace < 1) {
       night.unscaled += Math.max(0, dt * (1 - pace))
       night.closingTime()
@@ -1752,7 +1780,7 @@ function frame(now) {
       album.reply(replyCard)
       replyCard = null
     }
-    album.observe(night)
+    if (!night.lesson) album.observe(night)
     const blur = reduced ? 0 : [0, 0.15, 0.22, 2.4, 4.2][night.impairment]
     // Step the room back behind a summons, the open songbook and the lyric question.
     const aside = summoned || (night.cantus?.open && !night.eks) || choosingVerse() || inRitual()
@@ -1790,16 +1818,16 @@ try {
   })
   canvas.addEventListener('webglcontextlost', () => {
     if (active()) pause()
-    $('play').disabled = true
+    $('tutorial').disabled = $('play').disabled = true
     problem('Przywracanie obrazu…')
   })
   canvas.addEventListener('webglcontextrestored', () => {
     room.frame(0, garden || night)
-    $('play').disabled = false
+    $('tutorial').disabled = $('play').disabled = false
     $('problem').hidden = true
   })
   room.frame(0, null)
-  $('play').disabled = false
+  $('tutorial').disabled = $('play').disabled = false
 } catch (err) {
   console.error(err)
   problem('Gra wymaga przeglądarki z obsługą WebGL 2.')

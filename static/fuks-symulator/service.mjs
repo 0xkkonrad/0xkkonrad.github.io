@@ -46,7 +46,8 @@ export const foamNames = { flat: 'Bez piany', tall: 'Z pianą' }
 // drinks, then bases still needing syrup. Never bind a mug to a guest.
 export function prepPlan(n, waiting = n.waiting) {
   const available = n.hands.map((m) => (m && !m.water && m.fill >= 0.66 ? m : null))
-  const plan = waiting.map(({ order }) => ({ order, hand: -1, ready: false }))
+  // The runner's mug is already promised. It needs no second copy from the bar.
+  const plan = waiting.map(g => ({ order: g.order, hand: -1, ready: g === n.helper?.job?.g }))
   if (!available.some(Boolean)) return plan
   for (const exact of [true, false]) {
     for (const row of plan) {
@@ -73,7 +74,7 @@ export function prepPlan(n, waiting = n.waiting) {
 // still be finished. A spilled tea needs a fresh brew.
 export function unwantedHands(n) {
   const plan = prepPlan(n)
-  const pending = plan.filter((r) => r.hand < 0)
+  const pending = plan.filter((r) => !r.ready && r.hand < 0)
   const unwanted = []
   for (const [i, m] of n.hands.entries()) {
     if (!m || plan.some((r) => r.hand === i)) continue
@@ -120,7 +121,7 @@ export function recipeHint(n, row) {
   }
   if (order.soberOnly) return ''
   if (order.head)
-    return ready && n.hands[hand].head === order.head ? '✓ ' + foamNames[order.head] : '★ ' + foamNames[order.head]
+    return ready && n.hands[hand]?.head === order.head ? '✓ ' + foamNames[order.head] : '★ ' + foamNames[order.head]
   const base = recipes[order.kind].base
   if (base) {
     if (ready) return '✓ Gotowe'

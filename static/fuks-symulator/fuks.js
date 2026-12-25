@@ -654,7 +654,8 @@ export function helper(scene, stein) {
       previousState = state
     }
     actor.t = state.t
-    actor.salute = invite(state, f)
+    actor.pouring = state.lesson?.demo ? 0 : -1
+    actor.salute = f.split || f.job?.helpUntil > state.t || f.waving ? 1 : invite(state, f)
     actor.recovery = f.sweep
     actor.eks = f.eks
     actor.drinking = !!f.eks?.active
@@ -662,7 +663,7 @@ export function helper(scene, stein) {
     if (!actor.tray && f.job?.dirty) actor.wobbleAt = state.t
     actor.tray = f.job?.dirty || 0
     actor.engravedTray = state.personalMug === f.job
-    actor.hands[0] = f.job?.m
+    actor.hands[0] = state.lesson?.demo || f.job?.m
     p.x = f.x
     p.z = f.z
     const facing = PI - f.yaw

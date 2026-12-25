@@ -208,7 +208,9 @@ export function offers(state) {
   const { p, people, helper, loose, hands } = state
   const carrying = hands.some(Boolean)
   const list = []
+  const practice = state.lesson && state.lessonAction
   function add(obj, type, reach, priority = 0) {
+    if (state.lesson && type !== practice) return
     const d = distance(p, obj)
     if (d > reach || acrossWall(p, obj)) return
     const facing = Math.cos(bearing(p, obj))
@@ -232,7 +234,7 @@ export function offers(state) {
     add(item, name, item.reach, name === 'sink' && state.dirty && p.x > 3 ? -1 : 0)
   }
   for (const person of people) {
-    if (!person.present || !person.order) continue
+    if (!person.present || !person.order || helper.job?.g === person) continue
     // A mug of the right kind that is still settling or short makes him the
     // guest to serve. The press says what the mug still needs.
     const ready = drinkHand(hands, person.order, true) >= 0
@@ -246,9 +248,12 @@ export function offers(state) {
     } else add(person, 'person', carrying ? reachFor(p, person, state.impairment) : 1.55, carrying ? 0 : 0.75)
     if (list.at(-1)?.obj === person) list.at(-1).ready = ready
   }
-  if (state.waterOffered && state.drinks >= 3 && !helper.job && !helper.eks) add(helper, 'water', 1.95, -2)
-  if ((carrying || state.dirty) && !helper.job && !helper.eks)
-    add(helper, 'helper', 1.85, state.dirty && !carrying ? -0.5 : 0.78)
+  if (state.waterOffered && state.drinks >= 3 && !helper.job && !helper.split && !helper.eks) add(helper, 'water', 1.95, -2)
+  const job = helper.job
+  if (job?.helpUntil > state.t && (job.m ? canCarry(hands, job.m.kind) : state.freeReturns))
+    add(helper, 'helper', 2.1, -3)
+  else if ((carrying || state.dirty) && !job && !helper.eks)
+    add(helper, 'helper', 1.85, helper.split ? -3 : state.dirty && !carrying ? -0.5 : 0.78)
   for (const item of loose) if (canCarry(hands, item.m.kind)) add(item, 'loose', 1.94, -0.44)
   return list
 }
@@ -287,6 +292,10 @@ export function target(state, hover = state.hover) {
   // An explicit click or walking right up to a barrier must work even
   // with two full hands. Farther away, preserve normal guest selection.
   if (hovered?.type === 'sweep') return hovered
+  if (state.helper.split || state.helper.job?.helpUntil > state.t) {
+    const partner = options.find(a => a.type === 'helper')
+    if (partner && (!hovered || hovered === partner || (hovered.type === 'tap' && state.helper.split))) return partner
+  }
   const blocked = options.find((a) => a.type === 'sweep' && a.d < stopRadius + 0.12)
   // A spill behind the server shouldn't steal a handoff. Walk into the
   // rim to clear it without pointing, even if a guest could take the mug.

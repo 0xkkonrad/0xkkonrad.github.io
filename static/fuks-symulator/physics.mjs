@@ -12,6 +12,7 @@ export function mug(water = false, fill = 0, kind = 'light') {
 // Resolve one surge per abrupt change of momentum. Every mug loses real
 // contents, but one collision can stain at most one suit and cost one eks.
 function surge(state, speed, nx, nz, force, guest) {
+  if (state.lesson) return
   const { p, hands, t, impairment } = state
   const side = Math.sign(p.vx * nz - p.vz * nx) || 1
   if (guest && (state.eks || state.pendingEks || t - guest.wetAt < 2.5 || guest.roaming?.yielding)) return
@@ -229,7 +230,7 @@ export function walk(state, input, dt) {
     const surge = Math.hypot(m.sx, m.sz)
     const over = surge + m.fill - 0.99
     if (surge > 0.19 && state.t - state.wobbleAt > 1.3) state.wobbleAt = state.t
-    if (over > 0.004 && surge > 0.04 && m.fill > 0) {
+    if (!state.lesson && over > 0.004 && surge > 0.04 && m.fill > 0) {
       const lost = Math.min(m.fill, over * dt * 5.2)
       m.fill -= lost
       if (!m.water) state.spilled += lost * 0.5

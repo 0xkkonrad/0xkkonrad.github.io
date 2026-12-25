@@ -25,7 +25,8 @@ import { beginTiming, cueEntry, sweep, targetBand } from './timing.mjs'
 import { newSeed, choose, nextOpportunity } from './rules.mjs'
 import { celebratePass, forgetStreak, soundCues } from './service-beats.mjs'
 import { updateRoaming } from './traffic.mjs'
-import { runHelper, startWash } from './runner.mjs'
+import { lessonAction, teach } from './lesson.mjs'
+import { handOff, helpRunner, runHelper, startWash, teamBonus } from './runner.mjs'
 import { walk, spray, droplets } from './physics.mjs'
 
 import { startTap, cancelTap, finishTap, pourWindow, filling } from './kitchen.mjs'
@@ -215,12 +216,14 @@ export class Night {
   get pace() {
     return Math.max(this.preset?.tempo || 0, 1 - Math.exp(-(this.t + Math.min(120, this.served * 3)) / 340))
   }
+  get lessonAction() { return lessonAction(this) }
   get taps() {
+    if (this.lesson) return [recipes.light]
     if (this.preset) return this.preset.taps
     const experience = Math.max(this.served, Math.floor(this.t / 21))
     return drinks.filter((d) => d.after <= experience || (d.id === 'tea' && this.teaOrdered) || (d.id === 'zero' && this.needZero))
   }
-  get elapsed() { return Math.min(duration, this.t + this.unscaled) }
+  get elapsed() { return this.lesson ? 0 : Math.min(duration, this.t + this.unscaled) }
   get toastBonus() { return this.t < this.toastBonusUntil ? 2 : 1 }
   get multiplier() {
     return 1 + Math.min(4, Math.floor(this.combo / 3))
@@ -601,6 +604,11 @@ export class Night {
     if (m.engraved) this.personalMug = g
     g.cool = Math.max(g.cool, g.glass + 0.4)
     this.served++
+    if (this.lesson) {
+      if (byHelper) this.delegated++
+      this.effect('toast', 0.7, g)
+      return true
+    }
     celebratePass(this, g, byHelper, perfect && m.perfect, o)
     this.director.delivered(this, g, byHelper, bonus, o, perfect, m)
     toastAfterDelivery(this, g, byHelper, perfect, bonus)
@@ -618,7 +626,8 @@ export class Night {
         (quick ? 50 : 0) +
         (long ? 50 : 0)) *
       this.multiplier * this.toastBonus
-    this.score += points
+    const teamwork = teamBonus(this, o, byHelper)
+    this.score += points + teamwork
     this.patienceChange(o.level === 2 ? 2 : perfect ? 8 : 5)
     if (!this.waiting.length && Number.isFinite(this.next)) this.next = Math.min(this.next, this.t + 2.35)
     this.longest = Math.max(this.streak, this.longest)
@@ -646,6 +655,10 @@ export class Night {
                   : ''),
       1.18,
     )
+    if (teamwork) {
+      this.note((teamwork === 150 ? 'Zgrany duet' : 'Zastępstwo') + '  +' + teamwork, 2, 1)
+      this.effect('flourish', 3)
+    }
     if (this.t === this.finishAt) this.landAt = this.t + g.toastFrom.duration
     else this.effect('toast', 0.7, g)
     if (perfect) this.effect('perfect')
@@ -796,6 +809,10 @@ export class Night {
     }
     const beer = this.hands[hand]
     if (shot.error > shot.width && ingredient(g.order) === beer.kind) {
+      if (this.lesson) {
+        this.note('Za mocno! Spróbuj jeszcze raz.', 1.15)
+        return
+      }
       this.spilled += beer.fill * 0.5
       if (this.freeReturns) {
         this.dirty++
@@ -852,13 +869,15 @@ export class Night {
       if (singerReady(this)) hearSinger(this)
       return
     }
-    if (type === 'helper' && this.dirty && !this.helper.job) {
+    if (type === 'helper' && this.helper.job) return helpRunner(this)
+    const split = type === 'helper' && this.helper.split
+    if (type === 'helper' && this.dirty && !split) {
       startWash(this, this.dirty, this.personalMug === 'dirty')
       this.dirty = 0
       return
     }
-    const customer = type === 'helper' ? this.waiting.find((a) => drinkHand(this.hands, a.order, true) >= 0) : g
-    let i = drinkHand(this.hands, customer?.order)
+    const customer = type === 'helper' ? split?.g || this.waiting.find((a) => drinkHand(this.hands, a.order, true) >= 0) : g
+    let i = split ? split.hand : drinkHand(this.hands, customer?.order)
     if (i < 0) i = riskyHand(this.hands, customer?.order)
     if (i < 0 && type === 'person' && this.hands.some(Boolean)) return
     if (i < 0) i = this.hands.findIndex(Boolean)
@@ -884,10 +903,7 @@ export class Night {
         this.note('Teraz nie mogę!', 1.4)
         return
       }
-      this.hands[i] = null
-      this.helper.job = { g: customer, m }
-      this.gestures[i] = { kind: 'pass', at: this.t }
-      this.note('Zaniosę za ciebie!', 1.4)
+      handOff(this, customer, i)
     } else if (type === 'loose' && canCarry(this.hands, g.m.kind)) {
       this.hands[this.hands.indexOf(null)] = g.m
       this.loose.splice(this.loose.indexOf(g), 1)
@@ -917,6 +933,7 @@ export class Night {
     }
   }
   discard(kind, i = this.hands[0] ? 0 : 1) {
+    if (this.lesson) return
     const m = this.hands[i]
     if (!m || this.phase !== 'play' || this.eks || this.pouring >= 0) return
     if ((kind === 'throw' || kind === 'drink') && m.fill > 0 && !this.freeReturns) {
@@ -981,26 +998,28 @@ export class Night {
       this.deadlines(dt)
       return
     }
-    tickKettle(this, recipes.tea)
-    if (this.secondKettle) tickKettle(this, secondPot)
-    soundCues(this, dt)
     if (this.notice?.until <= this.t) this.notice = null
-    if (this.t >= this.splash.until || !this.splash.until) this.splash = { hit: false, until: this.t + 1.28 }
-    this.ambience = clamp(this.t / 305)
-    tickHousehold(this, dt, input)
-    tickSobriety(this, dt)
-    if (this.pendingEks && !this.toasting && !this.charge && this.pouring < 0 && !this.prep) {
-      callEks(this, this.pendingEks)
-      this.pendingEks = null
+    if (!this.lesson) {
+      tickKettle(this, recipes.tea)
+      if (this.secondKettle) tickKettle(this, secondPot)
+      soundCues(this, dt)
+      if (this.t >= this.splash.until || !this.splash.until) this.splash = { hit: false, until: this.t + 1.28 }
+      this.ambience = clamp(this.t / 305)
+      tickHousehold(this, dt, input)
+      tickSobriety(this, dt)
+      if (this.pendingEks && !this.toasting && !this.charge && this.pouring < 0 && !this.prep) {
+        callEks(this, this.pendingEks)
+        this.pendingEks = null
+      }
+      tickEks(this, dt)
+      if (this.phase !== 'play') return
+      this.deadlines(dt)
+      if (this.phase !== 'play') return
+      runHelper(this, dt)
+      this.glassware()
+      this.traffic()
+      updateRoaming(this, dt)
     }
-    tickEks(this, dt)
-    if (this.phase !== 'play') return
-    this.deadlines(dt)
-    if (this.phase !== 'play') return
-    runHelper(this, dt)
-    this.glassware()
-    this.traffic()
-    updateRoaming(this, dt)
     filling(this, dt)
     if (this.charge) {
       const shot = this.shot
@@ -1057,6 +1076,7 @@ export class Night {
       this.pourFix || this.toasting || this.drinking || answeringPage(this) || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input,
       dt,
     )
+    if (this.lesson) return teach(this, dt)
     droplets(this, dt)
     if (this.phase !== 'play') return
     if (!this.eks) tickPage(this)
