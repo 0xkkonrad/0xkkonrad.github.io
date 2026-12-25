@@ -7,6 +7,7 @@ export const bench = { x: -0.5, z: 16.4, y: 1, reach: 2, verb: 'Odpocznij' }
 export const tripod = { x: 3.65, z: 12.6, y: 1.42, reach: 2.1, verb: 'Aparat' }
 export const fountain = { x: 0, z: -17.5, y: 1.65, reach: 3.45, verb: 'Wrzuć grosz' }
 export const bell = { x: 0, z: -25.4, y: 1.5, reach: 2.05, verb: 'Zadzwoń' }
+export const bust = { x: 7.52, z: -11.9 }
 export const fixtures = [door, bench, tripod, fountain, bell]
 export const basins = [fountain, { x: -12, z: -15 }, { x: 12, z: -15 }]
 export const trees = [
@@ -29,6 +30,7 @@ export const ground = (z) => -0.067 * z
 export const path = (z) => (z < 3 || z > 15 ? 0 : 4.1 * Math.sin((Math.PI * (z - 3)) / 12))
 
 const obstacles = [
+  [bust.x, bust.z, 0.92],
   ...trees.map(([x, z, size]) => [x, z, size * 0.68]),
   ...basins.map((b) => [b.x, b.z, b === fountain ? 2.58 : 1.69]),
   ...Array.from({ length: 8 }, (_, i) => {
@@ -90,7 +92,7 @@ export function discover(walk, obj) {
   if (distance(walk.p, obj) > obj.reach) return
   const { p } = walk
   p.yaw = Math.atan2(obj.x - p.x, p.z - obj.z)
-  if (obj === fountain) walk.coin = { at: walk.t, x: p.x, z: p.z }
+  if (obj === fountain) walk.coin = { at: walk.t, x: p.x, z: p.z, toss: (walk.coin?.toss || 0) + 1 }
   else walk.bellAt = walk.t
   walk.effect?.(obj === bell ? 'flourish' : 'ready', obj === bell ? 4 : 1)
 }

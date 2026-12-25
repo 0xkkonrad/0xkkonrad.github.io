@@ -20,7 +20,7 @@ const tips = [
   ],
   [
     'Ogród',
-    'Zielony szyld przy kuchni',
+    'Zielony dywanik przy kuchni',
     'W ogrodzie zegar i zamówienia stoją. Obejdź dom. Za nim znajdziesz fontanny i altanę. Na ławce pod lipą odpocznij 4 s, żeby wytrzeźwieć o jeden kufel.',
     'Widziałem, jak wiewiórka wrzuciła grosz do fontanny. Potem już nikt mi nie wierzył.',
   ],

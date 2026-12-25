@@ -1,5 +1,20 @@
 // Filtered noise for the canopy, a brief lower flutter in a gust and a
 // sharper crunch on gravel. One loop per visit, stopped on pause or exit.
+// Gaudeamus igitur, whistled by the pair above the pavilion.
+const song = [0, null, null, 7, 7, null, 4, null, null, 7, 7, null, 0, 2, 4, 5, 4, 4, 2]
+function whistle(ctx, note) {
+  const voice = ctx.createOscillator(), envelope = ctx.createGain()
+  const t = ctx.currentTime, hz = 1046.5 * 2 ** (note / 12)
+  voice.frequency.setValueAtTime(hz * 0.9, t)
+  voice.frequency.exponentialRampToValueAtTime(hz, t + 0.035)
+  envelope.gain.setValueAtTime(0, t)
+  envelope.gain.linearRampToValueAtTime(0.055, t + 0.025)
+  envelope.gain.exponentialRampToValueAtTime(0.0001, t + 0.29)
+  voice.connect(envelope).connect(ctx.destination)
+  voice.start(t)
+  voice.stop(t + 0.3)
+  return voice
+}
 let sound
 export function gardenSound(ctx, walk) {
   if (!ctx || !walk) {
@@ -28,8 +43,11 @@ export function gardenSound(ctx, walk) {
       flag = filter(242),
       step = filter(3480)
     noise.start()
-    sound = { leaves, flag, water, step, last: walk.t, stop: () => noise.stop() }
+    sound = { leaves, flag, water, step, last: walk.t, stop: () => { noise.stop(); sound.voice?.stop() } }
   }
+  const beat = Math.floor((walk.t - walk.bellAt - 0.65) / 0.185)
+  if (beat !== sound.beat && song[beat] != null) sound.voice = whistle(ctx, song[beat])
+  sound.beat = beat
   const time = ctx.currentTime
   const breeze = 0.5 + 0.5 * Math.sin(walk.t * 1.38)
   sound.leaves.setTargetAtTime(0.021 + 0.039 * breeze, time, 0.3)

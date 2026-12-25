@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, gold } from './models.js'
-import { basins, bell, fountain, ground } from './garden.mjs'
-import { clamp } from './map.mjs'
+import { basins, bell, bust, fountain, ground } from './garden.mjs'
+import { clamp, angle } from './map.mjs'
 import { shade } from './hall.js'
 
 const bronze = 0x254942, sandstone = 0xe9c597, dark = 0x957367, amber = 0xffc164
@@ -192,7 +192,18 @@ function waterworks(scene, matte) {
       const u = -1.42 + t * 2.84
       fish.position.set(u * Math.cos(a) + 1.26 * Math.sin(a), ground(fountain.z) + 0.44 + 10 * t * (1 - t),
         fountain.z + 1.26 * Math.cos(a) - u * Math.sin(a))
-      fish.rotation.set(-Math.atan2(10 * (1 - 2 * t), 2.84), a + PI / 2, 0, 'YXZ')
+      // Every second coin is refused. Turn to the thrower at the apex.
+      const refund = walk.coin.toss % 2 === 0 && age < 2.88
+      const turn = refund ? clamp(1 - Math.abs(age - 1.82) * 3) : 0
+      fish.rotation.set(-Math.atan2(10 * (1 - 2 * t), 2.84), a + PI / 2 * (1 - turn), 0, 'YXZ')
+      if (refund && age > 1.82 && age < 2.62) {
+        const f = (age - 1.82) / 0.8
+        coin.visible = true
+        coin.position.set(1.95 * Math.sin(a), ground(fountain.z) + 2.92, fountain.z + 1.95 * Math.cos(a))
+        coin.position.lerp(new T.Vector3(walk.coin.x, ground(walk.coin.z) + 1.3, walk.coin.z), f)
+        coin.position.y += f * (1 - f) * 3.6
+        coin.rotation.x = age * 29
+      }
     }
     for (let i = 0; i < jets.length; i++) {
       const { b, point, scale } = jets[i]
@@ -285,11 +296,47 @@ function pavilion(scene, matte) {
   }
 }
 
+// A stern stone filister follows the fuks, freezing whenever he looks back.
+function monument(scene, matte) {
+  const base = group(scene, bust.x, ground(bust.z), bust.z)
+  const stone = 0xe7d2ab, patina = 0x908679
+  box(base, dark, 0, 0.1, 0, 1.22, 0.33, 1.22)
+  box(base, sandstone, 0, 0.79, 0, 0.84, 1.12, 0.84)
+  box(base, bronze, 0, 0.86, 0.43, 0.6, 0.32, 0.04)
+  for (const s of sides) for (const k of sides)
+    ball(base, gold, s * 0.25, 0.86 + k * 0.11, 0.46, 0.025)
+  box(base, stone, 0, 1.36, 0, 1.1, 0.15, 1.1)
+  cyl(base, stone, 0, 1.65, 0, 0.65, 0.4, 0.47).scale.z = 0.64
+  ball(base, stone, 0, 1.88, 0, 0.67, 0.26, 0.39)
+  bake(base).material = matte
+  const head = group(base, 0, 2.29, 0)
+  ball(head, stone, 0, 0, 0, 0.41, 0.51, 0.42, true)
+  cyl(head, patina, 0, 0.43, 0, 0.47, 0.38, 0.19).rotation.z = 0.13
+  ball(head, patina, 0, 0.32, 0.31, 0.36, 0.04, 0.26)
+  ball(head, stone, 0, 0, 0.42, 0.09, 0.15, 0.103)
+  for (const k of sides) {
+    ball(head, bronze, k * 0.17, 0.07, 0.373, 0.046)
+    ball(head, patina, k * 0.17, 0.16, 0.37, 0.146, 0.032, 0.066).rotation.z = k * 0.22
+    ball(head, patina, k * 0.14, -0.13, 0.39, 0.185, 0.077, 0.091).rotation.z = k * 0.24
+  }
+  bake(head).material = matte
+  let previous = 0
+  return ({ p, t }, lens) => {
+    const dt = clamp(t - previous, 0, 0.1)
+    previous = t
+    const x = p.x - bust.x, z = p.z - bust.z
+    if (lens || Math.hypot(x, z) > 8 || x * Math.sin(p.yaw) - z * Math.cos(p.yaw) < 0) return
+    head.rotation.y += angle(Math.atan2(x, z) - head.rotation.y) * dt * 6
+  }
+}
+
 export function court(scene, matte) {
+  const watch = monument(scene, matte)
   promenade(scene, matte)
   const spray = waterworks(scene, matte)
   const chimes = pavilion(scene, matte)
   return (time, walk, lens) => {
+    watch(walk, lens)
     spray(time, walk)
     chimes(time, walk, lens)
   }

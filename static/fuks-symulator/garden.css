@@ -1,26 +1,3 @@
-#gardenSign:not([hidden]) {
-  pointer-events: auto;
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  transform: translate(-50%, -50%);
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff3cd;
-  background: #103f32;
-  border: 1.5px solid var(--gold);
-  border-radius: 6px;
-  padding: 8px 11px;
-  box-shadow: 0 2px 6px #0006;
-}
-#gardenSign svg {
-  width: 18px;
-  height: 18px;
-  color: #bbf7a5;
-  fill: currentColor;
-}
-.inGarden #gardenSign:not([hidden]),
 #backInside,
 .inGarden #hud > :not(#pocket, #touch, #backInside),
 .inGarden #pocket > :not(.clock) {
@@ -67,4 +44,24 @@
   border: 1px solid;
   padding: 0.16em 0.34em;
   border-radius: 0.25em;
+}
+#foxSpeech {
+  display: none;
+}
+body.inGarden:not(.photographing) #foxSpeech:not([hidden]) {
+  display: block;
+  position: fixed;
+  z-index: 3;
+  top: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 62vw;
+  padding: .55em 1em;
+  border-radius: 1em 1em 1em .12em;
+  background: var(--cream);
+  color: #693319;
+  font-weight: 700;
+  box-shadow: 0 3px 12px #29140144;
+  pointer-events: none;
 }

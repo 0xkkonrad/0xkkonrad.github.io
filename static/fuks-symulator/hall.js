@@ -334,11 +334,32 @@ function lamp(room, x, z, rotation = 0) {
   glow(g, 0, 0.175, 0.332, 1.94, 0xffaa44, 0.96)
   glow(g, 0, 0.2, 0.17, 2.4, 0xffa750, 0.46)
 }
-function gardenDoors(side) {
-  const doors = group(side, 6.32, 0, stations.garden.z)
+function gardenFoyer(side, floor) {
+  const z = stations.garden.z
+  const doors = group(side, 7.52, 0, z)
   doors.rotation.y = -PI / 2
-  portal(doors, 0, -0.01, 2.45, 'OGRÓD', true)
-  rod(doors, gold, [-1.1, 2.99, 0], [-1.1, 2.99, 1.65], 0.036)
+  // Recess the glazed doors beyond the main wall. Keep the runner visible
+  // when the east wall cuts away to follow the player.
+  portal(doors, 0, -0.01, 2.45)
+  box(doors, oak, 0, 0, 0.53, 2.61, 0.05, 1.07)
+  for (const s of sides) {
+    roomWall(doors, 1.31 * s, 0.48, 1.04, -s * PI / 2)
+    box(doors, walnut, s * 1.25, 1.84, 0.62, 0.1, 0.21, 0.75)
+    for (const d of [0.42, 0.75]) {
+      rod(doors, gold, [1.21 * s, 1.82, d], [1.08 * s, 1.91, d], 0.026)
+      ball(doors, gold, 1.08 * s, 1.91, d, 0.047)
+    }
+  }
+  const rug = group(floor, 5.6, 0.034, z)
+  rug.scale.x = 0.82
+  const green = 0x11634c
+  box(rug, green, 0, 0, 0, 2.42, 0.016, 1.74)
+  box(rug, gold, 0, 0.01, 0, 2.28, 0.005, 1.6)
+  box(rug, green, 0, 0.014, 0, 2.2, 0.005, 1.52)
+  for (const s of sides) {
+    for (let i = -10; i <= 10; i++) box(rug, linen, s * 1.24, 0, i * 0.08, 0.08, 0.009, 0.036)
+    for (const t of sides) box(rug, gold, s * 0.98, 0.018, t * 0.64, 0.12, 0.005, 0.12).rotation.y = PI / 4
+  }
   box(doors, walnut, 0, 1.35, 0, 2.42, 2.7, 0.1)
   // Twilight and the white hydrangeas through the panes.
   box(doors, 0x8cadd6, 0, 1.59, 0.059, 2.22, 2.06, 0.03)
@@ -369,19 +390,14 @@ function roomWall(p, x, z, length, rotation, color = 0x465854) {
   }
   return g
 }
-function portal(p, x, z, width, name, projecting = false) {
+function portal(p, x, z, width, name) {
   for (const s of sides) box(p, wood, x + (s * width) / 2, 1.4, z, 0.15, 2.8, 0.29)
   box(p, 0x405250, x, 3.14, z, width + 0.18, 0.79, 0.153)
   box(p, oak, x, 2.742, z, width + 0.25, 0.091, 0.31)
+  if (!name) return
   for (const s of sides) {
     const sign = group(p, x, 3.057, z)
     sign.rotation.y = s === 1 ? 0 : PI
-    // Read the side door from either end of the aisle.
-    if (projecting) {
-      sign.position.set(-1.1, 2.83, 0.96)
-      sign.rotation.y += PI / 2
-      sign.scale.setScalar(0.74)
-    }
     box(sign, gold, 0, 0, 0.112, 2.017, 0.424, 0.058)
     box(sign, 0x11342b, 0, 0, 0.149, 1.986, 0.389, 0.036)
     const c = document.createElement('canvas')
@@ -391,7 +407,7 @@ function portal(p, x, z, width, name, projecting = false) {
     ctx.fillStyle = '#ffde9e'
     ctx.font = 'bold 54px Georgia, serif'
     ctx.textAlign = 'center'
-    ctx.fillText(projecting || (s > 0) === (z < 0) ? name : 'SALA KOMERSZOWA', 320, 79, 602)
+    ctx.fillText((s > 0) === (z < 0) ? name : 'SALA KOMERSZOWA', 320, 79, 602)
     const map = new T.CanvasTexture(c)
     map.colorSpace = T.SRGBColorSpace
     const text = put(sign, new T.Mesh(square, new T.MeshBasicMaterial({ map, transparent: true })), 0, 0, 0.17)
@@ -939,7 +955,7 @@ export function hall(scene) {
   underlay.scale.set(13.44, 22.76, 1)
   const ceiling = group(scene)
   box(ceiling, 0x816956, 0, 3.58, 0, 13.35, 0.143, 23)
-  bake(floor)
+  box(ceiling, walnut, 7, 3.5, stations.garden.z, 1.05, 0.1, 2.61)
   const sidesOfRoom = []
   const hall = group(scene),
     north = group(scene)
@@ -950,10 +966,14 @@ export function hall(scene) {
     const side = group(scene)
     side.userData.side = s
     sidesOfRoom.push(side)
-    roomWall(side, 6.6 * s, 0, 13.53, (-s * PI) / 2)
+    if (s === 1) {
+      const start = stations.garden.z - 1.31, end = stations.garden.z + 1.31
+      roomWall(side, 6.6, (start - 6.765) / 2, start + 6.765, -PI / 2)
+      roomWall(side, 6.6, (end + 6.765) / 2, 6.765 - end, -PI / 2)
+      gardenFoyer(side, floor)
+    } else roomWall(side, -6.6, 0, 13.53, PI / 2)
     for (const z of [-5.64, s === 1 ? -0.94 : -1.58, 2, s === 1 ? 6.18 : 5.49]) lamp(side, 6.462 * s, z, (-s * PI) / 2)
     for (const z of s === 1 ? [0.05] : [0.05, 3.773]) frameTurn(side, 6.45 * s, 2.052, z, (-s * PI) / 2)
-    if (s === 1) gardenDoors(side)
     roomWall(side, 6.6 * s, -9, 4.7, (-s * PI) / 2, clubGreen)
     roomWall(side, 6.6 * s, 9.02, 4.7, (-s * PI) / 2, 0x868579)
     if (s < 0) {
@@ -965,6 +985,7 @@ export function hall(scene) {
     bake(side)
     for (const z of [-2.56, 2.37, 5.17]) chandelier(ceiling, s * 2.65, z)
   }
+  bake(floor)
   portal(north, 4.269, -6.7, 2.235, 'SALA KLUBOWA')
   for (const s of sides) box(hall, gold, s * 1.72, 0.52, 6.7, 0.15, 1.04, 0.26)
   const crest = group(north, 0, 0, -2.33)

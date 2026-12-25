@@ -13,7 +13,7 @@ export const stations = {
   guestbook: { x: -2.03, z: -10.23, y: 1.26, reach: 1.75 },
   piano: { x: 6.04, z: -3.24, y: 1.19, reach: 2.3 },
   camera: { x: 6.22, z: -1.82, y: 1.42, reach: 1.65 },
-  garden: { x: 6.23, z: 4.65, y: 1.4, reach: 1.8 },
+  garden: { x: 6.84, z: 4.65, y: 1.4, reach: 1.8 },
   rapier: { x: -6.29, z: -3.35, y: 2, reach: 2.15 },
 }
 export const guests = [

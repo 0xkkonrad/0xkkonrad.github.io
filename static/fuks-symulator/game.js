@@ -1,3 +1,4 @@
+import { meetFox, chaseFox, returnTail } from './fox.js'
 import { coughLimit, eksLimit } from './eks.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { foley, quietFoley } from './foley.mjs'
@@ -20,7 +21,7 @@ import { prepareVoices, singVoices } from './duet-sound.js'
 import { createScene } from './scene.js'
 import { dashCooldown } from './physics.mjs'
 import { Night } from './night.mjs'
-import { acrossWall, canSign, clamp, angle, distance, stations, target } from './map.mjs'
+import { acrossWall, clamp, angle, distance, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
 import { fullHandsHint, pourHand } from './kitchen.mjs'
@@ -517,6 +518,8 @@ function goOutside() {
   $('serviceSignal').hidden = true
   resetInput()
   garden = stroll()
+  meetFox(garden, night)
+  $('foxSpeech').hidden = true
   garden.effect = night.effect
   canvas.style.filter = ''
   canvas.style.cursor = 'default'
@@ -535,8 +538,12 @@ $('backInside').onclick = goInside
 function useGarden() {
   const obj = garden.aim?.obj
   if (obj === door) goInside()
-  else if (obj === tripod) aimCamera()
-  else if (garden.recovery) garden.recovery = null
+  else if (obj === garden.fox) returnTail(garden, night)
+  else if (obj === tripod) {
+    night.foxPeek = !night.foxPeek
+    garden.peek = night.foxPeek
+    aimCamera()
+  } else if (garden.recovery) garden.recovery = null
   else if (obj === bench) {
     resetInput()
     rest(garden)
@@ -551,7 +558,7 @@ function walkGarden(dt) {
   const { p, goal } = garden
   if (goal) {
     const gap = distance(p, goal)
-    if (gap < (goal.reach || 0.13)) garden.goal = goal.next || null
+    if (gap < (goal === garden.fox && !garden.borrowedTail ? 0.8 : goal.reach || 0.13)) garden.goal = goal.next || null
     else {
       const step = Math.max(gap, dt * 4.2)
       input.x = (goal.x - p.x) / step
@@ -559,6 +566,10 @@ function walkGarden(dt) {
     }
   }
   stepGarden(garden, night, dt, input)
+  chaseFox(garden, night, dt)
+  const speech = $('foxSpeech')
+  speech.hidden = !garden.speech
+  if (garden.speech) textIfChanged('foxSpeech', garden.speech)
   room.frame(dt, garden)
   touchPad(garden, garden.aim)
   drinkHud(night)
@@ -569,7 +580,7 @@ function walkGarden(dt) {
   }
 }
 function gardenTap(point) {
-  for (const obj of fixtures) {
+  for (const obj of [...fixtures, garden.fox]) {
     if (!visibleFixture(garden.p, obj)) continue
     const pos = room.project(obj, ground(obj.z) + obj.y)
     if (pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52) {
@@ -578,24 +589,6 @@ function gardenTap(point) {
     }
   }
   garden.goal = gardenRoute(garden.p, room.floorPoint(point))
-}
-const gardenSign = $('gardenSign')
-gardenSign.onclick = () => {
-  if (!active() || garden || !canSign(night)) return
-  resetInput()
-  if (within(night, stations.garden)) goOutside()
-  else if (!go({ obj: stations.garden })) night.note('Przejście zablokowane', 1.1)
-}
-function signpost(n) {
-  const show = canSign(n) && !n.looking && !n.fiducit && n.p.z > -1 && n.p.z < 7.3 && !trip
-  const point = show && room.project(stations.garden, 2.12)
-  gardenSign.hidden = !show || (!point && n.p.x < -0.5)
-  if (gardenSign.hidden) return
-  const edge = Math.sin(Math.atan2(stations.garden.x - n.p.x, n.p.z - stations.garden.z) - n.p.orbit)
-  const x = point ? point.x * innerWidth / 100 : edge >= 0 ? innerWidth : 0
-  const y = point ? point.y * innerHeight / 100 : innerHeight * 0.48
-  gardenSign.style.left = clamp(x, 52, innerWidth - 52) + 'px'
-  gardenSign.style.top = clamp(y, 118, innerHeight - 160) + 'px'
 }
 function pause() {
   if (paused() || camera?.active || (mode === 'play' && night.phase !== 'play')) return
@@ -907,7 +900,6 @@ function hud(aim = night.aim) {
   textIfChanged('scoreGoal', rank < grades.length ? ' / ' + grades[rank].points : ' ★★★')
   textIfChanged('toastBonus', n.toastBonus === 2 ? '×2 · ' + Math.ceil(n.toastBonusUntil - n.t) + ' s' : '')
   toastHud(n)
-  signpost(n)
   document.body.classList.toggle('inMirror', !!n.looking)
   $('mirrorTools').hidden = !n.looking
   if (n.looking) {

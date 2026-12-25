@@ -48,7 +48,7 @@ export function actionFor(n, aim = n.aim) {
   }
   if (type === 'sofa') return n.drinks && !n.rested ? hold('Drzemka') : null
   if (type === 'guestbook') return press('Wpisz się')
-  if (type === 'garden') return press('Ogród')
+  if (type === 'garden') return press('Wyjdź')
   if (type === 'camera' || type === 'rapier') return press('Weź')
   if (type === 'piano') return n.cantus ? null : press('Zagraj')
   return { verb: aim.verb || 'Użyj', hold: !!aim.hold }

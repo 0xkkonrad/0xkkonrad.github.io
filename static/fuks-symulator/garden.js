@@ -1,10 +1,11 @@
 import * as T from './vendor/three.module.min.js'
-import { PI, sides, group, put, box, rod, panel, ball, bake, screenPass } from './models.js'
+import { PI, sides, group, put, box, cyl, gold, welecja, rod, panel, ball, bake, screenPass } from './models.js'
 import { plateCamera, shade } from './hall.js'
 import { house, fence } from './dom-welecki.js'
-import { bench, tripod, trees, ground, path, cameraDistance } from './garden.mjs'
+import { bell, bench, tripod, trees, ground, path, cameraDistance } from './garden.mjs'
 import { court } from './garden-court.js'
 import { motion, smooth } from './motion.mjs'
+import { foxModel } from './fox.js'
 import { fuks } from './fuks.js'
 import { clamp } from './map.mjs'
 
@@ -173,6 +174,22 @@ function planting(scene) {
 // turns back to its tree. The tail has its own delayed counter-swing.
 function reds(scene) {
   const russet = 0xc35528, flame = 0xed8335, cream = 0xffd49b
+  // The first squirrel digs on the east edge of the path if followed there.
+  const stash = group(scene, 4.52, ground(5.84), 5.84)
+  ball(stash, 0x633f32, 0, 0, 0, 0.63, 0.17, 0.55)
+  for (let i = 0; i < 7; i++) {
+    const cap = group(stash, 0.43 * Math.sin(i * 2.7), 0.14, 0.37 * Math.cos(i * 2.7))
+    cap.rotation.set(i * 0.44, 0, i * 0.57)
+    cyl(cap, i % 2 ? 0xb6282b : 0xf3cb54, 0, 0, 0, 0.113, 0.13, 0.061, 18)
+    cyl(cap, 0xfff0bd, 0, 0.036, 0, 0.07, 0.07, 0.015)
+  }
+  const badge = group(stash, 0, 0.39, 0)
+  badge.rotation.set(-0.49, -0.5, -0.24)
+  box(badge, gold, 0, 0, 0, 0.45, 0.41, 0.07)
+  panel(badge, gold, [-0.225, -0.2, 0], [0, -0.37, 0], [0.225, -0.2, 0])
+  for (const k of sides) for (let i = 0; i < 3; i++)
+    box(badge, welecja[i], 0, 0.118 - i * 0.117, k * 0.041, 0.382, 0.118, 0.02)
+  bake(stash).material = matte
   const squirrels = [[0, 5.84, 3.8], [-9.49, -1.32, 2.82], [9.54, -3.4, 2.97], [2, -11.2, 4], [-5.24, -23.7, 3.4]]
     .map(([x, z, reach]) => {
       const root = group(scene)
@@ -203,7 +220,8 @@ function reds(scene) {
       shadow.rotation.x += slope
       return { x, z, reach, root, body, tail, shadow }
     })
-  return (time) => {
+  return (time, walk) => {
+    const { p } = walk
     squirrels.forEach(({ x, z, reach, root, body, tail, shadow }, i) => {
       const age = time * (0.95 + i * 0.024) + i * 3.7
       const t = age % 5.8
@@ -216,15 +234,23 @@ function reds(scene) {
       root.position.set(u, ground(v) + 0.026 + 0.22 * hop, v)
       root.rotation.y = side * PI * (0.5 - turn)
       body.rotation.x = stride < 1 ? 0.42 * hop : 0.08 + 0.112 * Math.sin(time * 11)
+      const close = Math.hypot(p.x - u, p.z - v) < 3
+      if (close && stride === 1 && t < 5.2) {
+        if (i === 0 && side === 1 && walk.dig == null) walk.dig = walk.t
+        if (i === 0 && walk.t - walk.dig < 1.15) body.rotation.x = 0.68 + Math.sin(time * 17) * 0.33
+        else root.rotation.y = Math.atan2(p.x - u, p.z - v)
+      }
       tail.rotation.x = -0.54 * hop + 0.12 * Math.sin(time * 8 + i)
       tail.rotation.z = Math.cos(age * 5.2) * 0.23
       shadow.position.set(u, ground(v) + 0.032, v)
     })
+    stash.visible = walk.dig != null
+    if (stash.visible) stash.scale.setScalar(smooth((walk.t - walk.dig) / 0.87))
   }
 }
 
 function wildlife(scene) {
-  const birds = sides.map((s) => {
+  const birds = [-1, 1, -1, 1].map((s) => {
     const bird = group(scene)
     const color = s > 0 ? 0x212433 : 0x705048
     ball(bird, color, 0, 0.16, 0, 0.112, 0.12, 0.184)
@@ -248,8 +274,19 @@ function wildlife(scene) {
     }
     return body
   })
-  return (t) => {
+  const perch = new T.Vector3()
+  let still = 0
+  return (t, dt, walk, hero, lens) => {
+    still = clamp(still + (lens || walk.p.speed > 0.1 ? -dt * 10 : dt), 0, 6)
     birds.forEach((bird, i) => {
+      if (i >= 2) {
+        const age = walk.t - walk.bellAt
+        const singing = age > 0.65 && age < 4.3
+        const trill = singing ? Math.max(0, Math.sin((age - 0.65) * PI / 0.185 + i * PI)) : 0
+        bird.position.set(i === 2 ? -0.47 : 0.47, ground(bell.z) + 2.21 + 0.15 * trill, bell.z)
+        bird.rotation.set(-trill * 0.72, i === 2 ? 0.74 : -0.74, 0)
+        return
+      }
       const a = t * 0.61 + i * PI,
         z = 5 + i * 8 + Math.cos(a) * 0.84
       bird.position.set(Math.sin(a) * 1.57, ground(z) + 0.02 + Math.max(0, Math.sin(t * 7 + i)) * 0.17, z)
@@ -263,8 +300,16 @@ function wildlife(scene) {
         ground(z) + 1.17 + Math.sin(t * 3 + i) * 0.29,
         z,
       )
-      body.rotation.y = t * 1.52 + i
-      body.children[0].rotation.z = -(body.children[1].rotation.z = 0.42 + Math.sin(t * 18 + i) * 0.79)
+      const land = i < 3 ? smooth((still - 1.7 - i * 0.84) / 1.94) : 0
+      if (land > 0) {
+        if (!i) hero.hat.localToWorld(perch.set(-0.11, 0.16, 0.05))
+        else hero.body.localToWorld(perch.set(i === 1 ? 0.33 : -0.33, 1.35, 0))
+        body.position.lerp(perch, land)
+        body.position.y += 3 * land * (1 - land)
+      }
+      body.rotation.y = i + t * 1.52
+      if (land === 1) body.rotation.y = i
+      body.children[0].rotation.z = -(body.children[1].rotation.z = 0.42 + land * 0.34 + Math.sin(t * 18 + i) * (0.79 - land * 0.65))
     })
   }
 }
@@ -301,6 +346,7 @@ export function gardenScene(stein, reduced) {
   apparatus.rotation.y = PI + 0.27
   bake(rig).material = matte
   const hero = fuks(scene, stein)
+  const fox = foxModel(scene)
   const animate = motion()
   let wind = 0
   function frame(dt, walk, camera, lens) {
@@ -311,8 +357,7 @@ export function gardenScene(stein, reduced) {
     hero.root.visible = rig.visible = !lens
     wind += reduced ? dt * 0.15 : dt
     flag(wind)
-    animals(wind)
-    squirrels(wind)
+    squirrels(wind, walk)
     gardenCourt(wind, walk, !!lens)
     if (lens) {
       camera.position.set(lens.x, ground(lens.z) + lens.y, lens.z)
@@ -335,6 +380,8 @@ export function gardenScene(stein, reduced) {
     }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    fox(walk, camera, lens)
+    animals(wind, dt, walk, hero, lens)
     cutaway(camera.position, p, !!lens)
     dome.position.copy(camera.position)
   }

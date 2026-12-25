@@ -44,27 +44,13 @@
   transform: scaleX(-1);
 }
 h1 {
-  font-size: 19cqw;
+  font-size: 27cqw;
   line-height: 1;
   letter-spacing: 0.02em;
   margin-top: 3cqw;
 }
 h1 span {
-  display: block;
   color: var(--gold);
-  font-size: 0.806em;
-  letter-spacing: 0.051em;
-  margin-top: 0.09em;
-}
-h1 small {
-  display: block;
-  font:
-    550 5.2cqw/1.1 jost,
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.24em;
-  padding-left: 0.24em;
-  margin-top: 3cqw;
 }
 .signature {
   margin: 2cqw 0 3cqw;

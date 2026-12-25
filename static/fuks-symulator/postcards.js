@@ -329,15 +329,8 @@ function browse(box, rolls, requested, retake, remember) {
   }
   send.onclick = async () => {
     if (!file) return
-    const card = roll.cards[current]
     try {
-      await navigator.share({
-        files: [file],
-        title: 'Czarny Konwent: Pierwsza knajpa',
-        text: ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-          ? card.dare
-          : card.dare + ' ' + location.origin + location.pathname,
-      })
+      await navigator.share({ files: [file], title: 'Fuks!' })
     } catch (error) {
       if (error.name !== 'AbortError') status.textContent = 'Nie udało się udostępnić. Pobierz obraz i wyślij go znajomym.'
     }

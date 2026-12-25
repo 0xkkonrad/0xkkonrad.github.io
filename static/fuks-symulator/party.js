@@ -266,6 +266,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const songSway = singing && !o && !g.blocking ? Math.sin(cadence) * energy * (0.89 + 0.44 * evening) : 0
   const downbeat = singing && !o ? Math.max(0, Math.cos(cadence * 2)) ** 4 : 0
   const knock = applause ? Math.max(0, Math.cos((g.applaudUntil - t) * 13.6 - (i % 4) * 0.13)) ** 5 : 0
+  const tipHat = social && state.borrowedTail && !g.roaming && distance(p, g) < 3.6
+    ? pulse((t + i * 2.37) % 9, 0, 0.26, 0.47, 0.32) : 0
   const cheer = Math.max(
     hostMug ? hosting * 0.94 : 0,
     b.clear * 0.79,
@@ -462,7 +464,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     }
     // Express the beats in the shoulder's local coordinates so wrists
     // follow the sleeve and keep their original delivery and catch IK.
-    const extra = Math.max(b.primp, b.wave, b.wring, b.wipe, b.cup, b.innocent)
+    if (tipHat) target.lerp(hand.set(-0.15, 0.49, 0.22), tipHat)
+    const extra = Math.max(tipHat, b.primp, b.wave, b.wring, b.wipe, b.cup, b.innocent)
     if (b.primp) target.lerp(hand.set(-0.176 + 0.064 * b.angle, 0.114, 0.302), b.primp)
     if (b.wave) target.lerp(hand.set(0.132 + 0.163 * b.angle, 0.527, 0.249), b.wave)
     if (b.innocent) target.lerp(hand.set(-0.149, -0.111, 0.317), b.innocent)

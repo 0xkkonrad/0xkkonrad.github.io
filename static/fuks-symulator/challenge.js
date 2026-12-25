@@ -187,7 +187,7 @@ function shareDare(card, getFile) {
   native.onclick = async () => {
     const file = getFile?.()
     const text = reply ? card.line : target(d)
-    const payload = { title: 'Czarny Konwent: Pierwsza knajpa', text: text + ' ' + url }
+    const payload = { title: 'Fuks!', text: text + ' ' + url }
     try {
       if (file && navigator.canShare?.({ files: [file] })) payload.files = [file]
       await navigator.share(payload)

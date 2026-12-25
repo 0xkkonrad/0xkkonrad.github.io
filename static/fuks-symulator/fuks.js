@@ -1,3 +1,4 @@
+import { brushTail } from './fox.js'
 import * as T from './vendor/three.module.min.js'
 import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, gold } from './models.js'
 import { clamp, angle } from './map.mjs'
@@ -157,6 +158,7 @@ export function fuks(scene, stein, helper = false) {
   for (const [x,y,r] of [[0,0,.1],[.04,-.09,.055],[-.045,.04,.05]]) ball(damp, 0x855b36, x,y,.008,r,.72*r,.022)
   bake(damp)
   packBody(bodyTurn, [damp, blush, delivery?.tray, broom, ritual.root, ...drinks.map((drink) => drink.root)])
+  const plume = !helper && brushTail(hat, 0.14, 0.073, -0.164)
   const contact = shade(root, 0, 0.026, 0, 1.27, 0.91)
   const floorShadows = sides.map(() => shade(root, 0, 0.027, 0, 0.55, 0.69))
   function animate(n, m, dt) {
@@ -176,6 +178,10 @@ export function fuks(scene, stein, helper = false) {
       }
     }
     const amount = m.reduced ? 0.32 : 1
+    if (plume) {
+      plume.visible = !!n.borrowedTail
+      plume.rotation.set(-1.22 + 0.5 * run + 0.09 * stride * Math.sin(phase), -0.47 + amount * (turn * 0.5 + 0.34 * Math.sin(t * 4)), 0, 'YXZ')
+    }
     const { flourish } = m
     const tip = gait.toast ? 0.21 + 0.41 * gait.tilt : m.tip
     const fidget = Math.sin(t * 3.79)
@@ -598,7 +604,7 @@ export function fuks(scene, stein, helper = false) {
       broom.quaternion.setFromUnitVectors(up, offset.normalize())
     }
   }
-  return { root, animate, returns }
+  return { root, animate, returns, hat, body }
 }
 
 // The other fuks uses the same joints and foot timing on his existing circuit.
