@@ -1,5 +1,5 @@
 import { portrait } from './olderman.js'
-import { atLectern, entryCaption, firstSubject, guestbookDares, nibPosition } from './guestbook.mjs'
+import { atLectern, entryCaption, firstSubject, guestbookDares, inkPoint, nibPosition } from './guestbook.mjs'
 
 const css = document.createElement('link')
 css.rel = 'stylesheet'
@@ -28,7 +28,7 @@ function paper(ctx, strokes) {
   ctx.strokeStyle = '#142e58'
   ctx.lineWidth = 7
   ctx.lineCap = ctx.lineJoin = 'round'
-  for (const stroke of strokes) ctx.stroke(stroke)
+  for (const stroke of strokes) ctx.stroke(stroke.path)
 }
 
 // Fit the existing postcard window. Leave its clock and postmark clear.
@@ -88,7 +88,10 @@ function makeDialog() {
         <span id="guestSubject" role="img">${'<i></i>'.repeat(guestbookDares.length)}</span>
         <button id="nextDare" aria-label="Następny temat">${subjectArrow}</button>
       </nav>
-      <button id="openLedger" aria-controls="oldLedger" hidden>Wcześniejsze wpisy</button>
+      <div class="guestLinks">
+        <button id="openLedger" aria-controls="oldLedger" hidden>Moje wpisy</button>
+        <button id="publicLedger" aria-controls="oldLedger" hidden>Wpisy gości</button>
+      </div>
     </div>
     <div class="bindingRight">
       <div class="inkHead"><span id="guestMood"></span><time></time>
@@ -110,12 +113,15 @@ function makeDialog() {
         <button id="undoInk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L2 11l6 6M2 11h13q7 0 7 9"/></svg>Cofnij</button>
         <button id="discardInk">Odrzuć</button>
         <button id="signPage">Zapisz wpis</button>
+        <button id="publishInk" hidden>Opublikuj</button>
         <button id="rewriteInk">Od nowa</button>
-        <button id="viewEntry">Pocztówki ${subjectArrow}</button>
+        <button id="viewEntry">Pocztówki</button>
       </div>
     </div>
     <section id="oldLedger" hidden>
       <img alt="Wpis z poprzedniej knajpy">
+      <canvas id="publicInk" hidden aria-label="Rysunek gościa"></canvas>
+      <button id="retryLedger" hidden>Spróbuj ponownie</button>
       <p id="entryTitle" aria-live="polite"></p>
       <nav aria-label="Wcześniejsze wpisy">
         <button id="olderEntry" aria-label="Poprzedni wpis">‹</button>
@@ -138,8 +144,21 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     discard = $('#discardInk'),
     sign = $('#signPage')
   const rewrite = $('#rewriteInk'),
-    show = $('#viewEntry')
+    show = $('#viewEntry'),
+    publish = $('#publishInk')
   let night, pages, subject, side, pair, current, pointer, last, stroke
+  let shared
+
+  async function connect() {
+    if (shared) return
+    try {
+      const book = await import('./public-book.js')
+      if (!await book.available()) return
+      shared = book
+      $('#publicLedger').hidden = false
+      if (dialog.open) update()
+    } catch { /* The local book works offline. */ }
+  }
 
   function update() {
     const signed = !!current.signed && !current.editing
@@ -149,36 +168,119 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     undo.hidden = discard.hidden = sign.hidden = signed
     rewrite.hidden = !signed
     show.hidden = !signed || !view || !pair.card
+    publish.hidden = !signed || !shared || !!current.published
+    publish.disabled = !!current.sending
     undo.disabled = sign.disabled = !current.draft.length
     discard.disabled = !current.draft.length && !current.editing
-    hint.textContent = signed ? reply : side ? 'Pióro chodzi na odwrót.' : 'Miejsce na podpis lub rysunek'
+    hint.textContent = signed ? current.status || reply : side ? 'Pióro chodzi na odwrót.' : 'Miejsce na podpis lub rysunek'
+  }
+
+  publish.onclick = async () => {
+    const page = current
+    if (publish.hidden || page.sending) return
+    page.sending = true
+    page.status = 'Publikowanie…'
+    update()
+    try {
+      await shared.publish(page, subject, side)
+      page.published = true
+      page.status = 'Opublikowano'
+    } catch (error) {
+      page.status = error.message === 'size' ? 'Za dużo kresek. Limit to 128.'
+        : error.message === 'limit' ? 'Spróbuj za minutę.' : 'Nie udało się potwierdzić. Spróbuj ponownie.'
+    } finally {
+      page.sending = false
+      if (current === page && dialog.open) update()
+    }
   }
 
   const ledger = $('#oldLedger')
+  const image = $('#oldLedger img'), publicInk = $('#publicInk'), retry = $('#retryLedger')
+  const title = $('#entryTitle'), prev = $('#olderEntry'), next = $('#newerEntry')
   let archive = [],
     leaf = 0
+  let readingPublic = false, readId = 0, batch, cursors
+
+  function openLedger(isPublic) {
+    release()
+    readingPublic = isPublic
+    image.hidden = isPublic
+    publicInk.hidden = retry.hidden = true
+    ledger.hidden = false
+    dialog.setAttribute('aria-labelledby', 'entryTitle')
+    $('#backToInk').focus()
+  }
+
   function browse(index) {
     if (!archive.length) return
-    release()
     leaf = (index + archive.length) % archive.length
     const saved = archive[leaf]
-    ledger.querySelector('img').src = saved.image
-    $('#entryTitle').textContent = saved.title + ' · ' + (leaf + 1) + '/' + archive.length
-    $('#olderEntry').disabled = $('#newerEntry').disabled = archive.length === 1
-    if (ledger.hidden) {
-      ledger.hidden = false
-      dialog.setAttribute('aria-labelledby', 'entryTitle')
-      $('#backToInk').focus()
+    image.src = saved.image
+    title.textContent = saved.title + ' · ' + (leaf + 1) + '/' + archive.length
+    prev.disabled = next.disabled = archive.length === 1
+  }
+
+  function display(index) {
+    leaf = index
+    const entry = batch.entries[leaf]
+    prev.disabled = leaf <= 0 && cursors.length === 1
+    next.disabled = leaf >= batch.entries.length - 1 && !batch.before
+    publicInk.hidden = !entry
+    if (!entry) {
+      title.textContent = 'Brak wpisów'
+      return
+    }
+    if (publicInk.width !== paperWidth) {
+      publicInk.width = paperWidth
+      publicInk.height = paperHeight
+    }
+    paper(publicInk.getContext('2d'), shared.paths(entry.ink))
+    const date = entry.day.split('-').reverse().join('.')
+    title.textContent = [entryCaption(entry.prompt).title, label[entry.side], date].join(' · ')
+  }
+
+  async function loadBatch(stack, backwards = false) {
+    const id = ++readId
+    title.textContent = 'Wczytywanie…'
+    publicInk.hidden = retry.hidden = prev.disabled = next.disabled = true
+    try {
+      const result = await shared.readBatch(stack.at(-1))
+      if (id !== readId) return
+      cursors = stack
+      batch = result
+      display(backwards ? Math.max(0, batch.entries.length - 1) : 0)
+    } catch {
+      if (id !== readId) return
+      title.textContent = 'Nie udało się wczytać wpisów'
+      retry.hidden = false
+      retry.onclick = () => loadBatch(stack, backwards)
     }
   }
+
+  function flip(step) {
+    if (!readingPublic) return browse(leaf + step)
+    if (leaf + step < 0) return loadBatch(cursors.slice(0, -1), true)
+    if (leaf + step >= batch.entries.length) return loadBatch([...cursors, batch.before])
+    display(leaf + step)
+  }
   function write() {
+    readId++
+    batch = cursors = null
+    retry.onclick = null
     ledger.hidden = true
     dialog.setAttribute('aria-labelledby', 'guestTitle')
-    if (dialog.open) $('#openLedger').focus()
+    if (dialog.open) $(readingPublic ? '#publicLedger' : '#openLedger').focus()
   }
-  $('#openLedger').onclick = () => browse(0)
-  $('#olderEntry').onclick = () => browse(leaf - 1)
-  $('#newerEntry').onclick = () => browse(leaf + 1)
+  $('#openLedger').onclick = () => {
+    openLedger(false)
+    browse(0)
+  }
+  $('#publicLedger').onclick = () => {
+    openLedger(true)
+    loadBatch([0])
+  }
+  prev.onclick = () => flip(-1)
+  next.onclick = () => flip(1)
   $('#backToInk').onclick = write
   function release() {
     if (pointer != null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
@@ -217,12 +319,14 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     // Safari paints nothing for a segment of zero length. Let a tap leave a dot.
     if (point[0] === last[0] && point[1] === last[1]) point = [point[0] + 0.01, point[1]]
     if (!stroke) {
-      stroke = new Path2D()
-      stroke.moveTo(...last)
+      stroke = { path: new Path2D(), points: [inkPoint(last)] }
+      stroke.path.moveTo(...last)
       current.draft.push(stroke)
       update()
     }
-    stroke.lineTo(...point)
+    stroke.path.lineTo(...point)
+    const packed = inkPoint(point)
+    if (packed !== stroke.points[stroke.points.length - 1]) stroke.points.push(packed)
     ctx.beginPath()
     ctx.moveTo(...last)
     ctx.lineTo(...point)
@@ -304,7 +408,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     if (!ledger.hidden) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
-        browse(leaf + (e.key === 'ArrowLeft' ? -1 : 1))
+        $(e.key === 'ArrowLeft' ? '#olderEntry' : '#newerEntry').click()
       }
       return
     }
@@ -317,6 +421,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     if (!dialog.open) return
     release()
     dialog.close()
+    write()
     onChange()
   }
   return {
@@ -341,6 +446,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
       side = Number(n.impairment > 0)
       turn(0)
       dialog.showModal()
+      connect()
       onChange()
       return true
     },

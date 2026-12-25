@@ -1,7 +1,7 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.1.2'
+export const version = '1.2.0'
 const season = 1
 // Public web app. Only the script has access to the private workbook.
 const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'
@@ -92,25 +92,35 @@ async function syncPlaytest(updated) {
   }
 }
 
-async function request(entry) {
+export function submissionId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+export async function sheetRequest(query, body) {
+  if (!endpoint) throw new Error('offline')
   const abort = new AbortController()
   const timeout = setTimeout(() => abort.abort(), 15000)
   try {
     const options = { credentials: 'omit', cache: 'no-store', signal: abort.signal }
-    if (entry) {
-      const { id, name, score, served, version } = entry
+    if (body) {
       options.method = 'POST'
-      options.body = new URLSearchParams({ id, name, score, served, version, season, mode: 'normal', seconds: 300 })
+      options.body = new URLSearchParams(body)
     }
-    const response = await fetch(endpoint, options)
+    const response = await fetch(endpoint + query, options)
     if (!response.ok) throw new Error()
     const result = await response.json()
     if (result.error) throw new Error(result.error)
-    if (result.season !== season || !Array.isArray(result.daily) || !Array.isArray(result.all)) throw new Error()
     return result
   } finally {
     clearTimeout(timeout)
   }
+}
+
+async function request(entry) {
+  const { id, name, score, served, version } = entry || {}
+  const result = await sheetRequest('', entry && { id, name, score, served, version, season, mode: 'normal', seconds: 300 })
+  if (result.season !== season || !Array.isArray(result.daily) || !Array.isArray(result.all)) throw new Error()
+  return result
 }
 
 export function rankings(changed) {
@@ -256,7 +266,7 @@ export function rankings(changed) {
     get open() { return dialog.open },
     offer(n, target) {
       if (n.phase !== 'finished' || n.score <= 0 || n.lesson || n.challenge || n.preset || n.coaching) return
-      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
+      const id = submissionId()
       const button = document.createElement('button')
       const run = { id, score: n.score, served: n.served, version, day: dayInWarsaw(), button }
       button.id = 'addScore'

@@ -333,13 +333,37 @@
   }
 }
 
-#guestbook #openLedger {
+#guestbook .guestLinks {
   grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+}
+#guestbook .guestLinks button {
   color: var(--gold);
   min-height: 44px;
-  font-size: 0.9em;
+  font-size: 0.87em;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+#guestbook #publishInk {
+  color: var(--paper);
+  background: var(--inked);
+  margin-right: auto;
+}
+#guestbook .inkActions:has(#publishInk:not([hidden])) #viewEntry {
+  background: transparent;
+  color: var(--inked);
+  padding-inline: 0.2em;
+}
+#guestbook.inkSaved .inkActions {
+  font-size: 0.93em;
+}
+@media (max-width: 360px) {
+  #guestbook.inkSaved .inkActions {
+    font-size: 0.84em;
+  }
 }
 /* Hide the writing controls from focus as well as the page while reading. */
 #guestbook:has(#oldLedger:not([hidden])) > :not(#oldLedger) {
@@ -358,13 +382,21 @@
   padding: 0.4em;
   border: 1px solid currentColor;
 }
-#oldLedger img {
+#oldLedger img,
+#publicInk {
+  grid-area: 1 / 1;
   height: 100%;
   width: 100%;
   object-fit: contain;
   min-height: 0;
+  min-width: 0;
+}
+#retryLedger {
+  grid-area: 1 / 1;
+  text-decoration: underline;
 }
 #oldLedger p {
+  grid-row: 2;
   margin: 0.4em 0;
   text-align: center;
 }
@@ -376,6 +408,13 @@
 #guestbook #oldLedger button {
   min-height: 44px;
   min-width: 44px;
+}
+#guestbook #oldLedger button:not(#backToInk) {
+  font-size: 1.4em;
+  line-height: 1;
+  height: 1.8em;
+  min-width: 1.8em;
+  width: auto;
 }
 #guestbook #backToInk {
   width: auto;
