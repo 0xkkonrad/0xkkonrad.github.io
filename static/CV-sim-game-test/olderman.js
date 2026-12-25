@@ -103,7 +103,6 @@ const lessons = {
   run: ['No, teraz do wąsacza.', 'Wpadniesz na kogoś, rozlejesz piwo'],
   pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Za mocno i piwo ląduje na kamizelce'],
   served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],
-  storage: ['Nalej na zapas, fuksie.', 'Cztery miejsca przy soku'],
   wash: ['Nie biegaj z każdym z osobna.', 'Zlew myje cztery kufle naraz'],
   catch: ['Łap, fuksie!', 'Kufel leci w błękitne koło'],
   camera: ['Zrób nam zdjęcie, póki jeszcze wyglądamy.', 'Aparat leży przy fortepianie'],
@@ -116,11 +115,10 @@ const lessons = {
   song: ['Słyszysz? Będą śpiewać!', 'Gość z nutką zna tytuł'],
 }
 function tip(n, aim) {
-  if (aim?.type === 'slot') return
   if (n.impairment === 4 && !n.rested) return 'dizzy'
   if (aim?.type === 'toast') return 'toast'
   if (n.served === 0) {
-    if (n.people[2].order?.kind !== 'light' || n.t > 59 || n.slots.some((s) => s.m)) return
+    if (n.people[2].order?.kind !== 'light' || n.t > 59) return
     const ready = n.hands.some((m) => m?.kind === 'light' && m.fill >= 0.66 && m.foam <= 0.19)
     if (ready) return aim?.obj === n.people[2] ? 'pass' : 'run'
     if (aim?.type === 'tap' && aim.obj.id === 'light' && !n.hands.some((m) => m?.foam > 0.19)) return 'tap'
@@ -136,7 +134,6 @@ function tip(n, aim) {
   if (aim?.type === 'camera') return 'camera'
   if (n.director.heat > 0.65) return
   if (n.p.z > 6.7) {
-    if (n.hands.every((m) => m?.fill >= 0.66) && n.slots.some((s) => !s.m)) return 'storage'
     if (aim?.type === 'tap' && aim.obj.id === 'berry' && n.waiting.some((g) => recipes[g.order.kind].base)) return 'berry'
     if (aim?.type === 'tap' && n.people.some((g) => g.order?.head && g.order.kind === aim.obj.id)) return 'foam'
   } else if (aim?.type === 'person' && n.hands.some(Boolean) && n.t - n.director.lastPass < 3) return 'chain'

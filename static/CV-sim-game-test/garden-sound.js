@@ -23,16 +23,20 @@ export function gardenSound(ctx, walk) {
       noise.connect(band).connect(level).connect(ctx.destination)
       return level.gain
     }
-    const leaves = filter(1200),
+    const water = filter(5800),
+      leaves = filter(1200),
       flag = filter(242),
       step = filter(3480)
     noise.start()
-    sound = { leaves, flag, step, last: walk.t, stop: () => noise.stop() }
+    sound = { leaves, flag, water, step, last: walk.t, stop: () => noise.stop() }
   }
   const time = ctx.currentTime
   const breeze = 0.5 + 0.5 * Math.sin(walk.t * 1.38)
   sound.leaves.setTargetAtTime(0.021 + 0.039 * breeze, time, 0.3)
-  sound.flag.setTargetAtTime(((0.46 * breeze ** 6) / (1 + walk.p.z)) * Math.sin(walk.t * 17) ** 2, time, 0.04)
+  const { x, z } = walk.p
+  const pool = Math.min(Math.hypot(x, z + 17.5), Math.hypot(Math.abs(x) - 12, z + 15))
+  sound.water.setTargetAtTime(0.123 / (1 + 0.16 * pool * pool), time, 0.11)
+  sound.flag.setTargetAtTime(((0.46 * breeze ** 6) / (1 + Math.hypot(x, z))) * Math.sin(walk.t * 17) ** 2, time, 0.04)
   if (walk.p.speed > 0.4 && walk.t - sound.last > 0.84 / Math.min(6, walk.p.speed)) {
     sound.last = walk.t
     sound.step.setValueAtTime(0.18, time)

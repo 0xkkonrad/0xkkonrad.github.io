@@ -30,7 +30,7 @@ export function useKettle(n, tap) {
     n.effect('wipe', .75, tap)
   } else if (k.phase === 'idle') {
     if (!n.waiting.some((g) => g.order.kind === 'tea')) { n.note('Brak zamówień na herbatę', 1.4); return }
-    const alreadyMade = [...n.hands, ...n.slots.map((s) => s.m), ...n.loose.map((s) => s.m), n.helper.job?.m].some((m) => m?.kind === 'tea')
+    const alreadyMade = [...n.hands, ...n.loose.map((s) => s.m), n.helper.job?.m].some((m) => m?.kind === 'tea')
     if (alreadyMade) { n.note('Herbata już gotowa', 1.4); return }
     Object.assign(k, { phase: 'heating', errand: false, readyAt: n.t + heatSeconds, boilAt: n.t + heatSeconds + boilSeconds, served: n.served })
     n.effect('setdown', .85, tap)
@@ -40,7 +40,7 @@ export function useKettle(n, tap) {
   } else {
     k.phase = 'steeped'
     if (n.hands.some(Boolean) || !n.clean || (!n.personalMug && n.clean === 1 && n.waiting.some((g) => g.order.engraved))) {
-      n.note(n.hands.some(Boolean) ? 'Odłóż napoje · czajnik wyłączony' : 'Przynieś czysty kufel', 1.6)
+      n.note(n.hands.some(Boolean) ? 'Czajnik wyłączony · zwolnij ręce' : 'Przynieś czysty kufel', 1.6)
       return
     }
     n.clean--

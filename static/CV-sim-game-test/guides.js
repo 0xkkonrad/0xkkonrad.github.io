@@ -3,7 +3,6 @@ import { wall } from './eks.mjs'
 import * as T from './vendor/three.module.min.js'
 import {
   stations,
-  counter,
   canPhotograph,
   canSign,
   distance,
@@ -14,56 +13,10 @@ import {
   poolCapacity,
   aisleClear,
 } from './map.mjs'
-import { inventory, drinkHand, recipes } from './service.mjs'
-
-// A single strip of four nameplates sits on the lip of the cabinet.
-// Redraw only on a change of drink or selection, even with a moving camera.
-function counterLabels(scene) {
-  const panel = document.createElement('canvas')
-  panel.width = 768
-  panel.height = 72
-  const ctx = panel.getContext('2d')
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const map = new T.CanvasTexture(panel)
-  map.colorSpace = T.SRGBColorSpace
-  map.minFilter = T.LinearFilter
-  map.generateMipmaps = false
-  const labels = new T.Mesh(
-    new T.PlaneGeometry(counter.spacing * 4, 0.39),
-    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-  )
-  labels.rotation.x = -Math.PI / 2
-  labels.position.set(counter.x, 1.206, counter.z + 0.625)
-  scene.add(labels)
-  const kinds = []
-  let previous
-  return (n, aim) => {
-    labels.visible = !!n && n.p.z > 5.85 && n.p.x < 0 && n.pouring < 0
-    if (!labels.visible) return
-    const active = aim?.type === 'slot' ? aim.obj : null
-    if (active === previous && n.slots.every((s, i) => s.m?.kind === kinds[i])) return
-    previous = active
-    ctx.clearRect(0, 0, panel.width, panel.height)
-    for (const [i, slot] of n.slots.entries()) {
-      const centre = 96 + 192 * i
-      const kind = (kinds[i] = slot.m?.kind)
-      const name = kind ? recipes[kind].label : String(i + 1)
-      ctx.fillStyle = slot === active ? (kind ? '#75eeff' : '#fff4c8') : '#072526'
-      ctx.fillRect(centre - 87, 0, 174, 72)
-      ctx.fillStyle = slot === active ? '#072526' : kind ? '#fffaeb' : '#f2c877'
-      const split = name.lastIndexOf(' ')
-      const lines = name.length > 10 && split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name]
-      ctx.font = 'bold ' + (lines.length > 1 ? 34 : 50) + 'px jost, sans-serif'
-      lines.forEach((text, j) => ctx.fillText(text, centre, 38 + (j - (lines.length - 1) / 2) * 34, 160))
-    }
-    map.needsUpdate = true
-  }
-}
+import { inventory, drinkHand } from './service.mjs'
 
 // Wayfinding lives on the floor, leaving the tables and people's faces clear.
 export function guides(scene, reduced) {
-  const labels = counterLabels(scene)
   const paint = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide, depthWrite: false })
   const glint = paint(0xffda73)
   const ring = new T.Mesh(new T.RingGeometry(0.91, 1, 44), glint)
@@ -92,35 +45,32 @@ export function guides(scene, reduced) {
     mesh.setMatrixAt(mesh.count++, cue.matrix)
   }
   const ping = new T.InstancedMesh(new T.RingGeometry(0.265, 0.318, 24), paint(0x9fe5fa), 36)
-  const shelf = new T.InstancedMesh(new T.RingGeometry(0.193, 0.292, 24), paint(0xffffff), 4)
-  const swatch = new T.Color()
   const hazard = new T.InstancedMesh(
     new T.RingGeometry(hazardRadius - 0.055, hazardRadius, 24),
     paint(0xff9f48),
     poolCapacity + inventory,
   )
   const spot = new T.InstancedMesh(new T.RingGeometry(0.78, 1, 36), paint(0xfff4c8), 3)
-  shelf.setColorAt(0, swatch)
-  for (const m of [ping, hazard, shelf, spot]) {
+  for (const m of [ping, hazard, spot]) {
     m.frustumCulled = false
     scene.add(m)
   }
-  // A ring sits around the chair, on the bar or the counter, or on the floor.
+  // A ring sits around the chair, on the bar, or on the floor.
   const isPerson = (type) => ['person', 'helper', 'toast', 'singer'].includes(type)
   const level = (type, obj) =>
     isPerson(type)
       ? 0.981
+      : type === 'cupboard' ? 1.43
       : type === 'tap' || type === 'sink'
         ? 1.09
-        : ['loose', 'empty', 'catch', 'slot'].includes(type)
+        : ['loose', 'empty', 'catch'].includes(type)
           ? obj.y + 0.02
           : 0.08
-  const girth = (type) => (type === 'slot' ? 0.44 : type === 'tap' ? 0.446 : isPerson(type) ? 0.615 : 0.53)
+  const girth = (type) => (type === 'tap' ? 0.446 : isPerson(type) ? 0.615 : 0.53)
   let lastPool, lastGlass
   return (n, aim, trip) => {
-    labels(n, aim)
     ring.visible = false
-    ping.count = trail.count = arrows.count = shelf.count = spot.count = 0
+    ping.count = trail.count = arrows.count = spot.count = 0
     hazard.visible = !!n
     if (
       n &&
@@ -148,16 +98,6 @@ export function guides(scene, reduced) {
         mark(spot, obj.x, level(type, obj), z, 0, girth(type) * 1.1 + 0.03 * Math.sin(t * 6))
       }
       spot.instanceMatrix.needsUpdate = true
-    }
-    // Repeat the tap colours under parked drinks, especially the blue
-    // of 0,0%. Keep a separate outer ring for the current action.
-    if (p.z > 5.85 && p.x < 0) {
-      for (const slot of n.slots) {
-        if (!slot.m) continue
-        mark(shelf, slot.x, slot.y + 0.009, slot.z)
-        shelf.setColorAt(shelf.count - 1, swatch.set(recipes[slot.m.kind].rim))
-      }
-      if (shelf.count) shelf.instanceMatrix.needsUpdate = shelf.instanceColor.needsUpdate = true
     }
     if (aim?.type === 'sweep') {
       ring.visible = true
@@ -226,7 +166,7 @@ export function guides(scene, reduced) {
     const tint = shot ? (shot.error > shot.width ? 0xff5232 : shot.error >= -shot.width ? 0x71ffab : 0xffdb71) : 0xffdc78
     ring.visible = true
     // Draw the catch circle just around the chair, or directly on the counter.
-    glint.color.setHex(type === 'slot' ? (obj.m ? 0x75eeff : 0xfff4c8) : tint)
+    glint.color.setHex(tint)
     ring.position.set(obj.x, level(type, obj), obj.z + (type === 'guestbook' ? 0.95 : 0))
     ring.scale.setScalar(girth(type) + 0.027 * Math.sin(t * 6))
     if (n.charge) {

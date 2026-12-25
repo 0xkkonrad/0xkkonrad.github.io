@@ -2,8 +2,8 @@
 export const drinks = [
   { id: 'light', label: 'Jasne', x: 0, color: 0xef971a, rim: '#ffbd40', rate: 0.69, after: 0 },
   { id: 'dark', label: 'Ciemne', x: 1.16, color: 0x552015, rim: '#8b4126', rate: 0.58, after: 2 },
-  { id: 'zero', label: '0,0%', x: -1.16, color: 0xe6bc4c, rim: '#44bffd', rate: 0.65, after: 4 },
-  { id: 'berry', label: 'Malinowe', base: 'light', x: -2.32, color: 0xd32359, rim: '#f74478', rate: 0.94, after: 6 },
+  { id: 'zero', label: '0,0%', x: -1.42, color: 0xe6bc4c, rim: '#44bffd', rate: 0.65, after: 4 },
+  { id: 'berry', label: 'Malinowe', base: 'light', x: -2.94, color: 0xd32359, rim: '#f74478', rate: 0.94, after: 6 },
   { id: 'tea', label: 'Herbata', x: 2.32, color: 0xb85a16, rim: '#f1b85d', after: 8 },
 ].map((d) => ({ ...d, y: 1.58, z: 9.55, reach: 2.55 }))
 export const recipes = {
@@ -69,6 +69,23 @@ export function prepPlan(n, waiting = n.waiting) {
   }
   return plan
 }
+// The sink keeps each order's drink or base, including a half that can
+// still be finished. A spilled tea needs a fresh brew.
+export function unwantedHands(n) {
+  const plan = prepPlan(n)
+  const pending = plan.filter((r) => r.hand < 0)
+  const unwanted = []
+  for (const [i, m] of n.hands.entries()) {
+    if (!m || plan.some((r) => r.hand === i)) continue
+    const kind = m.kind === 'half' ? 'blend' : m.kind
+    const ticket = pending.findIndex(({ order }) =>
+      !!order.engraved === !!m.engraved && (order.kind === kind || recipes[order.kind].base === kind))
+    if (m.water || kind === 'tea' || ticket < 0) unwanted.push(i)
+    else pending.splice(ticket, 1)
+  }
+  return unwanted
+}
+
 export function syrupStep(n, plan = prepPlan(n)) {
   const pending = plan.filter((r) => !r.ready && recipes[r.order.kind].base)
   const spare = pending.find((r) => r.hand >= 0)
@@ -90,29 +107,6 @@ export function syrupHint(n, hold = '') {
   if (step.hand < 0) return 'Najpierw nalej ' + baseDrink[d.base]
   return (hold ? hold + '  ·  ' : '') + 'Sok → ' + d.label.toLowerCase()
 }
-// If both hands are full, keep the drink for the most urgent ticket.
-export function storageHand(n) {
-  const valid = (m) => m && !m.water && m.kind !== 'half' && m.fill >= 0.66 && m.foam <= 0.19
-  const [a, b] = n.hands
-  if (!valid(a)) return valid(b) ? 1 : -1
-  if (!valid(b)) return 0
-  const first = prepPlan(n).find((row) => row.ready)
-  return first ? 1 - first.hand : 0
-}
-export function slotHint(n, slot, use) {
-  const hand = storageHand(n)
-  if (slot.m && n.hands.some((m) => m && (m.kind === 'tea' || slot.m.kind === 'tea'))) return 'Herbatę niesiesz osobno'
-  if (slot.m && !n.hands.includes(null)) return n.slots.every((s) => s.m) ? 'Blat pełny' : 'Najpierw odłóż jeden kufel'
-  if (!slot.m && hand < 0) {
-    if (n.hands.some((m) => m?.foam > 0.19)) return 'Poczekaj, aż piana opadnie.'
-    if (n.hands.some((m) => m?.kind === 'half')) return 'Najpierw dolej ciemnego.'
-    return n.hands.some(Boolean) ? 'Dolej do zielonego pola przy kranie.' : 'Miejsce na pełny kufel'
-  }
-  const m = slot.m || n.hands[hand]
-  const label = recipes[m.kind].label + (m.head ? ' · ' + foamNames[m.head].toLowerCase() : '')
-  return (use ? use + ' · ' : '') + (slot.m ? 'Weź ' : 'Odłóż ') + label.toLowerCase()
-}
-
 export function recipeHint(n, row) {
   const { order, ready, hand } = row
   if (order.engraved) {

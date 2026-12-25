@@ -92,7 +92,7 @@ function gapAt(gaps, x, z) {
 // null while he still has to walk up to it.
 export function within(state, obj) {
   const chosen = target(state, obj)
-  return chosen && (chosen.obj === obj || (chosen.type === 'slot' && state.slots.includes(obj))) ? chosen : null
+  return chosen?.obj === obj ? chosen : null
 }
 // Ask the game's own targeting where the thing can be used from, so that
 // a new kind of target needs nothing here. Closer is better, but not a

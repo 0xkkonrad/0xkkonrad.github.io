@@ -38,11 +38,3 @@ export function fitTags(tags, width, gap = 4, margin = 24) {
   }
   return placed.map(({ x, bare }) => ({ x, bare }))
 }
-
-// At the counter the syrup tag would be pulled inwards over the rightmost mug, so near the right edge it hides, as it
-// always did within `margin` of it. Between there and the point where its picture would leave the screen it shows
-// without the picture. `reach` is how far the pictured tag reaches right of its tap. Returns 'hidden', 'plain' or ''.
-export function syrupAtCounter(x, width, reach, margin = 24) {
-  if (x > width - margin) return 'hidden'
-  return x > width - reach - 2 ? 'plain' : ''
-}

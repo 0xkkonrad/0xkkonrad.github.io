@@ -1,8 +1,7 @@
 import { kettleAction } from './tea.mjs'
-import { canCarry } from './service.mjs'
 import { householdVerb } from './household.mjs'
 import { pourHand } from './kitchen.mjs'
-import { drinkHand, storageHand, syrupStep } from './service.mjs'
+import { canCarry, drinkHand, syrupStep, unwantedHands } from './service.mjs'
 
 const press = (verb) => ({ verb, hold: false })
 const hold = (verb) => ({ verb, hold: true })
@@ -18,10 +17,6 @@ export function actionFor(n, aim = n.aim) {
   if (household) return press(household)
   const carrying = n.hands.some(Boolean)
   if (type === 'toast') return hold('Toast')
-  if (type === 'slot') {
-    if (obj.m) return canCarry(n.hands, obj.m.kind) ? press('Weź') : null
-    return storageHand(n) >= 0 ? press('Odłóż') : null
-  }
   if (type === 'sweep') return hold(obj.spill ? 'Wytrzyj' : 'Zamieć')
   if (type === 'tap') {
     if (obj.id === 'tea') return n.kettle.phase === 'dirty' ? hold('Wyczyść') : press(kettleAction(n))
@@ -46,7 +41,11 @@ export function actionFor(n, aim = n.aim) {
     return obj.order ? press('Zapytaj') : null
   }
   if (type === 'loose') return canCarry(n.hands, obj.m.kind) ? press('Podnieś') : null
-  if (type === 'sink') return hold(n.dirty ? 'Umyj' : carrying ? 'Opróżnij' : 'Napij się')
+  if (type === 'sink') {
+    if (n.dirty) return hold('Umyj')
+    if (!carrying) return hold('Napij się')
+    return unwantedHands(n).length ? hold('Opróżnij') : null
+  }
   if (type === 'sofa') return n.drinks && !n.rested ? hold('Drzemka') : null
   if (type === 'guestbook') return press('Wpisz się')
   if (type === 'garden') return press('Ogród')

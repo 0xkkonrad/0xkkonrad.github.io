@@ -2,9 +2,6 @@ import {
   aisleClear,
   floorMark,
   inServiceView,
-  coasters,
-  atCounter,
-  canReachCounter,
   acrossWall,
   clamp,
   distance,
@@ -52,9 +49,7 @@ import { warned } from './curve.mjs'
 import { arriving, onStage } from './staging.mjs'
 import {
   drinkHand,
-  prepPlan,
-  storageHand,
-  slotHint,
+  unwantedHands,
   alcoholic,
   canCarry,
   riskyHand,
@@ -70,7 +65,7 @@ import {
 } from './service.mjs'
 import { useHousehold, tickHousehold } from './household.mjs'
 import { tickKettle, useKettle } from './tea.mjs'
-import { duration } from './evening.mjs'
+import { duration, shiftAt } from './evening.mjs'
 const empty = () => ({ x: 0, forward: 0 })
 export function clockText(t) {
   const mins = 1140 + Math.floor(t)
@@ -110,6 +105,7 @@ export class Night {
     this.midnight = false
     this.unscaled = 0
     this.lastOrders = false
+    this.shift = 0
     this.toastBonusUntil = 0
     this.kettle = { phase: 'idle' }
     this.teaOrdered = false
@@ -164,7 +160,6 @@ export class Night {
     this.hands = [null, null]
     this.gestures = [null, null]
     this.loose = []
-    this.slots = coasters.map((pos) => ({ ...pos, m: null }))
     this.drops = []
     this.splash = { hit: false }
     this.pouring = -1
@@ -276,7 +271,8 @@ export class Night {
     // Only squeeze the final seconds if the player is still ahead after
     // learning the basics. A slip restores the margin on subsequent calls.
     const extra = clamp((this.served - 8) / 5) * clamp((this.director.service.form - 0.18) * 2)
-    return round ? 52 - 17 * tempo - 4 * extra : 48 - 22 * tempo - 3 * extra
+    const rush = this.t < this.director.recoverUntil ? 0 : Math.min(this.shift, 2)
+    return round ? 52 - 17 * tempo - 4 * extra - 2 * rush : 48 - 22 * tempo - 3 * extra - 2.5 * rush
   }
   order(g, kind, repeat = false) {
     if (g.sleepUntil > this.t || g.dropped) return
@@ -323,15 +319,16 @@ export class Night {
   }
   closingTime() {
     if (this.phase !== 'play') return
-    if (!this.lastOrders && this.elapsed >= duration - 30) {
-      this.lastOrders = true
-      this.effect('urgent', 1)
-      this.note('Ostatnie zamówienia', 2.5, 2)
+    const shift = shiftAt(this.elapsed)
+    if (shift > this.shift) {
+      this.shift = shift
+      this.lastOrders = shift === 3
+      this.effect('serviceBell', this.lastOrders ? 1 : 0.72)
     }
     if (this.elapsed >= duration && !this.midnight) {
       this.midnight = true
       this.cheerUntil = this.t + 1.55
-      this.effect('perfect')
+      this.effect('midnightBell', 1)
       this.medals.add('Do rana')
       // An eks already called counts, even if the fuks hasn't reached the wall yet.
       const owed = this.eks || this.pendingEks
@@ -463,7 +460,7 @@ export class Night {
       this.effect('flourish', this.multiplier)
     }
   }
-  startRound(available, host) {
+  startRound(available, host, seatsToServe = 3, familiar = null) {
     // One table shares one deadline. Reserve enough space in the ticket row.
     const seats = [
       [0, 1, 2],
@@ -474,16 +471,16 @@ export class Night {
     const home = seats.find((ids) => ids.includes(host?.id))
     const groups = seats
       .map((ids) => ids.map((id) => this.people[id]).filter((g) => available.includes(g) && g.role !== 'filister'))
-      .filter((group) => group.length >= 3)
+      .filter((group) => group.length >= seatsToServe)
     if (!groups.length) return false
     // Serve the table that just raised a toast, or its closest neighbours.
     const away = (group) => (home?.includes(group[0].id) ? 0 : 1)
     if (host) groups.sort((a, b) => away(a) - away(b) || distance(a[0], host) - distance(b[0], host))
-    const party = (host ? groups[0] : choose(this, 'table', this.spawned, groups)).slice(0, 3)
+    const party = (host ? groups[0] : choose(this, 'table', this.spawned, groups)).slice(0, seatsToServe)
     const limit = this.serviceLimit(true)
     const round = { left: party.length, failed: false }
     for (const g of party) {
-      this.order(g, choose(this, 'round', this.spawned, ['light', 'dark', 'light', 'zero'], g.id))
+      this.order(g, choose(this, 'round', this.spawned, familiar || ['light', 'dark', 'light', 'zero'], g.id))
       Object.assign(g.order, { round, end: this.t + limit, limit })
     }
     this.say(party[0], host && !away(party) ? 'A dla reszty stołu, fuksie?' : 'Fuksie! Dla całego stołu!', 3)
@@ -806,31 +803,6 @@ export class Night {
     this.hands[hand] = null
     this.gestures[hand] = { kind: 'serve', at: this.t }
   }
-  useSlot(slot) {
-    if (!this.slots.includes(slot) || !canReachCounter(this.p)) return
-    const taking = !!slot.m
-    if (taking && !canCarry(this.hands, slot.m.kind)) { this.note(slotHint(this, slot, ''), 1.2); return }
-    const hand = taking ? this.hands.indexOf(null) : storageHand(this)
-    if (hand < 0) {
-      this.note(slotHint(this, slot, ''), 1.15)
-      return
-    }
-    const mug = taking ? slot.m : this.hands[hand]
-    if (taking) {
-      this.hands[hand] = mug
-      slot.m = null
-    } else {
-      // A resting glass has no inherited slosh when picked up later.
-      mug.sx = mug.sz = mug.dx = mug.dz = mug.trail = 0
-      this.hands[hand] = null
-      slot.m = mug
-    }
-    this.storage = { taking, x: this.p.x, until: this.t + 2.2 }
-    this.gestures[hand] = { kind: 'set', at: this.t }
-    this.p.goal = Math.atan2(slot.x - this.p.x, this.p.z - slot.z)
-    this.effect(taking ? 'pickup' : 'setdown', 1, slot)
-    this.note(recipes[mug.kind].label + (taking ? ' · W ręku' : ' · Na blacie'), 0.87)
-  }
   use(aim = this.aim) {
     if (this.cantus?.verse?.active && !this.eks) return
     if (this.eks && (this.eks.active || aim?.type !== 'sweep')) {
@@ -847,10 +819,6 @@ export class Night {
     if (useHousehold(this, type)) return
     if (type === 'toast') {
       if (this.toastTarget === g) this.recovery = { ...aim, at: this.t, total: 0.42 }
-      return
-    }
-    if (type === 'slot') {
-      this.useSlot(g)
       return
     }
     if (type === 'empty' && !g.slide) {
@@ -924,6 +892,10 @@ export class Night {
         return
       }
       const wash = type === 'sink' && (this.dirty || this.hands.some(Boolean))
+      if (wash && !this.dirty && !unwantedHands(this).length) {
+        this.note('Te kufle są zamówione', 1.25)
+        return
+      }
       this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
       this.recovery = { ...aim, at: this.t, wash, total: type === 'sofa' ? napSeconds : wash ? 1.05 + this.dirty * 0.14 : 8 }
     } else if (type === 'piano' && !this.pianoUsed && !this.cantus && !this.singer) {
@@ -943,12 +915,6 @@ export class Night {
   discard(kind, i = this.hands[0] ? 0 : 1) {
     const m = this.hands[i]
     if (!m || this.phase !== 'play' || this.eks || this.pouring >= 0) return
-    if (kind === 'set' && atCounter(this.p)) {
-      const empty = this.slots.filter((slot) => !slot.m).sort((a, b) => distance(this.p, a) - distance(this.p, b))
-      if (empty.length) this.useSlot(empty.includes(this.hover) ? this.hover : empty[0])
-      else this.note('Blat pełny', 1.2)
-      return
-    }
     if ((kind === 'throw' || kind === 'drink') && m.fill > 0 && !this.freeReturns) {
       this.note('Najpierw oddaj puste kufle.', 1.3)
       return
@@ -993,6 +959,7 @@ export class Night {
       return
     }
     if (tickFiducit(this, dt)) {
+      this.looking = false
       // The room is silent and the player cannot leave the duet to intervene.
       if (this.kettle.phase === 'heating' || this.kettle.phase === 'ready') {
         this.kettle.readyAt += dt
@@ -1057,9 +1024,8 @@ export class Night {
           if (this.personalMug === 'dirty') this.personalMug = null
           this.dirty = 0
           if (!washed) {
-            const needed = prepPlan(this)
-            for (const [i, m] of this.hands.entries()) {
-              if (!m || needed.some((r) => r.hand === i)) continue
+            for (const i of unwantedHands(this)) {
+              const m = this.hands[i]
               if (m.engraved) this.personalMug = null
               this.spilled += m.fill * 0.5
               this.hands[i] = null

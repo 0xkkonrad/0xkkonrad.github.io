@@ -6,7 +6,7 @@ import { crowd, quietRoom } from './applause.js'
 import { challenge } from './challenge.js'
 import { createGuestbook } from './guestbook.js'
 import { createCamera } from './camera.js'
-import { bench, door, ground, rest, stepGarden, stroll, tripod } from './garden.mjs'
+import { bench, discover, door, fixtures, gardenRoute, ground, rest, stepGarden, stroll, tripod, visibleFixture } from './garden.mjs'
 import { gardenSound } from './garden-sound.js'
 import { postcards, renderEnding } from './postcards.js'
 import { points } from './moments.mjs'
@@ -20,10 +20,11 @@ import { prepareVoices, singVoices } from './duet-sound.js'
 import { createScene } from './scene.js'
 import { dashCooldown } from './physics.mjs'
 import { Night } from './night.mjs'
-import { acrossWall, atCounter, clamp, angle, distance, target } from './map.mjs'
+import { acrossWall, canSign, clamp, angle, distance, stations, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
-import { recipes, slotHint, syrupHint } from './service.mjs'
+import { fullHandsHint, pourHand } from './kitchen.mjs'
+import { recipes, syrupHint, unwantedHands } from './service.mjs'
 import { veteran } from './curve.mjs'
 import { arriving, herald, leadPace, onStage, typedAhead } from './staging.mjs'
 import { actionFor, timed } from './action.mjs'
@@ -33,7 +34,7 @@ import { icon as picture } from './icons.mjs'
 
 import { kettleAction } from './tea.mjs'
 import { householdVerb } from './household.mjs'
-import { clockLeft, grade, grades } from './evening.mjs'
+import { clockLeft, duration, grade, grades, shifts } from './evening.mjs'
 const $ = (id) => document.getElementById(id)
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
 const canvas = $('world'),
@@ -460,6 +461,9 @@ function resetInput() {
 }
 function show(next) {
   garden = null
+  midnightBeat = 0
+  $('serviceSignal').hidden = true
+  document.body.classList.remove('inMirror')
   document.body.classList.remove('inGarden')
   mode = document.body.dataset.view = next
   trip = null
@@ -484,6 +488,7 @@ function menu() {
   canvas.style.filter = ''
   show('menu')
 }
+let midnightBeat = 0
 let accumulated = 0
 let replyCard
 function play(dare) {
@@ -509,6 +514,7 @@ function aimCamera() {
   if (camera.enter(garden || night)) mix()
 }
 function goOutside() {
+  $('serviceSignal').hidden = true
   resetInput()
   garden = stroll()
   garden.effect = night.effect
@@ -534,7 +540,7 @@ function useGarden() {
   else if (obj === bench) {
     resetInput()
     rest(garden)
-  }
+  } else discover(garden, obj)
 }
 function walkGarden(dt) {
   const input = movement()
@@ -545,7 +551,7 @@ function walkGarden(dt) {
   const { p, goal } = garden
   if (goal) {
     const gap = distance(p, goal)
-    if (gap < (goal.reach || 0.13)) garden.goal = null
+    if (gap < (goal.reach || 0.13)) garden.goal = goal.next || null
     else {
       const step = Math.max(gap, dt * 4.2)
       input.x = (goal.x - p.x) / step
@@ -563,14 +569,33 @@ function walkGarden(dt) {
   }
 }
 function gardenTap(point) {
-  for (const obj of [tripod, bench, door]) {
+  for (const obj of fixtures) {
+    if (!visibleFixture(garden.p, obj)) continue
     const pos = room.project(obj, ground(obj.z) + obj.y)
     if (pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52) {
-      garden.goal = obj
+      garden.goal = gardenRoute(garden.p, obj)
       return
     }
   }
-  garden.goal = room.floorPoint(point)
+  garden.goal = gardenRoute(garden.p, room.floorPoint(point))
+}
+const gardenSign = $('gardenSign')
+gardenSign.onclick = () => {
+  if (!active() || garden || !canSign(night)) return
+  resetInput()
+  if (within(night, stations.garden)) goOutside()
+  else if (!go({ obj: stations.garden })) night.note('Przejście zablokowane', 1.1)
+}
+function signpost(n) {
+  const show = canSign(n) && !n.looking && !n.fiducit && n.p.z > -1 && n.p.z < 7.3 && !trip
+  const point = show && room.project(stations.garden, 2.12)
+  gardenSign.hidden = !show || (!point && n.p.x < -0.5)
+  if (gardenSign.hidden) return
+  const edge = Math.sin(Math.atan2(stations.garden.x - n.p.x, n.p.z - stations.garden.z) - n.p.orbit)
+  const x = point ? point.x * innerWidth / 100 : edge >= 0 ? innerWidth : 0
+  const y = point ? point.y * innerHeight / 100 : innerHeight * 0.48
+  gardenSign.style.left = clamp(x, 52, innerWidth - 52) + 'px'
+  gardenSign.style.top = clamp(y, 118, innerHeight - 160) + 'px'
 }
 function pause() {
   if (paused() || camera?.active || (mode === 'play' && night.phase !== 'play')) return
@@ -656,7 +681,6 @@ function hint(aim) {
   if (n.prep) return 'Otwieranie'
   if (aim?.type === 'tap' && n.leak?.tap === aim.obj) return touch() ? '' : use + 'Zakręć kran'
   if (aim?.type === 'tap' && aim.obj.id === 'tea') return touch() ? '' : use + kettleAction(n)
-  if (aim?.type === 'slot') return slotHint(n, aim.obj, key)
   if (aim?.type === 'sweep') return hold + (aim.obj.spill ? 'Wytrzyj kałużę' : 'Zamieć szkło')
   if (aim?.type === 'book')
     return use + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
@@ -665,8 +689,12 @@ function hint(aim) {
   if (!aim && !n.freeReturns && !full && n.dirty) return 'Do zlewu'
   if (aim?.type === 'empty') return use + 'Zbierz kufle'
   if (aim?.type === 'sink') {
-    if (!key) return n.dirty || n.hands.some(Boolean) ? '' : 'Pewna ręka · 21 s'
-    return hold + (n.dirty ? 'Umyj kufle' : n.hands.some(Boolean) ? 'Opróżnij kufle' : 'Napij się wody')
+    if (n.dirty) return hold && hold + 'Umyj kufle'
+    if (!n.hands.some(Boolean)) return key ? hold + 'Napij się wody' : 'Pewna ręka · 21 s'
+    const unwanted = unwantedHands(n)
+    if (!unwanted.length) return fullHandsHint(n)
+    const name = unwanted.length === 2 ? 'Oba kufle' : recipes[n.hands[unwanted[0]].kind].label
+    return key ? hold + 'Opróżnij · ' + name : name
   }
   if (aim?.type === 'sofa')
     return !n.drinks
@@ -680,7 +708,6 @@ function hint(aim) {
   if (aim?.type === 'helper') return use + (n.dirty ? 'Przekaż brudne kufle' : 'Przekaż kufel')
   if (aim?.type === 'tap' && aim.obj.id === 'berry') return syrupHint(n, holdKey)
   if (!full && !n.clean && !n.hands.some(Boolean)) {
-    if (n.slots.some((s) => s.m)) return 'Sprawdź blat przy soku'
     if (n.dirty) return 'Zlew po prawej'
     return n.empties.length
       ? 'Zbierz puste kufle ze stołów'
@@ -690,19 +717,13 @@ function hint(aim) {
           ? 'Podnieś odstawione kufle'
           : n.loose.length
             ? 'Podnieś odstawiony kufel'
-            : 'Czekaj na puste kufle'
+            : n.reserveUsed ? 'Czekaj na puste kufle' : 'Kredens po lewej · +2 kufle'
   }
   if (aim?.type === 'tap') {
-    const topUp = n.hands.find((m) => m && m.fill < 0.66 && recipes[m.kind].base === aim.obj.id)
-    if (topUp) return hold + 'Uzupełnij ' + recipes[topUp.kind].label.toLowerCase()
-    if (
-      n.prepared !== aim.obj.id &&
-      aim.obj.id === 'zero' &&
-      !n.hands.some((m) => m?.kind === aim.obj.id && m.fill < 0.66)
-    )
-      return use + 'Otwórz butelkę'
-    if (n.hands.every((m) => m && m.fill >= 0.66)) return 'Masz już dwa pełne'
-    if (!n.clean && full) return 'Wróć na salę'
+    const hand = pourHand(n, aim.obj.id)
+    if (hand < 0 || (!n.hands[hand] && !n.clean && n.hands.some(Boolean))) return fullHandsHint(n)
+    if (n.hands[hand]) return hold + 'Dolej · ' + aim.obj.label
+    if (aim.obj.id === 'zero' && n.prepared !== 'zero') return use + 'Otwórz butelkę'
     if (full && n.served === 0) return 'Wróć do wąsacza przy zielonym stole'
     return hold + aim.obj.label
   }
@@ -744,6 +765,7 @@ function showHint(tip) {
 $('halfPour').innerHTML = picture('half')
 $('halfPour').title = 'Pół na pół'
 const time = document.querySelector('.clock time')
+let shownSecond
 let lastRun
 function runBanner(n) {
   const panel = $('run')
@@ -851,8 +873,32 @@ function gauge(shot) {
   }
   $('needle').style.left = shot.power * 100 + '%'
 }
+function serviceClock(n) {
+  const phase = shifts[n.shift]
+  const remaining = Math.max(0, Math.ceil(duration - n.elapsed))
+  textIfChanged('shiftName', n.lastOrders ? 'Finał' : phase.label)
+  if (shownSecond !== remaining) {
+    $('nightTimeline').style.setProperty('--remaining', remaining / duration)
+    shownSecond = remaining
+  }
+  const signal = $('serviceSignal')
+  const midnight = n.phase === 'finished'
+  const countdown = remaining > 0 && remaining <= 10
+  const minute = remaining <= 60 && remaining > 57
+  const announceShift = n.shift > 0 && n.elapsed < phase.at + 3.6
+  signal.hidden = n.phase !== 'play' && !midnight || !midnight && !countdown && !minute && !announceShift
+  if (signal.hidden) return
+  const style = midnight ? 'midnight' : countdown ? 'countdown' : 'call'
+  if (signal.dataset.state !== style) signal.dataset.state = style
+  const heading = midnight ? 'Północ' : countdown ? String(remaining) : minute ? 'Ostatnia minuta' : phase.label
+  const detail = midnight ? 'Koniec serwisu' : countdown ? 'Do północy' : clockLeft(n.elapsed) + ' do północy'
+  if (signal.lastElementChild.textContent !== heading) signal.lastElementChild.textContent = heading
+  if (signal.firstElementChild.textContent !== detail) signal.firstElementChild.textContent = detail
+}
+
 function hud(aim = night.aim) {
   const n = night
+  serviceClock(n)
   const left = clockLeft(n.elapsed)
   if (time.textContent !== left) time.textContent = left
   time.classList.toggle('lastOrders', n.lastOrders)
@@ -861,6 +907,8 @@ function hud(aim = night.aim) {
   textIfChanged('scoreGoal', rank < grades.length ? ' / ' + grades[rank].points : ' ★★★')
   textIfChanged('toastBonus', n.toastBonus === 2 ? '×2 · ' + Math.ceil(n.toastBonusUntil - n.t) + ' s' : '')
   toastHud(n)
+  signpost(n)
+  document.body.classList.toggle('inMirror', !!n.looking)
   $('mirrorTools').hidden = !n.looking
   if (n.looking) {
     $('straighten').disabled = !n.crooked
@@ -958,6 +1006,7 @@ const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
 const inRitual = () => answeringPage(night) || !!night?.fiducit
 const active = () =>
   mode === 'play' &&
+  !night?.looking &&
   !paused() &&
   !camera?.active &&
   !choosingVerse() &&
@@ -1089,17 +1138,16 @@ function press(source, point, fixture) {
   // press neither starts it over nor ends it.
   if (action !== null || night.toasting || night.pouring >= 0) return
   let chosen
-  if (!point && !fixture && (atCounter(night.p) || night.toastTarget)) {
+  if (!point && !fixture && night.toastTarget) {
     // A pointer resting on the host keeps the toast the prompt promises.
-    if (!night.toastTarget || night.hover !== night.toastTarget) cursor = night.hover = null
+    if (night.hover !== night.toastTarget) cursor = night.hover = null
     chosen = target(night)
   }
   if (fixture) night.hover = fixture
   if (point || fixture) {
     if (point) night.hover = room.pick(night, point)
     chosen = target(night)
-    const counter = chosen?.type === 'slot' && night.slots.includes(night.hover)
-    if (night.hover && !counter && chosen?.obj !== night.hover && chosen?.type !== 'person' && chosen?.type !== 'sweep') {
+    if (night.hover && chosen?.obj !== night.hover && chosen?.type !== 'person' && chosen?.type !== 'sweep') {
       night.note('Podejdź bliżej.', 0.8)
       return
     }
@@ -1107,6 +1155,11 @@ function press(source, point, fixture) {
   commit(chosen || night.aim, source)
 }
 function commit(chosen, source) {
+  if (chosen?.type === 'mirror') {
+    resetInput()
+    trip = null
+    recentre = false
+  }
   if (chosen?.type === 'garden') return goOutside()
   if (chosen?.type === 'guestbook') {
     guestbook.enter(night)
@@ -1186,7 +1239,7 @@ function openStick(finger) {
 // can still point at something. Otherwise the thumb takes the stick wherever
 // it lands, also from a thumb or a palm that rests, so that landing on a
 // far thing sends the fuks nowhere. On the resting mark it is the stick and
-// nothing else. In reach, a counter pad or a tap label stays the button it
+// nothing else. In reach, a tap label stays the button it
 // always was, and so does whatever a second finger points at.
 function steerOrPoint(finger, picked, fixture) {
   if (joystick && !resting(joystick)) {
@@ -1195,7 +1248,7 @@ function steerOrPoint(finger, picked, fixture) {
   }
   const onMark = outside(finger.x, finger.y, $('stickHome').getBoundingClientRect()) < 12
   const near = !onMark && picked && within(night, picked)
-  if (near && (joystick || fixture || night.slots.includes(picked))) pointAt(finger, picked, fixture)
+  if (near && (joystick || fixture)) pointAt(finger, picked, fixture)
   else {
     finger.picked = onMark ? null : picked
     openStick(finger)
@@ -1205,15 +1258,13 @@ function steerOrPoint(finger, picked, fixture) {
 // tap: use it. No trip ever starts on this side. A thumb that regrips or
 // changes its mind lands on a far thing as easily as on bare floor, however
 // far from the resting mark, and a trip is a run. A thing he could have run
-// to says why. A counter pad stays quiet: from the taps the pads fill the
-// corner where the thumb rests.
+// to says why.
 function tapped({ picked }) {
   // Not while another finger holds a pour, a pass or a chore.
   if (action !== null && action !== 'latch') return
   const chosen = picked && within(night, picked)
   if (!chosen) {
-    const pad = night.slots.includes(picked)
-    if (picked && !pad && !trip && begin(night, { obj: picked })) night.note('Podejdź bliżej.', 0.8)
+    if (picked && !trip && begin(night, { obj: picked })) night.note('Podejdź bliżej.', 0.8)
   } else if (timed(actionFor(night, chosen), chosen)) night.note('Przytrzymaj dłużej.', 1.1)
   else act(chosen, null)
 }
@@ -1252,6 +1303,16 @@ document.addEventListener('keydown', (e) => {
   // Space and Enter tilt the mug. Held through the last gulp or after a click, their
   // repeats must not press the ending's first button or the one that kept focus.
   if (e.repeat && mode !== 'menu' && [' ', 'Enter'].includes(e.key)) e.preventDefault()
+  if (night?.looking && mode === 'play' && !opening && !eventCard) {
+    if (k === 'Escape' || k === 'KeyE' || moveKeys.includes(k)) {
+      e.preventDefault()
+      if (!e.repeat) {
+        night.looking = false
+        if (moveKeys.includes(k)) keys.add(k)
+      }
+    }
+    if (k !== 'KeyM' && k !== 'KeyF') return
+  }
   const key = /^(Digit|Numpad)\d$/.test(k) ? k.at(-1) : e.key
   if (opening || eventCard) {
     if (k === 'KeyM') $('audio').click()
@@ -1556,7 +1617,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) documen
 function blurGame() {
   // Keys let go in another window never send their keyup here.
   down.clear()
-  if ((active() || choosingVerse() || inRitual()) && !paused()) pause()
+  if ((active() || night?.looking || choosingVerse() || inRitual()) && !paused()) pause()
   mix()
 }
 window.addEventListener('blur', blurGame)
@@ -1640,6 +1701,12 @@ function frame(now) {
   if (document.hidden || paused()) return
   const dt = clamp((now - lastFrame) / 1000, 0, 0.32)
   if (mode === 'play') {
+    if (night.phase === 'finished') {
+      midnightBeat += dt
+      if (midnightBeat >= 2.2) finish()
+      lastFrame = now
+      return
+    }
     if (camera.active) {
       camera.frame(dt)
       lastFrame = now
@@ -1682,7 +1749,6 @@ function frame(now) {
     hush += (Number(summoned) - hush) * (1 - Math.exp(-dt * (summoned ? 4.5 : 7)))
     if (!summoned && hush < 0.003) hush = 0
     room.lookTo(caller, smooth(hush))
-    if (cursor && atCounter(night.p) && (joystick || moveKeys.some((k) => keys.has(k)))) cursor = night.hover = null
     const aim = room.frame(dt * pace, night, cursor, null, trip)
     if (replyCard) {
       album.reply(replyCard)
@@ -1699,7 +1765,13 @@ function frame(now) {
     hud(aim)
     announce()
     ambience()
-    if (night.phase === 'lost' || night.phase === 'finished') finish()
+    if (night.phase === 'lost') finish()
+    else if (night.phase === 'finished') {
+      resetInput()
+      document.body.classList.remove('inMirror')
+      $('mirrorTools').hidden = true
+      summons.hidden = true
+    }
   } else if (mode === 'menu') {
     if (dt < 0.032) return
     room?.frame(dt, null)

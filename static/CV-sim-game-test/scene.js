@@ -8,7 +8,7 @@ import { ground } from './garden.mjs'
 import { postcardCamera, printAspect } from './postcard-camera.js'
 import { reactions } from './reactions.js'
 import { guest, celebrate, accents } from './party.js'
-import { guests, clamp, stations, counter } from './map.mjs'
+import { guests, clamp, stations } from './map.mjs'
 import { guides } from './guides.js'
 
 import { glassware, liquidColor, monogram } from './glassware.js'
@@ -219,7 +219,7 @@ export function createScene(canvas) {
       drunk = state?.impairment || 0
     const portrait = camera.aspect < 0.97
     hero.root.visible = !!p && !lens
-    markers.visible = !lens
+    markers.visible = !lens && !state?.looking
     let fall = 0
     if (lens) {
       camera.position.set(lens.x, lens.y, lens.z)
@@ -232,24 +232,11 @@ export function createScene(canvas) {
       hero.animate(state, movement, dt)
       if (movement.step >= 0 && state.phase === 'play') state.effect('step', movement.run, movement.step)
       const v = view(p, movement, camera.aspect)
-      // Keep all four pads in the shot on a phone. Ease back to the
-      // usual follow camera at the taps, during a pour or on manual orbit.
-      const shelf =
-        smooth((-1.87 - p.x) / 0.87) *
-        smooth((p.z - 6.65) / 0.72) *
-        smooth((Math.cos(p.orbit || 0) - 0.4) / 0.6) *
-        (1 - movement.focus)
-      const narrow = clamp((1.32 - camera.aspect) * 1.29)
-      const shift = (counter.x - p.x - movement.leadX) * narrow
       // The wall shot is already composed around the room.
       const nudge = glance(p, caller, movement.drinkTime < 0 ? lean : 0, -v.pitch)
-      camera.position.set(
-        v.x + shift * shelf + nudge.x,
-        v.y + 1.14 * narrow * shelf + nudge.y,
-        v.z + (9.74 - p.z) * shelf + nudge.z,
-      )
+      camera.position.set(v.x + nudge.x, v.y + nudge.y, v.z + nudge.z)
       camera.rotation.set(v.pitch, v.yaw, v.bank, 'YXZ')
-      camera.fov = v.fov + 16 * shelf * clamp((0.46 - camera.aspect) / 0.12)
+      camera.fov = v.fov
       camera.near = v.near
       // The service lock already spans the final flourish. Use its last
       // beat for the toast, leaving the final collapse and reduced motion alone.
@@ -266,10 +253,14 @@ export function createScene(canvas) {
       camera.rotateY(0.013 * Math.sin(time * 0.49) * sway)
     }
     if (state?.looking && !lens) {
-      camera.position.set(p.x + 1.65, 1.48, p.z + .12)
-      camera.lookAt(p.x, 1.13, p.z)
-      camera.fov = portrait ? 54 : 43
-      camera.near = .12
+      // Look out from the glass into the room. Keep the lens ahead of
+      // the opaque frame even when the player approaches along the wall.
+      camera.position.set(p.x + 1.27, 1.42, p.z)
+      camera.lookAt(p.x, 1.21, p.z)
+      // Frame both shoulders on a narrow phone. Leave room below the
+      // lapels for the controls on a short, wide screen.
+      camera.fov = Math.max(62, (360 / PI) * Math.atan(0.42 / camera.aspect))
+      camera.near = 0.045
     }
     camera.updateProjectionMatrix()
     const wallTime = state?.elapsed ?? t
@@ -340,13 +331,8 @@ export function createScene(canvas) {
       atTap.root.scale.x = -1
       atTap.fill(state.pourTiming?.preview || state.hands[state.pouring], PI, -1)
     }
-    // Reuse the loose-mug pool. Nothing on the side table gets drawn
-    // when the kitchen is culled.
     let used = 0
-    if (state) {
-      for (const item of state.loose) showMug(item, used++)
-      if (p.z > 1.65) for (const slot of state.slots) if (slot.m) showMug(slot, used++, 1.29)
-    }
+    if (state) for (const item of state.loose) showMug(item, used++)
     for (let i = used; i < spare.length; i++) spare[i].root.visible = false
     drops.count = Math.min(180, state?.drops.length || 0)
     for (let i = 0; i < drops.count; i++) {
@@ -480,10 +466,9 @@ export function createScene(canvas) {
       )
       .catch(() => null)
   }
-  function showMug(item, i, scale = 1) {
+  function showMug(item, i) {
     const mug = (spare[i] ??= stein(scene))
     mug.root.visible = true
-    mug.root.scale.setScalar(scale)
     mug.root.position.set(item.x, item.y, item.z)
     mug.fill(item.m, 0)
   }
@@ -507,31 +492,6 @@ export function createScene(canvas) {
     const r = Math.max(26, Math.min(innerHeight * 0.091, innerWidth * 0.105))
     for (const g of n.people) if (n.visible.has(g.id)) test(g, 1.29 + (g.stand ? 0.31 : 0), r)
     for (const obj of n.taps) test(obj, obj.y, r * 0.89)
-    if (n.p.z > 6.7) {
-      // Pick the entire pad, including its nameplate. A fixed pixel
-      // radius would merge near and far cells on a narrow phone or zoom.
-      pointerNdc.set((cursor.x / innerWidth) * 2 - 1, 1 - (cursor.y / innerHeight) * 2)
-      pointerRay.setFromCamera(pointerNdc, camera)
-      const { origin, direction } = pointerRay.ray
-      for (const slot of n.slots) {
-        const d = (slot.y - origin.y) / direction.y
-        if (d <= 0) continue
-        const dx = origin.x + d * direction.x - slot.x
-        const dz = origin.z + d * direction.z - slot.z
-        if (Math.abs(dx) <= counter.spacing / 2 && Math.abs(dz) <= counter.depth / 2) {
-          const score = 0.49 * (((2 * dx) / counter.spacing) ** 2 + ((2 * dz) / counter.depth) ** 2)
-          if (score < best) {
-            best = score
-            selected = slot
-          }
-        }
-        // The rim and the aim marker project higher than the coaster.
-        if (slot.m) {
-          test(slot, slot.y + 0.21, r * 0.56)
-          test(slot, slot.y + 0.45, r * 0.46)
-        }
-      }
-    }
     for (const obj of Object.values(stations)) if (obj !== stations.tap) test(obj, obj.y, r * 1.04)
     if (n.cantus?.answer === null) test(n.book, n.book.y, r * 1.4)
     for (const e of n.empties) if (!e.slide) test(e, 1.08, r * 0.55)
@@ -564,7 +524,7 @@ export function createScene(canvas) {
           : type === 'loose'
             ? obj.y + 0.17
             : obj.y
-    return project(obj, type === 'slot' ? obj.y + (obj.m ? 0.53 : 0.16) : height)
+    return project(obj, height)
   }
   const projected = new V()
   function project(g, y) {

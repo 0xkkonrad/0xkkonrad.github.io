@@ -6,8 +6,8 @@ import { clamp } from './map.mjs'
 // Nothing here counts mugs: a fuks who is only just keeping up stays on the
 // basics, and one who is ahead of the room moves on after a few of them.
 const ladder = [
-  ['toast', 3.5], // a guest offers the fuks a drink
-  ['catch', 1], // an empty mug comes sliding back along the table
+  ['toast', 2.8], // a guest offers the fuks a drink
+  ['catch', 0.85], // an empty mug comes sliding back along the table
   ['foam', 1], // a ticket asks for a tall or a flat head
   ['block', 0.75], // an argument closes an aisle
   ['stroll', 0.75], // a guest gets up and walks the aisle

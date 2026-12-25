@@ -77,9 +77,6 @@
 #stock [role='meter'] .filled {
   background: var(--aqua);
 }
-#stock [role='meter']:last-child .filled {
-  background: var(--gold);
-}
 
 /* Tap tags. orders.js marks a tag `bare` when its picture would leave the screen or touch the next tag. */
 .tapName {

@@ -1,4 +1,14 @@
 export const duration = 300
+export const shifts = [
+  { at: 0, label: 'Otwarcie' },
+  { at: 80, label: 'Czas na rundę' },
+  { at: 180, label: 'Pełna sala' },
+  { at: 270, label: 'Ostatnie zamówienia' },
+]
+export function shiftAt(elapsed) {
+  return elapsed >= shifts[3].at ? 3 : elapsed >= shifts[2].at ? 2 : elapsed >= shifts[1].at ? 1 : 0
+}
+
 export const grades = [
   { points: 1000, title: 'Zaliczone' },
   { points: 2500, title: 'Wzorowy fuks' },

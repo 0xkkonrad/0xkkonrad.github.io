@@ -33,6 +33,34 @@ export function house(scene, matte) {
   const wall = group(scene),
     light = group(scene)
   box(wall, stone, 0, 4.4, -3.72, 13.2, 7.7, 7.44)
+  box(wall, 0xa59582, 0, 0.41, -3.74, 13.32, 1.75, 7.61)
+  // Return both cornices around the sides. The uphill elevation has
+  // shuttered windows and flower boxes facing the old orchard.
+  for (const y of [1.32, 4.74, 7.89, 8.13])
+    box(wall, ledge, 0, y, -3.93, 13.55, 0.15, 7.88)
+  for (const s of [-1, 0, 1]) {
+    const face = (parent) => {
+      const g = group(parent, s * 6.6, 0, s ? -3.72 : -7.44)
+      g.rotation.y = s ? s * PI / 2 : PI
+      return g
+    }
+    const facade = face(wall), panes = face(light)
+    for (const x of s ? [-1.76, 1.76] : [-4.56, -1.5, 1.5, 4.56]) {
+      windowBay(facade, panes, x, 6.15, 0.05, false, x < 0 ? 0x526581 : 0xfcb765)
+      windowBay(facade, panes, x, 2.92, 0.05, !s && Math.abs(x) < 2, 0xffca70)
+      box(facade, 0x29544b, x, 1.83, 0.28, 1.89, 0.35, 0.45)
+      for (let j = 0; j < 11; j++) {
+        const u = x + (j - 5) * 0.16
+        ball(facade, 0x38734e, u, 2.04, 0.37, 0.18, 0.14, 0.16)
+        ball(facade, j % 3 ? 0xf18885 : 0xffe6ca, u, 2.12 + Math.sin(j * 3) * 0.08, 0.46, 0.098)
+      }
+      for (const k of sides) {
+        const u = x + k * 1.15
+        box(facade, 0x2e524b, u, 6.16, 0.11, 0.42, 2.05, 0.12)
+        for (let j = 0; j < 8; j++) box(facade, 0x477061, u, 5.34 + j * 0.226, 0.186, 0.34, 0.07, 0.068)
+      }
+    }
+  }
   box(wall, stone, 0, 4.42, 0.16, 5.2, 7.7, 0.45)
   for (let i = 0; i < 5; i++) box(wall, 0xa59582, 0, i * 0.31 - 0.09, -0.75, 13.4, 0.294, 2.42)
   for (const y of [1.32, 4.74, 7.89, 8.13]) {
@@ -73,14 +101,21 @@ export function house(scene, matte) {
     const [y, w, z] = roof[i - 1],
       [top, width, back] = roof[i]
     panel(wall, slate, [-w, y, z], [w, y, z], [width, top, back], [-width, top, back])
+    const opposite = -7.24 - z, rear = -7.24 - back
+    panel(wall, slate, [-w, y, opposite], [w, y, opposite], [width, top, rear], [-width, top, rear])
     for (const k of sides)
-      panel(wall, slate, [k * w, y, z], [k * w, y, -7.7], [k * width, top, -7.7], [k * width, top, back])
+      panel(wall, slate, [k * w, y, z], [k * w, y, opposite], [k * width, top, rear], [k * width, top, back])
     for (let j = 0; j < 6; j++) {
       const a = j / 6
       box(wall, 0x555061, 0, y + (top - y) * a, z + (back - z) * a, 2 * (w + a * (width - w)), 0.06, 0.067)
+      box(wall, 0x555061, 0, y + (top - y) * a, opposite + (rear - opposite) * a, 2 * (w + a * (width - w)), 0.06, 0.067)
     }
   }
   for (const x of [-4.47, -1.5, 1.5, 4.47]) {
+    box(wall, stone, x, 9.21, -7.24, 1.24, 1.52, 1.34)
+    box(wall, slate, x, 10.03, -7.24, 1.51, 0.16, 1.69)
+    box(light, x < 0 ? 0xffb354 : 0x56637b, x, 9.27, -7.92, 0.97, 1.04, 0.03)
+    box(wall, oak, x, 9.27, -7.95, 0.054, 1.14, 0.06)
     box(wall, stone, x, 9.21, 0.011, 1.24, 1.52, 1.34)
     box(wall, slate, x, 10.03, 0.011, 1.51, 0.16, 1.69)
     box(light, x < 0 ? 0xffb354 : 0x56637b, x, 9.27, 0.692, 0.97, 1.04, 0.03)
@@ -141,9 +176,9 @@ function flag(scene, matte) {
 
 export function fence(g, rear) {
   for (const side of sides) {
-    for (let i = 0; i < 9; i++) {
+    for (let i = -15; i < 9; i++) {
       const z = i * 2 + 1,
-        x = 8.31 * side,
+        x = 17 * side,
         base = ground(z)
       box(g, 0x978674, x, base, z, 0.31, 0.65, 2.03)
       for (const h of [0.45, 1.48]) box(g, iron, x, base + h, z, 0.05, 0.07, 2.03)
@@ -164,6 +199,11 @@ export function fence(g, rear) {
       }
     }
     box(gate, stone, side * 1.8, 1.08, 0, 0.4, 2.32, 0.4)
-    box(gate, 0x284e44, side * 4.35, 0.85, 0, 4.8, 2.21, 1.24)
+    box(gate, 0x284e44, side * 8.6, 0.85, 0, 13.48, 2.21, 1.24)
+  }
+  box(g, 0x384f45, 0, ground(-30) + 0.52, -30.4, 34, 1.84, 0.86)
+  for (let x = -16; x <= 16; x += 2) {
+    box(g, 0xb3a38f, x, ground(-30) + 0.83, -30.1, 0.44, 2.08, 0.44)
+    ball(g, stone, x, ground(-30) + 2.06, -30.1, 0.24)
   }
 }

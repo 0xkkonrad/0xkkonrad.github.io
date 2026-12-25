@@ -24,8 +24,11 @@ export function useHousehold(n, type) {
     if (n.windowOpen) n.note('Świeże powietrze', 1.5)
   } else if (type === 'mirror') {
     n.looking = true
+    n.p.x = stations.mirror.x - 1.57
+    n.p.z = stations.mirror.z
     n.p.goal = n.p.yaw = Math.PI / 2
     n.p.speed = n.p.vx = n.p.vz = n.p.dashUntil = 0
+    n.p.intendedX = n.p.intendedZ = 0
   } else if (n.waterOffered && n.drinks >= 3) {
     lowerDrink(n)
     n.waterOffered = false

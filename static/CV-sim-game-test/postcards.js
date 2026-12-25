@@ -4,6 +4,12 @@ import { printCard, asFile, canSend, download } from './print.js'
 import { icon as picture } from './icons.mjs'
 
 const arrow = '<svg aria-hidden="true"><use href="#nextIcon"/></svg>'
+const glyph = (shape) => '<svg aria-hidden="true" viewBox="0 0 24 24">' + shape + '</svg>'
+const closeMark = glyph('<path d="M5 5l14 14M19 5L5 19"/>')
+const saveMark = glyph('<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>')
+const shareMark = glyph('<path d="M12 15V3m-5 5 5-5 5 5M8 10H4v11h16V10h-4"/>')
+const cameraMark = glyph('<path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/>')
+const dots = glyph('<path stroke-width="4" d="M5 12h0m7 0h0m7 0h0"/>')
 const cap = '<img src="./assets/dekiel.svg" alt="">'
 const icon = picture('album')
 const el = (tag, copy) => {
@@ -88,7 +94,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
         </div>
         <button id="details">Statystyki ${arrow}</button>
       </section>
-      <button id="openPrints"><span class="cover"></span><span>${icon}Pocztówki z knajpy <b>${roll.cards.length}</b></span></button>
+      <button id="openPrints"><span class="cover"></span><span>${icon}Pocztówki <b>${roll.cards.length}</b></span></button>
     </div>`
   const $ = (s) => ending.querySelector(s)
   $('#again').onclick = () => play(n.challenge || { seed: n.seed })
@@ -167,6 +173,24 @@ function browse(box, rolls, requested, retake, remember) {
     original = false
   const nightMenu = $('#evening')
   const labels = $('#cardList')
+  const more = $('#morePrint')
+  const options = $('#printOptions')
+  function expand(open) {
+    more.setAttribute('aria-expanded', String(open))
+    options.hidden = !open
+  }
+  more.onclick = () => expand(options.hidden)
+  function dismiss(event) {
+    if (!options.hidden && !event.target.closest('.printTools')) expand(false)
+  }
+  box.addEventListener('pointerdown', dismiss)
+  box.addEventListener('focusin', dismiss)
+  box.oncancel = (event) => {
+    if (options.hidden) return
+    event.preventDefault()
+    expand(false)
+    more.focus()
+  }
   const warning = () => (status.textContent = 'Nie udało się zapisać obrazu. Spróbuj ponownie.')
   function draw() {
     const token = ++turn
@@ -174,10 +198,13 @@ function browse(box, rolls, requested, retake, remember) {
     const manual = card.category === 'Zdjęcie'
     const frame = manual ? card.frame : (card.choice ?? card.frame)
     $('#position').textContent = current + 1 + ' / ' + roll.cards.length
+    $('.printNav').hidden = labels.hidden = roll.cards.length === 1
     $('#typePrint').hidden = !manual
-    $('#typePrint').textContent = original ? 'Z ramką' : 'Bez ramki'
+    $('#typePrint').textContent = original ? 'Dodaj ramkę' : 'Pokaż oryginał'
     $('#typePrint').onclick = () => {
       original = !original
+      expand(false)
+      more.focus()
       draw()
     }
     $('#another').hidden = !retake
@@ -187,7 +214,7 @@ function browse(box, rolls, requested, retake, remember) {
     const shots = roll.cards.filter((c) => c.category === 'Zdjęcie')
     choices.hidden = manual || card.category === 'Księga gości' || !shots.length
     if (!choices.hidden) {
-      choices.append(el('span', 'Zdjęcie'))
+      choices.append(el('span', 'Zmień zdjęcie'))
       for (const [i, shot] of [card, ...shots].entries()) {
         const btn = el('button', '')
         btn.setAttribute('aria-label', i ? 'Zdjęcie ' + i : 'Oryginalny kadr')
@@ -198,18 +225,24 @@ function browse(box, rolls, requested, retake, remember) {
         btn.append(thumb)
         btn.onclick = () => {
           card.choice = shot.frame
+          labels.children[current].querySelector('img').src = thumb.src
           remember(roll)
+          expand(false)
+          more.focus()
           draw()
         }
         choices.append(btn)
       }
     }
     for (const [i, button] of [...labels.children].entries()) button.setAttribute('aria-current', String(i === current))
-    labels.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (!labels.hidden) labels.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    stage.setAttribute('aria-label', card.title)
     stage.replaceChildren()
     status.textContent = ''
     file = null
-    challenge.offer($('#dareButton'), card, () => file)
+    const dare = $('#dareButton')
+    challenge.offer(dare, card, () => file)
+    more.hidden = !manual && choices.hidden && dare.hidden
     send.disabled = save.disabled = true
     printCard(card, roll.frames[frame], original)
       .then((canvas) => {
@@ -230,7 +263,8 @@ function browse(box, rolls, requested, retake, remember) {
   }
   function select(index) {
     current = (index + roll.cards.length) % roll.cards.length
-    original = false
+    original = roll.cards[current].category === 'Zdjęcie'
+    expand(false)
     draw()
   }
   function showNight(i) {
@@ -238,7 +272,14 @@ function browse(box, rolls, requested, retake, remember) {
     labels.replaceChildren()
     for (const [j, card] of roll.cards.entries()) {
       const button = el('button', '')
-      button.append(el('span', card.clock), el('b', card.category === 'Zdjęcie' ? card.line : card.title))
+      const thumb = new Image()
+      thumb.alt = ''
+      thumb.loading = 'lazy'
+      thumb.src = roll.frames[card.choice ?? card.frame] || './assets/dekiel.svg'
+      const title = card.category === 'Zdjęcie' ? card.line.replace(' nr ', ' ') : card.title
+      button.title = title
+      button.setAttribute('aria-label', title + ', ' + card.clock)
+      button.append(thumb, el('b', title), el('time', card.clock))
       button.onclick = () => select(j)
       labels.append(button)
     }
@@ -256,10 +297,24 @@ function browse(box, rolls, requested, retake, remember) {
   }
   nightMenu.hidden = rolls.length < 2
   nightMenu.onchange = () => showNight(nightMenu.selectedIndex)
+  // Swipe the image. Let the browser scroll the strip of thumbnails.
+  let start
+  stage.onpointerdown = (event) => {
+    if (!event.isPrimary || event.button !== 0 || !options.hidden) return
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    stage.setPointerCapture(event.pointerId)
+  }
+  stage.onpointercancel = () => (start = null)
+  stage.onpointerup = (event) => {
+    if (event.pointerId !== start?.id) return
+    const dx = event.clientX - start.x, dy = event.clientY - start.y
+    start = null
+    if (roll.cards.length > 1 && Math.abs(dx) > Math.max(42, Math.abs(dy) * 1.4)) select(current + (dx < 0 ? 1 : -1))
+  }
   $('#previousPrint').onclick = () => select(current - 1)
   $('#nextPrint').onclick = () => select(current + 1)
   box.onkeydown = (e) => {
-    if (e.target === nightMenu) return
+    if (e.target === nightMenu || !options.hidden || roll.cards.length < 2) return
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault()
       select(current + (e.key === 'ArrowRight' ? 1 : -1))
@@ -287,7 +342,9 @@ function browse(box, rolls, requested, retake, remember) {
       if (error.name !== 'AbortError') status.textContent = 'Nie udało się udostępnić. Pobierz obraz i wyślij go znajomym.'
     }
   }
-  showNight(0)
+  const initial = Math.max(0, rolls.findIndex((r) => r.cards.includes(requested)))
+  nightMenu.selectedIndex = initial
+  showNight(initial)
 }
 
 export function postcards(onChange) {
@@ -326,25 +383,39 @@ export function postcards(onChange) {
             : 'Wynik'
     const sheet = panel(
       'postcards',
-      'Pocztówki z knajpy',
+      'Pocztówki',
       `
-      <div class="albumTop"><h2>Pocztówki z knajpy</h2><select id="evening" aria-label="Wybierz wieczór" hidden></select>
-      <button id="closeAlbum">${closeLabel} ×</button></div>
-      <p id="storageStatus" role="alert" hidden>Nie udało się zapisać albumu. Pobierz zdjęcia przed zamknięciem karty.</p>
-      <div id="noPictures" hidden>${cap}<h3>Pusty album</h3><p>Pierwsza pocztówka po podaniu kufla. Aparat znajdziesz przy fortepianie.</p></div>
+      <header class="albumTop"><h2>Pocztówki</h2>
+        <select id="evening" aria-label="Wybierz wieczór" hidden></select>
+        <button id="closeAlbum" title="${closeLabel}" aria-label="Zamknij · ${closeLabel}">${closeMark}</button>
+      </header>
+      <p id="storageStatus" role="alert" hidden>Brak zapisu. Pobierz zdjęcia przed zamknięciem karty.</p>
+      <div id="noPictures" hidden>${icon}<h3>Pusty album</h3><p>Podaj pierwszy kufel albo zrób zdjęcie aparatem przy fortepianie.</p></div>
       <div id="collection" hidden>
-        <div class="contact"><div id="printStage"></div>
-        <nav><button id="previousPrint" aria-label="Poprzednia">${arrow}</button><span id="position"></span><button id="nextPrint" aria-label="Następna">${arrow}</button></nav>
+        <div id="printStage" role="group"></div>
+        <nav id="cardList" aria-label="Wybierz pocztówkę"></nav>
+        <div class="printBar">
+          <nav class="printNav" aria-label="Przeglądaj">
+            <button id="previousPrint" aria-label="Poprzednia">${arrow}</button>
+            <span id="position" aria-live="polite"></span>
+            <button id="nextPrint" aria-label="Następna">${arrow}</button>
+          </nav>
+          <div class="printActions">
+            <button id="another" title="Kolejne zdjęcie" aria-label="Kolejne zdjęcie">${cameraMark}</button>
+            <button id="sharePrint" title="Udostępnij" aria-label="Udostępnij" hidden disabled>${shareMark}</button>
+            <button id="savePrint" title="Pobierz PNG" aria-label="Pobierz PNG" class="gold" disabled>${saveMark}<span>Pobierz</span></button>
+            <div class="printTools">
+              <button id="morePrint" title="Więcej" aria-label="Więcej" aria-expanded="false" aria-controls="printOptions">${dots}</button>
+              <div id="printOptions" role="group" aria-label="Opcje pocztówki" hidden>
+                <button id="typePrint"></button>
+                <div id="ownFrames"></div>
+                <div id="dareButton"></div>
+              </div>
+            </div>
+          </div>
         </div>
-        <section class="picker">
-          <nav id="cardList" aria-label="Wybierz pocztówkę"></nav>
-          <div id="ownFrames"></div>
-          <div class="photoSwitch"><button id="typePrint"></button><button id="another">Następne ujęcie</button></div>
-          <div id="dareButton"></div>
-          <div id="printButtons"><button id="savePrint" class="gold" disabled>Pobierz PNG</button><button id="sharePrint" hidden disabled>Udostępnij</button></div>
-          <p id="exportStatus" role="status"></p>
-        </section>
-      </div>`,
+      </div>
+      <p id="exportStatus" role="status"></p>`,
       () => {
         onChange()
         if (sheet.returnValue === 'again') retake?.()

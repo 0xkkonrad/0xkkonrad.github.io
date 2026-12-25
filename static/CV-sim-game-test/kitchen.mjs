@@ -2,7 +2,7 @@ import { beginTiming, cueEntry, sweep, targetBand } from './timing.mjs'
 import { mug } from './physics.mjs'
 import { closeTap, springTap, tickLeak } from './tap-leak.mjs'
 import { clamp, distance } from './map.mjs'
-import { recipes, foamNames, prepPlan, syrupHint, syrupStep } from './service.mjs'
+import { recipes, foamNames, prepPlan, syrupHint, syrupStep, unwantedHands } from './service.mjs'
 
 const headTargets = { flat: 0.748, tall: 0.862 }
 
@@ -14,6 +14,16 @@ export function pourHand(n, kind) {
     i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
   return i < 0 ? n.hands.indexOf(null) : i
 }
+export function fullHandsHint(n) {
+  if (unwantedHands(n).length) return 'Zbędny napój → zlew'
+  const partial = n.hands.find((m) => m && m.fill < 0.66)
+  if (partial) {
+    const kind = ['half', 'blend'].includes(partial.kind) ? 'dark' : recipes[partial.kind].base || partial.kind
+    return 'Dolej → ' + recipes[kind].label
+  }
+  return syrupStep(n)?.hand >= 0 ? 'Dolej sok' : 'Wróć na salę'
+}
+
 export function startTap(n, tap) {
   if (n.leak?.tap === tap) return closeTap(n)
   const kind = tap.id
@@ -31,7 +41,7 @@ export function startTap(n, tap) {
   } else {
     i = pourHand(n, kind)
     if (i < 0) {
-      n.note(n.slots.some((s) => !s.m) ? 'Odłóż kufel na blat' : 'Zanieś kufel albo opróżnij go w zlewie', 1.5)
+      n.note(fullHandsHint(n), 1.5)
       return
     }
   }
@@ -46,17 +56,15 @@ export function startTap(n, tap) {
       n.note(
         n.dirty
           ? 'Umyj kufle przy zlewie.'
-          : n.slots.some((s) => s.m)
-            ? 'Sprawdź blat przy soku'
-            : n.empties.length
-              ? 'Zbierz puste kufle ze stołów.'
-              : n.shards.length
-                ? 'Pozamiataj szkło.'
-                : n.loose.length > 1
-                  ? 'Podnieś odstawione kufle.'
-                  : n.loose.length
-                    ? 'Podnieś odstawiony kufel.'
-                    : 'Poczekaj na puste kufle.',
+          : n.empties.length
+            ? 'Zbierz puste kufle ze stołów.'
+            : n.shards.length
+              ? 'Pozamiataj szkło.'
+              : n.loose.length > 1
+                ? 'Podnieś odstawione kufle.'
+                : n.loose.length
+                  ? 'Podnieś odstawiony kufel.'
+                  : n.reserveUsed ? 'Poczekaj na puste kufle.' : 'Kredens po lewej · +2 kufle',
         1.55,
       )
       return

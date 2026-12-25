@@ -21,6 +21,8 @@ const cues = {
   shake: [0.65, 0.33, 0.22],
   tap: [0.36, 0.15, 0.23],
   urgent: [0.41, 1.15, 0.27],
+  serviceBell: [1.35, 1, 0.39],
+  midnightBell: [2.4, 2, 0.49],
   expired: [0.52, 0.54, 0.31],
   fall: [0.83, 0.72, 0.39],
   page: [0.31, 0.09, 0.19],
@@ -149,6 +151,17 @@ function render(ctx, key, duration) {
         rub(t + 0.07, 0.14, 460, 2540, 0.45, 0.57)
         if (dry) for (let i = 0; i < 5; i++) glass(t + 0.19 * Math.random(), 0.088, 1.87, 0.077)
         else drops(t + 0.11, 0.117, 3, 0.13, 0.64)
+      }
+      break
+    }
+    case 'serviceBell':
+    case 'midnightBell': {
+      const midnight = key === 'midnightBell'
+      const hz = midnight ? 192 : 492
+      for (const at of midnight ? [0, 0.72] : [0, 0.23]) {
+        ring(at, hz, midnight ? 1.65 : 0.85, 0.56)
+        ring(at, hz * 2.42, 0.68, 0.27)
+        ring(at, hz * 3.73, 0.44, 0.13)
       }
       break
     }

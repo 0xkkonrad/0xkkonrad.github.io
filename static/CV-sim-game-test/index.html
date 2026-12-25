@@ -43,7 +43,7 @@
           <div class="signature" aria-hidden="true"><i></i></div>
           <nav aria-label="Menu główne">
             <button id="play" disabled>
-              Graj<svg><use href="#nextIcon" /></svg>
+              Graj <small class="sessionLength">5 min</small><svg><use href="#nextIcon" /></svg>
             </button>
             <button id="challenge">
               <img class="icon" src="./assets/icons/trophy.webp" alt="" draggable="false" />Wyzwania
@@ -63,7 +63,7 @@
       </section>
       <section id="hud" hidden>
         <div id="pocket">
-          <div class="clock"><time aria-label="Czas do północy"></time><span id="drinks"></span></div>
+          <div class="clock"><div class="shiftClock"><small id="shiftName"></small><time aria-label="Czas do północy"></time><span id="nightTimeline" aria-hidden="true"><i></i></span></div><span id="drinks"></span></div>
           <div id="mood" role="meter" aria-label="Cierpliwość sali" aria-valuemin="0" aria-valuemax="100">
             <span>Cierpliwość</span>
             <div><i></i></div>
@@ -126,7 +126,7 @@
             </div>
           </div>
         </section>
-        <div id="mirrorTools" hidden><button id="straighten">Popraw bandę</button><button id="wipeSuit">Wytrzyj piwo</button><button id="leaveMirror">Odejdź</button></div>
+        <div id="mirrorTools" role="group" aria-label="Lustro" hidden><button id="straighten">Popraw bandę</button><button id="wipeSuit">Wytrzyj piwo</button><button id="leaveMirror">Wróć</button></div>
         <span id="toastMarker" hidden aria-hidden="true">🍻</span>
         <button id="joinToast" type="button" hidden><span>🍻 Toast</span><small>×2 pkt · 20 s<br>+1 kufel</small></button>
         <div id="aim" hidden></div>
@@ -140,6 +140,10 @@
         <div id="call"></div>
         <div id="hint"></div>
         <div id="notice" role="status"></div>
+        <button id="gardenSign" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2C21 18 14 22 6 18L16 8 4 17C0 7 11 3 22 2Z"/><path d="M2 22 9 14" stroke="currentColor" stroke-width="2"/></svg>
+          Ogród
+        </button>
         <button id="backInside" type="button">↩ Do sali <kbd>Esc</kbd></button>
         <div id="touch">
           <div id="stick" hidden><i></i></div>
@@ -173,6 +177,7 @@
           </div>
         </div>
       </section>
+      <div id="serviceSignal" hidden><small></small><strong></strong></div>
       <section id="ending" hidden></section>
       <div id="tools">
         <button id="audio" aria-label="Wycisz" title="Dźwięk (M)" class="round">

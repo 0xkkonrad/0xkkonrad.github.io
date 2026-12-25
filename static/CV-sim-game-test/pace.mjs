@@ -29,7 +29,7 @@ export class ServicePace {
     const timing = (perfect ? 0.12 : 0) + (mug.perfect ? 0.08 : 0)
     const quickPair = this.time - this.last <= 5.5
     this.last = this.time
-    const efficiency = (quickPair ? 0.15 : 0) + (n.clean >= 2 || n.slots.some((s) => s.m) ? 0.06 : 0)
+    const efficiency = (quickPair ? 0.15 : 0) + (n.clean >= 2 ? 0.06 : 0)
     // Judge a solid delivery against the new, shorter clock. A pass at
     // half time is still good service, even without a perfect timing bonus.
     this.record(clamp((spare - 0.44) * 2.25 + timing + efficiency, -1, 1), true)

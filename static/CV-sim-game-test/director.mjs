@@ -1,4 +1,5 @@
 import { wantsRepeat } from './service-beats.mjs'
+import { duration, shifts } from './evening.mjs'
 import { ServicePace, excitement } from './pace.mjs'
 import { clamp } from './map.mjs'
 import { inviteCatch } from './returns.mjs'
@@ -40,6 +41,7 @@ export class Director {
     this.lastGuest = null
     this.lastSongCount = this.lastRoundCount = this.lastBlockCount = 0
     this.wave = 0
+    this.tableShift = 0
     this.draining = false
     this.foams = 0
     this.hasServedZero = false
@@ -329,6 +331,35 @@ export class Director {
     this.intensity += (energy - this.intensity) * (1 - Math.exp(-elapsed / (energy > this.intensity ? 0.85 : 2.4)))
   }
 
+  tableCall(n, queue) {
+    // At each change of service, a table can call together. The early table
+    // uses familiar drinks; an existing rush or an eks already supplies pressure.
+    if (!n.shift || this.tableShift >= n.shift || !Number.isFinite(n.next) || !n.served) return false
+    if (n.elapsed > Math.min(shifts[n.shift].at + 35, duration - 15)) {
+      this.tableShift = n.shift
+      return false
+    }
+    if (queue.some((g) => g.order.round) || n.t - this.roundAt < 25) {
+      this.tableShift = n.shift
+      return false
+    }
+    if (n.leak || n.story || n.finalePending || n.offer?.first || n.t < this.recoverUntil ||
+        n.t < this.settleUntil || queue.length > 2 || n.clean < 2 || n.patience < 35 ||
+        queue.some((g) => g.order.end - n.t < 9 || g.order.kind === 'tea')) return false
+    const party = n.shift >= 2 && queue.length < 2 && n.clean >= 3 && this.service.form >= 0 ? 3 : 2
+    const available = n.people.filter((g) => g.present && !g.order && g.cool < n.t && !g.blocking &&
+      !g.roaming && !g.dropped && g.sleepUntil <= n.t && g.buzz < 2 && g !== n.offer?.g)
+    const drinks = ['light', 'dark', 'zero'].filter((kind) => n.introduced.has(kind))
+    if (!drinks.length || !n.startRound(available, null, party, drinks)) return false
+    this.tableShift = n.shift
+    this.roundAt = n.t
+    this.lastRoundCount = n.served
+    this.roundReady = this.draining = false
+    this.lastCall = n.t
+    this.mark(n, 'Młyn', 'Cały stół zamawia')
+    return true
+  }
+
   // Evaluate optional interruptions only when we can afford them. Orders,
   // glass accounting, existing deadlines and player penalties remain real.
   update(n) {
@@ -340,7 +371,9 @@ export class Director {
     this.heat = this.pressure(n, queue)
     this.ease(n, excitement(n, queue, this.heat))
     if (n.eks || n.cantus || n.singer || n.toasting || n.t < n.silence) return
-    if (!n.leak && this.music(n, queue)) return
+    if (n.elapsed >= duration - 10) return
+    if (this.tableCall(n, queue)) return
+    if (!n.leak && n.elapsed < duration - 55 && this.music(n, queue)) return
     if (n.story || n.t < this.settleUntil) return
     // Keep serving simple tickets through a leak, without stacking an
     // argument or a song on top of the decision to shut the tap.
@@ -425,7 +458,7 @@ export class Director {
     // Five tickets alone can fill the pressure meter. For the last two
     // calls check actual danger and available glassware instead.
     const extra = queue.length >= 4
-    const stretch = cap > 4 && n.hands.some(readyDrink) && (n.clean > 0 || n.slots.some((s) => s.m))
+    const stretch = cap > 4 && n.hands.some(readyDrink) && n.clean > 0
     if (
       queue.length &&
       (resting ||
@@ -486,7 +519,7 @@ export class Director {
     const calm = !queue.length && !resting && !sliding(n) && (!n.block || n.block.until - n.t < 2.5)
     if (!queue.length && n.block && !calm && !resting && this.eligible(n).some(([id]) => !n.introduced.has(id))) return
     const canTellStory =
-      queue.length > 0 &&
+      !n.lastOrders && queue.length > 0 &&
       queue.length < 4 &&
       (!occupied(n) || this.capacity(n) <= 4) &&
       !resting &&
@@ -555,7 +588,7 @@ export class Director {
     this.lastCall = n.t
     // Extra invitations come sooner during a strong run. Current promises,
     // movement and the player's timing windows are always left intact.
-    const gap = 2.55 + 5.35 * (1 - this.tempo(n)) ** 2 - 0.85 * this.service.form
+    const gap = (2.55 + 5.35 * (1 - this.tempo(n)) ** 2 - 0.85 * this.service.form) * (1 - 0.12 * Math.min(n.shift, 2))
     n.next = n.t + (resting ? 7 : this.capacity(n) > 4 && occupied(n) ? Math.max(1.12, gap * 0.55) : gap)
   }
 }

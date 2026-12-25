@@ -1760,11 +1760,51 @@ kbd {
 @media (max-width: 700px) { #scoreLine { grid-column: span 2; font-size: 12px } #scoreGoal {font-size:11px} }
 @media (max-height: 540px) and (orientation: landscape) { #joinToast { right: 84px; bottom: 96px } }
 
-#mirrorTools { position: absolute; bottom: max(20%,118px); left:50%; transform: translateX(-50%); display: flex; padding: 5px; background:var(--ink); pointer-events:auto; border: 1px solid var(--gold); z-index:5 }
-#mirrorTools button { min-height:44px; padding:5px 10px; white-space:nowrap; }
+#mirrorTools {
+  position: absolute;
+  bottom: max(env(safe-area-inset-bottom), 7%);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  max-width: 90vw;
+  padding: 4px;
+  background: #152724f5;
+  pointer-events: auto;
+  border: 1px solid var(--gold);
+  z-index: 6;
+}
+#mirrorTools button {
+  min-height: 44px;
+  padding: 5px clamp(6px, 2.8vw, 22px);
+  white-space: nowrap;
+  font-size: clamp(14px, 4.2vw, 20px);
+}
+#mirrorTools button + button { border-left: 1px solid #caac7466; }
+#leaveMirror { color: var(--gold); }
 #mirrorTools[hidden] {display:none}
 
 .dekle { display:flex; gap:.3em; margin:.45em 0; align-items:center }
 .dekle img {width:2.1em; opacity:.28; filter:grayscale(1)}
 .dekle img.earned {opacity:1; filter:none}
 .finalScore .verdict { color:var(--gold) }
+
+#play .sessionLength { margin-left:auto; font:600 .53em/1 jost,sans-serif; white-space:nowrap; }
+.shiftClock { display:grid; line-height:1; }
+#shiftName { font:600 10px/1 jost,sans-serif; color:var(--gold); white-space:nowrap; }
+#nightTimeline { position:absolute; inset:auto 0 0; height:3px; background:#716553; }
+#nightTimeline i { display:block; height:100%; background:var(--gold); transform:scaleX(var(--remaining,1)); transform-origin:left; }
+#nightTimeline::after { content:''; position:absolute; inset:0; background:linear-gradient(to right,transparent 9.7%,var(--ink) 9.7% 10.4%,transparent 10.4% 39.7%,var(--ink) 39.7% 40.4%,transparent 40.4% 72.9%,var(--ink) 72.9% 73.6%,transparent 73.6%); }
+#serviceSignal { position:fixed; z-index:8; top:max(26%, calc(var(--ticket-bottom, 0px) + 6px)); left:50%; transform:translateX(-50%); display:grid; justify-items:center; background:#132b28f0; border-block:2px solid #d6ae65; color:var(--cream); padding:.48em 1.15em .58em; text-align:center; pointer-events:none; line-height:1.04; white-space:nowrap; }
+#serviceSignal[hidden],body.inGarden #serviceSignal { display:none; }
+#serviceSignal small { font:600 clamp(11px,1.8vmin,16px)/1.5 jost,sans-serif; color:var(--gold); }
+#serviceSignal strong { font-weight:650; line-height:1.1; font-size:clamp(20px,4vmin,38px); }
+#serviceSignal[data-state=countdown] { top:max(15%, calc(var(--ticket-bottom, 0px) + 6px)); min-width:5.1em; }
+#serviceSignal[data-state=countdown] strong { font-size:clamp(30px,6vmin,60px); font-variant-numeric:tabular-nums; }
+#serviceSignal[data-state=midnight] { inset:0; transform:none; align-content:center; border:0; background:#12231cc4; }
+#serviceSignal[data-state=midnight] strong { font-size:clamp(54px,13vmin,140px); }
+body.inMirror #world { transform:scaleX(-1); }
+body.inMirror #hud > :not(#mirrorTools) { display:none; }
+body.inMirror #hud::before { content:''; position:absolute; inset:clamp(10px,4vmin,38px); border:3px double #caac74; border-radius:30% 30% 8px 8px / 10% 10% 8px 8px; box-shadow:0 0 0 8vmax #14222285,inset 0 0 35px #0f292355; pointer-events:none; }
+#mirrorTools button:disabled { opacity:.48; }
+@media (max-height:490px) { #serviceSignal:not([data-state=midnight]) { top:max(19%, calc(var(--ticket-bottom, 0px) + 6px)); } }
+@media (max-width:380px) { #mirrorTools button { font-size:14px; padding-inline:6px; } }

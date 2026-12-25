@@ -52,12 +52,18 @@ export async function printCard(card, src, original = false) {
   }
   rect(0, 0, 1080, 1260, cream)
   const w = 994,
-    h = 797
+    h = 930
   if (picture) {
-    const scale = Math.max(w / picture.width, h / picture.height)
-    const sw = w / scale,
-      sh = h / scale
-    ctx.drawImage(picture, (picture.width - sw) / 2, (picture.height - sh) * 0.47, sw, sh, 43, 43, w, h)
+    if (card.category === 'Księga gości') {
+      // A signature at the edge of the page belongs in the export too.
+      const scale = Math.min(w / picture.width, h / picture.height)
+      const width = picture.width * scale, height = picture.height * scale
+      ctx.drawImage(picture, 43 + (w - width) / 2, 43 + (h - height) / 2, width, height)
+    } else {
+      const scale = Math.max(w / picture.width, h / picture.height)
+      const sw = w / scale, sh = h / scale
+      ctx.drawImage(picture, (picture.width - sw) / 2, (picture.height - sh) * 0.47, sw, sh, 43, 43, w, h)
+    }
   } else {
     rect(43, 43, w, h, ink)
     ctx.drawImage(cap, 180, 185, 720, 493)
@@ -66,7 +72,8 @@ export async function printCard(card, src, original = false) {
   rect(43, 43, 184, 78, ink)
   type(card.clock, 135, 99, 48, cream, 600, 160, 'center')
   ctx.save()
-  ctx.translate(922, 864)
+  ctx.translate(925, 977)
+  ctx.scale(0.82, 0.82)
   ctx.rotate(-0.18)
   ctx.fillStyle = cream
   ctx.strokeStyle = rust
@@ -81,15 +88,12 @@ export async function printCard(card, src, original = false) {
   ctx.stroke()
   ctx.drawImage(cypher, -83, -83, 166, 166)
   ctx.restore()
-  type(card.title, 46, 948, 83, ink, 'deco', 760)
-  type(card.line, 48, 1015, 42, ink, 600, 980)
-  rect(48, 1051, 985, 3, ink)
-  type(points(card.score), 48, 1127, 59, rust, 800, 404)
-  type(card.dare, 1033, 1124, 41, ink, 600, 545, 'right')
-  ctx.drawImage(cap, 39, 1159, 106, 73)
-  type('Czarny Konwent', 161, 1196, 39, ink, 'deco', 435)
-  type('PIERWSZA KNAJPA', 161, 1228, 26, ink, 600, 435)
-  type(card.code ? 'WIECZÓR  ' + card.code : 'POCZTÓWKI Z KNAJPY', 1031, 1209, 32, ink, 800, 425, 'right')
+  type(card.title, 46, 1060, 76, ink, 'deco', 760)
+  type(card.line, 48, 1128, 42, ink, 600, 980)
+  rect(48, 1152, 985, 3, ink)
+  type(points(card.score), 48, 1218, 50, rust, 800, 292)
+  type('Czarny Konwent', 540, 1214, 36, ink, 'deco', 376, 'center')
+  type(card.code || card.category, 1031, 1218, 38, ink, 800, 290, 'right')
   return canvas
 }
 

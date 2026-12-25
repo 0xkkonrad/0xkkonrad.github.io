@@ -2,7 +2,8 @@ import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, rod, panel, ball, bake, screenPass } from './models.js'
 import { plateCamera, shade } from './hall.js'
 import { house, fence } from './dom-welecki.js'
-import { bench, tripod, trees, ground, path } from './garden.mjs'
+import { bench, tripod, trees, ground, path, cameraDistance } from './garden.mjs'
+import { court } from './garden-court.js'
 import { motion, smooth } from './motion.mjs'
 import { fuks } from './fuks.js'
 import { clamp } from './map.mjs'
@@ -16,7 +17,7 @@ function planting(scene) {
   const rear = group(scene)
   let seed = 809
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  box(bed, 0x527342, 0, ground(9) - 0.22, 9, 60, 0.42, 42).rotation.x = slope
+  box(bed, 0x527342, 0, ground(-6) - 0.22, -6, 80, 0.42, 88).rotation.x = slope
   const gravel = 0xc3ac8b
   for (const k of sides) {
     const point = (z, side) => [k * path(z) + side * (1.29 + path(z) * 0.062), ground(z), z]
@@ -28,15 +29,17 @@ function planting(scene) {
         ball(bed, i % 3 ? 0xb0997f : 0xe9d2b3, k * x, ground(d), d, 0.016 + rand() * 0.043, 0.023, 0.044)
       }
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = -13; i < 8; i++) {
       const z = i * 2.4 + 0.7
-      for (let j = 0; j < 5; j++) {
+      for (let j = 0; j < 3; j++) {
         const d = 2.75 + rand() * 2.8
-        ball(background, [0x193f37, 0x32564a, 0x2d4d40][i % 3], k * (10.6 + rand() * 3), d * 0.45, z, 2.35, d, 2.31)
+        ball(background, [0x193f37, 0x32564a, 0x2d4d40][j], k * (19.5 + rand() * 3), ground(z) + d * 0.45, z, 2.35, d, 2.31)
       }
     }
   }
   for (let i = 0; i < 18; i++) ball(rear, 0x27483f, i * 2 - 17, 0.3, 21 + rand() * 3, 2.3, 1.8 + rand() * 3, 2.8)
+  for (let i = 0; i < 21; i++)
+    ball(background, i % 2 ? 0x315846 : 0x27483f, i * 2 - 20, 3.34 + rand() * 1.2, -34 + rand(), 2.45, 2.6 + rand() * 2.4, 2.85, true)
 
   function bush(x, z, scale, lilac) {
     const g = group(bed, x, ground(z), z)
@@ -63,6 +66,7 @@ function planting(scene) {
   }
   for (const k of sides) {
     for (let i = 0; i < 13; i++) {
+      if (i < 3 || i === 4) continue
       const z = 1.3 + i * 1.25
       bush(k * (path(z) + 2.52 + rand() * 0.64), z, 0.73 + rand() * 0.48, i >= 4 && i < 10)
     }
@@ -71,7 +75,7 @@ function planting(scene) {
   for (let i = 0; i < 484; i++) {
     const x = rand() * 16 - 8,
       z = 0.7 + rand() * 16.9
-    if (Math.abs(Math.abs(x) - path(z)) < 1.63) continue
+    if (Math.abs(Math.abs(x) - path(z)) < 1.63 || (z > 1.53 && z < 4.93) || (z < 8 && Math.abs(x) > 5.15)) continue
     const base = ground(z)
     const size = i % 5 ? 0.18 : 0.49
     for (let j = 0; j < 5; j++) {
@@ -89,6 +93,10 @@ function planting(scene) {
       )
     }
     if (i % 3 === 0) ball(bed, i % 2 ? 0xffcb67 : 0xf3ddcc, x, base + 0.16, z, 0.046)
+  }
+  for (const k of sides) {
+    for (let i = 0; i < 4; i++) bush(k * (13.7 + rand()), -16 - i * 1.16, 1 + rand() * 0.44, i % 2)
+    for (let i = 0; i < 5; i++) bush(k * (10.4 + rand() * 1.66), -22.65 - i * 1.36, 0.89 + rand() * 0.41, i % 2)
   }
   for (const [x, z, size] of trees) {
     const tree = group(scene, x, ground(z), z)
@@ -144,7 +152,7 @@ function planting(scene) {
     depthWrite: false,
   })
   return (eye, p, lens) => {
-    background.visible = lens || Math.abs(eye.x) < 8
+    background.visible = lens || (Math.abs(eye.x) < 17 && eye.z > -30)
     rear.visible = lens || eye.z < 18
     for (const [tree, material] of canopies) {
       const { x, z } = tree.position
@@ -158,6 +166,60 @@ function planting(scene) {
       material.depthWrite = fade > 0.93
       tree.visible = fade > 0.02
     }
+  }
+}
+
+// A red squirrel bounds across each walk, noses about for acorns, then
+// turns back to its tree. The tail has its own delayed counter-swing.
+function reds(scene) {
+  const russet = 0xc35528, flame = 0xed8335, cream = 0xffd49b
+  const squirrels = [[0, 5.84, 3.8], [-9.49, -1.32, 2.82], [9.54, -3.4, 2.97], [2, -11.2, 4], [-5.24, -23.7, 3.4]]
+    .map(([x, z, reach]) => {
+      const root = group(scene)
+      const body = group(root)
+      ball(body, russet, 0, 0.289, 0, 0.183, 0.237, 0.291)
+      ball(body, cream, 0, 0.3, 0.148, 0.144, 0.171, 0.184)
+      ball(body, flame, 0, 0.56, 0.182, 0.189, 0.182, 0.19)
+      ball(body, cream, 0, 0.502, 0.332, 0.123, 0.092, 0.106)
+      ball(body, 0x3e241e, 0, 0.543, 0.406, 0.044)
+      for (const k of sides) {
+        rod(body, russet, [k * 0.102, 0.637, 0.13], [k * 0.148, 0.857, 0.049], 0.08, 0.016)
+        ball(body, 0x192429, k * 0.126, 0.59, 0.284, 0.058)
+        ball(body, 0xffffff, k * 0.149, 0.614, 0.324, 0.017)
+        ball(body, russet, k * 0.139, 0.15, -0.07, 0.11, 0.148, 0.166)
+        ball(body, 0x813b29, k * 0.133, 0.045, 0.026, 0.066, 0.049, 0.123)
+        ball(body, russet, k * 0.141, 0.345, 0.241, 0.065, 0.058, 0.147)
+      }
+      ball(body, 0x904930, 0, 0.33, 0.325, 0.093)
+      ball(body, 0x583228, 0, 0.392, 0.325, 0.09, 0.042, 0.094)
+      bake(body).material = matte
+      const tail = group(root, 0, 0.178, -0.137)
+      for (let i = 0; i < 7; i++) {
+        const a = i * 0.47
+        ball(tail, i === 6 ? cream : i > 2 ? flame : russet, 0, i * 0.112, -0.41 * Math.sin(a), 0.12 + i * 0.009, 0.17, 0.204)
+      }
+      bake(tail).material = matte
+      const shadow = shade(scene, x, ground(z) + 0.03, z, 0.82, 0.67)
+      shadow.rotation.x += slope
+      return { x, z, reach, root, body, tail, shadow }
+    })
+  return (time) => {
+    squirrels.forEach(({ x, z, reach, root, body, tail, shadow }, i) => {
+      const age = time * (0.95 + i * 0.024) + i * 3.7
+      const t = age % 5.8
+      const stride = clamp(t / 2.7)
+      const side = Math.floor(age / 5.8) % 2 ? -1 : 1
+      const u = x + side * reach * (2 * stride - 1)
+      const v = z + Math.sin(stride * PI) * (i % 2 ? -0.73 : 0.81)
+      const hop = Math.abs(Math.sin(stride * PI * 7))
+      const turn = smooth((t - 5.2) / 0.6)
+      root.position.set(u, ground(v) + 0.026 + 0.22 * hop, v)
+      root.rotation.y = side * PI * (0.5 - turn)
+      body.rotation.x = stride < 1 ? 0.42 * hop : 0.08 + 0.112 * Math.sin(time * 11)
+      tail.rotation.x = -0.54 * hop + 0.12 * Math.sin(time * 8 + i)
+      tail.rotation.z = Math.cos(age * 5.2) * 0.23
+      shadow.position.set(u, ground(v) + 0.032, v)
+    })
   }
 }
 
@@ -231,7 +293,9 @@ export function gardenScene(stein, reduced) {
   )
   const flag = house(scene, matte)
   const cutaway = planting(scene)
+  const gardenCourt = court(scene, matte)
   const animals = wildlife(scene)
+  const squirrels = reds(scene)
   const rig = group(scene, 0, ground(tripod.z), 0)
   const apparatus = plateCamera(rig, rig, tripod)
   apparatus.rotation.y = PI + 0.27
@@ -248,6 +312,8 @@ export function gardenScene(stein, reduced) {
     wind += reduced ? dt * 0.15 : dt
     flag(wind)
     animals(wind)
+    squirrels(wind)
+    gardenCourt(wind, walk, !!lens)
     if (lens) {
       camera.position.set(lens.x, ground(lens.z) + lens.y, lens.z)
       camera.rotation.set(lens.pitch, lens.yaw, 0, 'YXZ')
@@ -259,11 +325,13 @@ export function gardenScene(stein, reduced) {
       hero.root.position.z += m.rest * 0.56
       const narrow = clamp((1.2 - camera.aspect) * 1.42)
       const panorama = smooth((p.z - 6) / 9) * smooth((Math.cos(p.orbit) - 0.58) / 0.42)
-      const offset = 5.45 + 1.5 * narrow
-      const z = Math.max(1.47, p.z + Math.cos(p.orbit) * offset)
-      camera.position.set(p.x + Math.sin(p.orbit) * offset - 0.51 * m.rest, ground(p.z) + 5.14 - 2.85 * panorama, z)
-      camera.lookAt(p.x, ground(p.z) + 0.72 + 1.8 * panorama, p.z)
-      camera.fov = 52 + 11 * narrow
+      const approach = smooth((-p.z - 8.1) / 4.7) * smooth((p.z + 20) / 5.6)
+      const offset = cameraDistance(p, 5.45 + 1.5 * narrow)
+      const z = p.z + Math.cos(p.orbit) * offset
+      camera.position.set(p.x + Math.sin(p.orbit) * offset - 0.51 * m.rest, ground(p.z) + 5.14 - 2.85 * panorama - 1.27 * approach, z)
+      const lead = Math.max(0, 1.75 - offset)
+      camera.lookAt(p.x - Math.sin(p.orbit) * lead, ground(p.z) + 0.72 + 1.8 * panorama + 1.04 * approach, p.z - Math.cos(p.orbit) * lead)
+      camera.fov = 52 + 11 * narrow + 9 * approach
     }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()

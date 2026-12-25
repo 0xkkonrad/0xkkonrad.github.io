@@ -1,8 +1,8 @@
 import { teaHint } from './tea.mjs'
 import { recipes, drinks, recipeHint, prepPlan } from './service.mjs'
-import { atCounter, clamp, stations } from './map.mjs'
+import { clamp, stations } from './map.mjs'
 import { icon, iconFile, iconNames } from './icons.mjs'
-import { fitTags, syrupAtCounter } from './tags.mjs'
+import { fitTags } from './tags.mjs'
 
 const $ = (id) => document.getElementById(id)
 const words = (el, text) => {
@@ -34,6 +34,7 @@ let ticketBottom = 0
 const row = $('tickets')
 new ResizeObserver(() => {
   ticketBottom = row.getBoundingClientRect().bottom
+  document.documentElement.style.setProperty('--ticket-bottom', Math.ceil(ticketBottom) + 'px')
 }).observe(row)
 const safeTop = () => Math.max(ticketBottom + 6, innerHeight <= 500 ? 70 : 102)
 // A pill stands on its point over a guest: a drink of 2em in 0.2em of padding and a 2px border (icons.css).
@@ -129,20 +130,24 @@ function showSinger(n, room) {
 }
 const tickets = new Map()
 const tags = new Map()
-for (const tap of [...drinks, stations.sink]) {
+for (const tap of [...drinks, stations.sink, stations.cupboard]) {
   const el = document.createElement('button')
   el.type = 'button'
   el.className = 'tapName'
-  el.dataset.recipe = tap.id || 'sink'
+  const cupboard = tap === stations.cupboard
+  el.dataset.recipe = cupboard ? 'cupboard' : tap.id || 'sink'
   const syrup = tap.id === 'berry'
-  el.innerHTML = icon(syrup ? 'syrup' : tap.id || 'sink') + (syrup ? 'Sok' : tap.label || 'Zlew')
+  if (cupboard) {
+    el.innerHTML = icon('shelf') + '+2'
+    el.setAttribute('aria-label', 'Kredens · weź dwa czyste kufle')
+  } else el.innerHTML = icon(syrup ? 'syrup' : tap.id || 'sink') + (syrup ? 'Sok' : tap.label || 'Zlew')
   el.style.setProperty('--swatch', tap.rim || '#b7e5df')
   el.hidden = true
   $('tags').append(el)
   tags.set(tap, el)
 }
 export function stationFor(button) {
-  return recipes[button.dataset.recipe] || stations.sink
+  return recipes[button.dataset.recipe] || stations[button.dataset.recipe]
 }
 // On a short landscape screen the taps stand too close together: only the tap in use shows its picture.
 const tight = matchMedia('(max-height: 540px) and (orientation: landscape)')
@@ -187,25 +192,15 @@ clean.title = 'Czyste kufle'
 clean.innerHTML = icon('mugClean') + '<b></b>'
 stock.append(clean)
 
-// Each block represents one carried empty or one occupied place on the bar.
-function capacity(label, description) {
-  const slots = document.createElement('span')
-  slots.setAttribute('role', 'meter')
-  slots.setAttribute('aria-label', description)
-  slots.setAttribute('aria-valuemin', '0')
-  slots.setAttribute('aria-valuemax', '4')
-  slots.innerHTML = label + '<span>' + '<i></i>'.repeat(4) + '</span>'
-  const marks = slots.lastElementChild.children
-  stock.append(slots)
-  return (count) => {
-    if (slots.getAttribute('aria-valuenow') === String(count)) return
-    slots.hidden = !count
-    slots.setAttribute('aria-valuenow', count)
-    for (let i = 0; i < marks.length; i++) marks[i].classList.toggle('filled', i < count)
-  }
-}
-const empties = capacity(icon('mugDirty'), 'Kufle do zlewu')
-const counter = capacity(icon('shelf'), 'Kufle na blacie')
+// Each block represents one carried empty.
+const returns = document.createElement('span')
+returns.setAttribute('role', 'meter')
+returns.setAttribute('aria-label', 'Kufle do zlewu')
+returns.setAttribute('aria-valuemin', '0')
+returns.setAttribute('aria-valuemax', '4')
+returns.innerHTML = icon('mugDirty') + '<span>' + '<i></i>'.repeat(4) + '</span>'
+const marks = returns.lastElementChild.children
+stock.append(returns)
 
 export function orders(n, room, aim) {
   showGuestStates(n, room)
@@ -223,14 +218,16 @@ export function orders(n, room, aim) {
     if (mood.style.getPropertyValue('--before') !== end) mood.style.setProperty('--before', end)
   }
   words(moodTitle, recentlyLost ? '−' + hit.cost : 'Cierpliwość')
-  const stored = n.slots.filter((s) => s.m)
   if (clean.lastElementChild.textContent !== String(n.clean)) {
     clean.lastElementChild.textContent = n.clean
     clean.setAttribute('aria-label', 'Czyste kufle: ' + n.clean)
   }
-  empties(n.dirty)
+  if (returns.getAttribute('aria-valuenow') !== String(n.dirty)) {
+    returns.hidden = !n.dirty
+    returns.setAttribute('aria-valuenow', n.dirty)
+    for (let i = 0; i < marks.length; i++) marks[i].classList.toggle('filled', i < n.dirty)
+  }
   stock.classList.toggle('engraved', n.personalMug === 'dirty')
-  counter(stored.length)
   stock.classList.toggle('low', n.clean <= 2)
   stock.classList.toggle('alert', n.t < n.stockAlert)
   stock.classList.toggle('none', !n.clean)
@@ -297,17 +294,11 @@ export function orders(n, room, aim) {
       item.arrow.style.transform = 'rotate(' + heading + 'deg)'
     }
     const step = plan[index]
-    const shelf = step.ready ? -1 : stored.findIndex((s) => s.m.kind === o.kind && !!s.m.engraved === !!o.engraved)
-    if (shelf >= 0) stored.splice(shelf, 1)
     words(
       item.steps,
-      remember
-        ? '+100 pkt'
-        : shelf >= 0 && !o.soberOnly
-          ? 'Na blacie'
-          : o.kind === 'tea' ? teaHint(n, step.ready) : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
+      remember ? '+100 pkt' : o.kind === 'tea' ? teaHint(n, step.ready) : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
     )
-    item.ticket.classList.toggle('needs-juice', !remember && shelf < 0 && !!d.base && !step.ready && step.hand >= 0)
+    item.ticket.classList.toggle('needs-juice', !remember && !!d.base && !step.ready && step.hand >= 0)
     item.ticket.classList.toggle('wants-foam', !!o.head || !!o.engraved)
     item.ticket.classList.toggle('engraved', !!o.engraved)
     item.badge.classList.toggle('engraved', !!o.engraved)
@@ -337,16 +328,15 @@ export function orders(n, room, aim) {
   if (atBar) reach ??= measure()
   const row = []
   for (const [tap, el] of tags) {
-    const show = atBar && (tap === stations.sink || available.includes(tap))
+    const show = atBar && (tap === stations.sink || (tap === stations.cupboard && !n.reserveUsed) || available.includes(tap))
     const syrup = tap.id === 'berry'
     const pos = show && room.project({ x: tap.x + (syrup ? 0.18 : 0), z: 10.18 }, 1.06)
     const top = innerWidth <= 620 ? 110 : innerHeight <= 500 ? 48 : 68
     const x = pos && (pos.x * innerWidth) / 100
     const aimed = aim?.obj === tap
     const form = reach?.get(el) || { wide: [0, 0], bare: [0, 0] }
-    const edge = syrup && pos && atCounter(n.p) ? syrupAtCounter(x, innerWidth, form.wide[1]) : ''
-    const plain = (tight.matches && !aimed) || edge === 'plain'
-    el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top || edge === 'hidden'
+    const plain = tight.matches && !aimed
+    el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top
     // Away from short screens a tag without a picture had no room for it a frame ago.
     const was = !tight.matches && el.classList.contains('bare')
     if (!el.hidden) row.push({ el, tap, x, y: pos.y, ...form, aimed, plain, was })

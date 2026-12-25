@@ -1,5 +1,5 @@
 import { shield } from './shield.js'
-import { rows, guests, clamp, coasters, counter as sideboard, stations } from './map.mjs'
+import { rows, guests, clamp, stations } from './map.mjs'
 import { drinks } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import {
@@ -561,20 +561,6 @@ function pantry(p, lights) {
   }
   box(g, wood, -4.85, 0.54, -3.1, 3.29, 1.08, 1.26)
   box(g, oak, -4.85, 1.089, -3.1, 3.379, 0.066, 1.28)
-  // The brass-edged pads line up with the walkable strip in front of the
-  // cabinet. Leave the near lip free for the changing drink names.
-  const { x: cx, z: cz, width, depth, spacing } = sideboard
-  box(p, wood, cx - 0.275, 0.54, cz, width - 0.55, 1.08, depth)
-  box(p, walnut, cx, 1.103, cz, width, 0.064, depth)
-  box(p, oak, cx, 1.139, cz, width, 0.017, depth - 0.04)
-  for (const { x, y, z } of coasters) {
-    box(p, walnut, x, y - 0.045, z, spacing - 0.04, 0.06, depth - 0.1)
-    box(p, 0x185745, x, y - 0.024, z, spacing - 0.09, 0.025, depth - 0.16)
-    box(p, gold, x, y - 0.01, z - 0.74, spacing - 0.14, 0.012, 0.029)
-    cyl(p, gold, x, y - 0.016, z, 0.375, 0.385, 0.021, 24)
-    cyl(p, 0x092a2d, x, y - 0.006, z, 0.327, 0.33, 0.013, 24)
-    for (const angle of [0, PI / 2]) box(p, linen, x, y + 0.002, z, 0.288, 0.007, 0.054).rotation.y = angle
-  }
   const sink = group(g, -3.86, 1.145, -2.82)
   box(sink, silver, 0, 0.012, 0, 1.192, 0.031, 0.798)
   box(sink, 0x526475, 0, 0.029, 0, 0.97, 0.019, 0.675)
@@ -671,10 +657,11 @@ function kettleModel(tap) {
 }
 
 function counter(g, lights) {
-  box(g, wood, 0, 0.51, -2.92, 5.9, 1.02, 1.23)
-  box(g, walnut, 0, 0.972, -2.92, 6.01, 0.18, 1.29)
-  box(g, oak, 0, 1.054, -2.92, 6, 0.037, 1.286)
-  for (let i = 0; i < 8; i++) box(g, oak, (i - 3.5) * 0.72, 0.504, -2.268, 0.607, 0.72, 0.036)
+  // The bottle and the syrup spout have room to the left of the two beer taps.
+  box(g, wood, 0.36, 0.51, -2.92, 6.62, 1.02, 1.23)
+  box(g, walnut, 0.36, 0.972, -2.92, 6.73, 0.18, 1.29)
+  box(g, oak, 0.36, 1.054, -2.92, 6.72, 0.037, 1.286)
+  for (let i = 0; i < 9; i++) box(g, oak, (i - 3.5) * 0.72, 0.504, -2.268, 0.607, 0.72, 0.036)
   candle(g, -2.85, 1.075, -3.28, 0.37, lights)
   return drinks.map((d) => {
     const tap = group(g, -d.x, 1.074, -2.847)
@@ -896,20 +883,29 @@ function householdFixtures(scene) {
   box(mirror, 0x9cb4bb,0,1.5,.12,.76,1.54,.025)
   for (const x of [-.22,.04]) rod(mirror,0xc0d4ca,[x,1.56,.14],[x+.26,1.87,.14],.01)
   bake(mirror)
-  const cabinet = fixture(stations.cupboard, -PI / 2)
-  box(cabinet, walnut,0,.69,-.13,1.22,1.35,.42)
+  const cabinet = fixture(stations.cupboard, PI)
+  box(cabinet, walnut, 0, 0.69, -0.47, 2.56, 1.35, 1.54)
   for (const side of sides) {
-    box(cabinet,oak,side*.3,.69,.096,.54,1.15,.048)
-    box(cabinet,wood,side*.3,.69,.132,.43,.93,.018)
-    ball(cabinet,gold,side*.09,.75,.17,.036)
+    box(cabinet, oak, side * 0.62, 0.69, 0.305, 1.18, 1.15, 0.048)
+    box(cabinet, wood, side * 0.62, 0.69, 0.337, 1.01, 0.93, 0.018)
+    ball(cabinet, gold, side * 0.13, 0.75, 0.38, 0.042)
   }
-  box(cabinet,gold,0,1.38,-.1,1.28,.045,.54)
+  box(cabinet, gold, 0, 1.38, -0.47, 2.59, 0.045, 1.57)
+  box(cabinet, oak, 0, 1.405, -0.47, 2.55, 0.03, 1.52)
+  // Closed doors and a raised rail frame the two emergency mugs.
+  for (const side of sides) box(cabinet, walnut, side * 1.2, 1.52, -0.47, 0.08, 0.22, 1.5)
+  box(cabinet, walnut, 0, 1.52, -1.19, 2.4, 0.22, 0.08)
+  const cloth = group(cabinet, -0.83, 1.423, -0.54)
+  box(cloth, linen, 0, 0.02, 0, 0.43, 0.04, 1.13)
+  for (const z of [-0.38, 0.38]) box(cloth, 0x185745, 0, 0.043, z, 0.43, 0.007, 0.043)
   bake(cabinet)
-  const reserve = group(cabinet,0,1.42,-.09)
+  const reserve = group(cabinet, 0, 1.42, -0.09)
   for (const side of sides) {
-    cyl(reserve,0xc1dbce,side*.24,.14,0,.14,.12,.28,10)
-    cyl(reserve,0x354a44,side*.24,.283,0,.118,.118,.008,10)
-    box(reserve,gold,side*.24+.15,.15,0,.07,.12,.04)
+    const x = side * 0.23
+    cyl(reserve, 0xc1dbce, x, 0.17, 0, 0.16, 0.14, 0.34, 12)
+    cyl(reserve, gold, x, 0.34, 0, 0.165, 0.165, 0.026, 12)
+    cyl(reserve, 0x426064, x, 0.354, 0, 0.136, 0.136, 0.01, 12)
+    line(reserve, gold, [[x * 1.5, 0.26, 0], [x * 2.15, 0.26, 0], [x * 2.15, 0.09, 0], [x * 1.5, 0.09, 0]], 0.026, 7)
   }
   bake(reserve)
   return (n) => {

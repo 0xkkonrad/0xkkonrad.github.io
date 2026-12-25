@@ -20,14 +20,14 @@ const tips = [
   ],
   [
     'Ogród',
-    'Drzwi na prawo od kuchni',
-    'Masz ogród dla siebie. Zegar i zamówienia stoją. Na ławce pod lipą wybierz „Odpocznij”. Po 4 s ubędzie Ci jeden kufel. Ruch przerywa odpoczynek.',
-    'Kosy skaczą po ścieżce. Motyle trudniej złapać w kadrze.',
+    'Zielony szyld przy kuchni',
+    'W ogrodzie zegar i zamówienia stoją. Obejdź dom. Za nim znajdziesz fontanny i altanę. Na ławce pod lipą odpocznij 4 s, żeby wytrzeźwieć o jeden kufel.',
+    'Widziałem, jak wiewiórka wrzuciła grosz do fontanny. Potem już nikt mi nie wierzył.',
   ],
   [
     'Dom',
     'Okno, kredens i lustro',
-    'Przy uchylonym oknie szybciej trzeźwiejesz. W kuchennym kredensie czekają dwa zapasowe kufle. Lustro w sali klubowej pokaże plamy na fraku.',
+    'Przy uchylonym oknie szybciej trzeźwiejesz. W kredensie na lewo od soku czekają dwa zapasowe kufle. Lustro w sali klubowej pokaże plamy na fraku.',
   ],
   [
     'Aparat',
@@ -58,9 +58,9 @@ const tips = [
     'Kufel jest gotowy. Zakręć kran od razu albo wróć po podaniu. Kałużę możesz wytrzeć lub obejść drugą stroną.',
   ],
   [
-    'Blat',
-    'Cztery miejsca przy soku',
-    'Na blacie zmieszczą się cztery pełne kufle. Każda złota kreska to jeden kufel w zapasie.',
+    'Kufle',
+    'Pomyłka przy kranie?',
+    'Dolej do niepełnego kufla przy tym samym kranie. Przy zlewie wylejesz zbędne napoje. Te na zamówienie zostaną w ręce.',
     'Filister prosi o kufel z literą F? Nalej przy kranie z tą samą literą.',
   ],
   [
@@ -164,9 +164,9 @@ function controls(touch) {
       ]
     : [
         ['WASD / ↑ ← ↓ →', 'Ruch'],
-        ['Spacja', 'Przytrzymaj, żeby powtarzać zryw'],
+        ['Spacja', 'Zryw · przytrzymaj, żeby powtarzać'],
         ['Kliknij cel', 'Podejście do gościa, kranu lub miejsca'],
-        ['E lub klik', 'Weź lub odłóż kufel'],
+        ['E lub klik', 'Użyj lub podnieś kufel'],
         ['Trzymaj i puść', 'Nalewanie i podanie'],
         ['Eks', 'Trzymaj ↑ Puść ↓'],
         ['Prawy przycisk', 'Klik odkłada kufel, ruch obraca widok'],

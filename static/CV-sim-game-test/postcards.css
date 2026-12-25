@@ -86,14 +86,11 @@
   line-height: 1.1;
   margin: 0;
 }
-.finalActions,
-#printButtons,
-.photoSwitch {
+.finalActions {
   display: flex;
   gap: 0.5em;
 }
 .finalActions button,
-#printButtons button,
 #breakdown button {
   padding: 0.62em 0.95em;
   background: var(--green);
@@ -111,7 +108,7 @@
   color: var(--ink);
 }
 @media (hover: hover) {
-  :is(.finalActions, #printButtons, #breakdown) button:hover {
+  :is(.finalActions, #breakdown) button:hover {
     color: var(--ink) !important;
     background: var(--cream) !important;
   }
@@ -215,160 +212,213 @@
   color: #badbcd;
 }
 #postcards[open] {
+  --side: max(10px, (100vw - 72em) / 2);
+  --target: max(44px, 2.5em);
   display: flex;
   flex-direction: column;
-  font-size: clamp(16px, min(1.68vw, 2.95dvh), 32px);
-  padding: 0 max(4.5vw, (100vw - 56em)/2) 1.1em;
   text-align: left;
+  font-size: clamp(16px, min(1.4vw, 2.4dvh), 26px);
+  padding: env(safe-area-inset-top) max(var(--side), env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 42% 42%, #123636, #05191c 74%);
+}
+.albumTop, .printBar, .printNav, .printActions {
+  display: flex;
+  align-items: center;
 }
 .albumTop {
-  display: flex;
-  gap: 0.75em;
-  align-items: center;
-  padding: 1.15em 0;
-  border-bottom: 1px solid #a68b5e;
+  padding: clamp(2px, 1dvh, 12px) 0;
+  gap: .55em;
+  border-bottom: 1px solid #977b48;
 }
 .albumTop h2 {
-  font-size: 1.63em;
-  flex: 1;
+  margin-right: auto;
+  font-size: clamp(18px, 4.7vw, 1.65em);
   color: var(--gold);
 }
 .albumTop select {
-  background: #143a3a;
   color: var(--cream);
-  border: none;
+  background: var(--green);
   font: inherit;
-  font-size: 0.86em;
-  padding: 0.38em;
-  max-width: 43%;
+  font-size: .9em;
+  min-height: var(--target);
+  min-width: 0;
+  padding-inline: .5em;
+  border: none;
+  text-overflow: ellipsis;
 }
-#closeAlbum {
-  min-height: 2em;
+#postcards button {
+  min-width: var(--target);
+  min-height: var(--target);
 }
+#postcards button:focus-visible { outline-offset: -3px }
+#postcards button svg { width: 1.34em; height: 1.34em }
 #noPictures {
-  width: min(88%, 24em);
+  width: min(88%, 22em);
   text-align: center;
   margin: auto;
 }
-#noPictures img {
-  width: 40%;
-  margin: 1em auto;
+#noPictures img.icon {
+  width: min(35%, 24dvh);
+  height: auto;
 }
-#noPictures h3 {
-  font-size: 1.65em;
-  margin-bottom: 0.5em;
-}
+#noPictures h3 { font-size: 1.5em; margin: .25em auto }
 #collection {
   display: grid;
-  grid-template-columns: 1.04fr 1fr;
-  gap: 3em;
   flex: 1;
-  padding-top: 1.2em;
-  min-height: 0;
-}
-.contact,
-.picker {
-  display: flex;
-  flex-direction: column;
   min-height: 0;
   min-width: 0;
+  padding-top: clamp(6px, 1.7dvh, 20px);
+  gap: clamp(6px, 1.5dvh, 16px) 1.4em;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) min(31vw, 17em);
 }
 #printStage {
-  flex: 1;
+  min-width: 0;
   min-height: 0;
-  display: grid;
-  place-items: center;
-  grid-template: 100% / 100%;
+  touch-action: pan-y pinch-zoom;
 }
 #printStage canvas {
-  height: 100%;
+  display: block;
   width: 100%;
+  height: 100%;
   object-fit: contain;
 }
-.contact nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1em;
-  padding-top: 0.45em;
-}
-.contact nav span {
-  text-align: center;
-  min-width: 4em;
-  font-variant-numeric: tabular-nums;
-}
-.contact nav button {
-  min-width: 2.6em;
-  min-height: 2em;
-}
-#previousPrint svg {
-  transform: rotate(180deg);
-}
 #cardList {
-  overflow-y: auto;
+  overflow: auto;
   overscroll-behavior: contain;
   min-height: 0;
-  flex: 1;
+  min-width: 0;
   scrollbar-color: #bfa16c #102e2e;
+  scrollbar-width: thin;
 }
 #cardList button {
+  display: grid;
+  grid-template: 1fr 1fr / 4.2em minmax(0, 1fr);
+  gap: .15em .7em;
   width: 100%;
-  padding: 0.68em 0.7em;
-  border-bottom: 1px solid #335250;
-  justify-content: flex-start;
-  gap: 1.1em;
+  padding: .38em;
   text-align: left;
+  color: #c9ded4;
+  border-left: 3px solid transparent;
 }
-#cardList span {
-  font-weight: 500;
+#cardList img {
+  grid-row: 1 / 3;
+  width: 100%;
+  height: 3.6em;
+  object-fit: cover;
+  background: var(--green);
+}
+#cardList b {
+  align-self: end;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#cardList time {
+  align-self: start;
+  font-size: .84em;
   font-variant-numeric: tabular-nums;
-  width: 3em;
-  flex: none;
+  color: #a4c4bf;
 }
 #cardList button[aria-current='true'] {
-  background: var(--cream);
-  color: var(--ink);
-}
-#cardList button:focus-visible {
-  outline-offset: -3px;
-}
-#ownFrames {
-  display: flex;
-  align-items: center;
-  gap: 0.55em;
-  overflow: auto;
-  flex: none;
-  padding: 0.75em 0.2em 0.25em;
-}
-#ownFrames button {
-  border: 2px solid transparent;
-  flex: none;
-}
-#ownFrames button[aria-pressed='true'] {
   border-color: var(--gold);
+  color: var(--gold);
+  background: #204342;
 }
-#ownFrames img {
-  width: 2.9em;
-  height: 2.7em;
-  object-fit: cover;
+#collection:has(#cardList[hidden]) {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
 }
-.photoSwitch:has(button:not([hidden])) {
-  margin-top: 0.64em;
+.printBar {
+  grid-column: 1 / -1;
   justify-content: space-between;
+  padding-top: .35em;
+  border-top: 1px solid #335250;
 }
-.photoSwitch button {
-  min-height: 2em;
-  color: var(--aqua);
-  font-size: 0.92em;
+.printNav[hidden] + .printActions { margin-inline: auto }
+.printNav span {
+  min-width: 3.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-#printButtons {
-  margin-top: 0.7em;
+#previousPrint svg { transform: rotate(180deg) }
+.printActions { gap: .4em }
+#savePrint { padding-inline: .95em }
+#postcards #savePrint:hover { background: var(--cream); color: var(--ink) }
+#morePrint[aria-expanded='true'] { background: #204342; color: var(--gold) }
+.printBar { position: relative }
+#printOptions {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: calc(100% + .35em);
+  background: #0c3031;
+  border: 1px solid #977b48;
+  box-shadow: 0 .4em 2em #021819ba;
+  width: min(100%, 18em);
+  max-height: 58dvh;
+  overflow: auto;
+  padding: .45em;
 }
-#storageStatus,
-#exportStatus:not(:empty) {
-  padding-top: 0.6em;
+#postcards :is(#typePrint, #offerDare) {
+  width: 100%;
+  margin: 0;
+  padding: .45em .6em;
+  justify-content: start;
+  background: transparent;
+}
+#postcards #offerDare { color: var(--gold) }
+#postcards :is(#typePrint, #offerDare):hover { background: #204342 }
+#ownFrames {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3em, 1fr));
+  padding: .45em;
+  gap: .38em;
+  border-bottom: 1px solid #426362;
+}
+#ownFrames span { grid-column: 1 / -1; margin-bottom: .15em }
+#ownFrames button { border: 2px solid transparent }
+#ownFrames button[aria-pressed='true'] { border-color: var(--gold) }
+#ownFrames img { width: 100%; height: 2.75em; object-fit: cover }
+#storageStatus, #exportStatus:not(:empty) {
+  padding-block: .4em;
   color: var(--warning);
-  font-size: 0.88em;
+  font-size: .9em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #collection {
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  }
+  #cardList {
+    display: flex;
+    gap: .3em;
+  }
+  #cardList button {
+    flex: none;
+    width: clamp(76px, 22vw, 128px);
+    grid-template: auto auto / minmax(0, 1fr);
+    font-size: .8em;
+    padding: .2em;
+    text-align: center;
+    border: 2px solid transparent;
+  }
+  #cardList img { grid-row: 1; height: clamp(44px, 7.5dvh, 74px) }
+  #cardList time { display: none }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .albumTop { padding: 0 }
+  .albumTop h2 { font-size: 1.3em }
+  #collection { column-gap: .6em }
+  #cardList button { grid-template-columns: 3.3em minmax(0, 1fr); font-size: .86em }
+  #cardList img { height: 3em }
+}
+@media (max-width: 470px) {
+  #savePrint { padding-inline: 0 }
+  #savePrint span { display: none }
+  .printActions { gap: 0 }
+  .printNav span { font-size: .85em; min-width: 3em }
+}
+@media (max-width: 335px) {
+  #postcards[open] { --target: 41px }
 }
 /* Keep the guest's order legible. The card stays in the pause album. */
 #call:not([hidden]) ~ #albumNotice,
@@ -432,50 +482,6 @@
     gap: 0.8em;
     white-space: nowrap;
   }
-  #postcards[open] {
-    font-size: clamp(16px, 2.2dvh, 26px);
-    padding-bottom: 0.8em;
-  }
-  .albumTop {
-    flex-wrap: wrap;
-    gap: 0.25em;
-    padding: 0.6em 0;
-  }
-  .albumTop h2 {
-    font-size: clamp(17px, 5.2vw, 34px);
-  }
-  .albumTop select {
-    order: 3;
-    max-width: 100%;
-  }
-  #collection {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5em;
-    padding-top: 0.85em;
-  }
-  .contact {
-    flex: 1;
-  }
-  .picker {
-    flex: none;
-  }
-  #cardList {
-    display: flex;
-    overflow-x: auto;
-    flex: none;
-  }
-  #cardList button {
-    flex: none;
-    width: auto;
-    gap: 0.55em;
-    border-bottom: none;
-    border-right: 1px solid #335250;
-  }
-  #cardList span {
-    width: auto;
-    font-size: 0.85em;
-  }
   #breakdown article {
     grid-template-columns: 1fr;
     gap: 0.8em;
@@ -488,29 +494,6 @@
   }
   .finalScore dl {
     margin: 0.94em 0;
-  }
-  #postcards[open] {
-    font-size: clamp(14px, 3.55dvh, 18px);
-    padding-bottom: 0.45em;
-  }
-  .albumTop {
-    padding: 0.37em 0;
-  }
-  .albumTop h2 {
-    font-size: 1.33em;
-  }
-  #collection {
-    padding-top: 0.55em;
-    gap: 1.4em;
-  }
-  #ownFrames {
-    padding-top: 0.25em;
-  }
-  .photoSwitch:has(button:not([hidden])) {
-    margin-top: 0.25em;
-  }
-  #printButtons {
-    margin-top: 0.32em;
   }
   #breakdown article {
     margin: 0.6em 0;

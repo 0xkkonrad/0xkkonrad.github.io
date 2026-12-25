@@ -5,27 +5,134 @@ import { lowerDrink } from './sobriety.mjs'
 export const door = { x: 0, z: 1.65, y: 1.2, reach: 1.48, verb: 'Do sali' }
 export const bench = { x: -0.5, z: 16.4, y: 1, reach: 2, verb: 'Odpocznij' }
 export const tripod = { x: 3.65, z: 12.6, y: 1.42, reach: 2.1, verb: 'Aparat' }
+export const fountain = { x: 0, z: -17.5, y: 1.65, reach: 3.45, verb: 'Wrzuć grosz' }
+export const bell = { x: 0, z: -25.4, y: 1.5, reach: 2.05, verb: 'Zadzwoń' }
+export const fixtures = [door, bench, tripod, fountain, bell]
+export const basins = [fountain, { x: -12, z: -15 }, { x: 12, z: -15 }]
 export const trees = [
   [-2.85, 16.65, 1.28],
-  [-6.6, 6.8, 1],
-  [6.9, 3.5, 0.81],
+  [-7.8, 10.1, 1],
+  [6.25, 5.55, 0.81],
   [6.8, 15, 1.1],
+  [-12.9, 12.2, 1.37],
+  [12.5, 9.8, 1.06],
+  [14.3, 1, 1.25],
+  [-13.6, -2.4, 1.23],
+  [-12.9, -9, 0.9],
+  [13.1, -8.7, 1.2],
+  [-14.45, -21.2, 1.16],
+  [14.56, -22.2, 1.2],
+  [-9.1, -26.68, 0.95],
+  [10.4, -26.3, 1.23],
 ]
 export const ground = (z) => -0.067 * z
 export const path = (z) => (z < 3 || z > 15 ? 0 : 4.1 * Math.sin((Math.PI * (z - 3)) / 12))
 
-const trunks = [...trees, [tripod.x, tripod.z, 0.92]]
+const obstacles = [
+  ...trees.map(([x, z, size]) => [x, z, size * 0.68]),
+  ...basins.map((b) => [b.x, b.z, b === fountain ? 2.58 : 1.69]),
+  ...Array.from({ length: 8 }, (_, i) => {
+    const a = (i + 0.5) * Math.PI / 4
+    return [bell.x + Math.sin(a) * 3.1, bell.z + Math.cos(a) * 3.1, 0.38]
+  }),
+  [bell.x, bell.z, 0.62],
+  [tripod.x, tripod.z, 0.62],
+]
+// One continuous plot. The rear elevation and both side walls are solid
+// for the fuks, the free camera and routes picked on the touchscreen.
 export function gardenBounds(p) {
-  p.x = clamp(p.x, -7.5, 7.5)
-  p.z = clamp(p.z, Math.abs(p.x) < 1.9 ? 1.75 : 0.82, 17.45)
-  for (const [x, z, size] of p.zoom ? trees : trunks) {
+  p.x = clamp(p.x, -16.45, 16.45)
+  p.z = clamp(p.z, -29.42, 17.45)
+  if (Math.abs(p.x) < 7.08 && p.z > -8.18 && p.z < 0.82) {
+    const side = 7.08 - Math.abs(p.x)
+    if (side < Math.min(p.z + 8.18, 0.82 - p.z)) p.x = Math.sign(p.x) * 7.08
+    else p.z = p.z < -3.68 ? -8.18 : 0.82
+  }
+  if (Math.abs(p.x) < 1.9 && p.z >= 0.82 && p.z < 2.47) p.z = 2.47
+  for (const [x, z, radius] of obstacles) {
+    if (p.zoom && x === tripod.x) continue
+    if (Math.abs(p.x - x) > radius || Math.abs(p.z - z) > radius) continue
     const d = Math.hypot(p.x - x, p.z - z)
-    if (d >= size * 0.68) continue
+    if (d >= radius) continue
     const a = Math.atan2(p.z - z, p.x - x)
-    p.x = x + size * 0.68 * Math.cos(a)
-    p.z = z + size * 0.68 * Math.sin(a)
+    p.x = x + radius * Math.cos(a)
+    p.z = z + radius * Math.sin(a)
   }
   if (Math.abs(p.x - bench.x) < 1.62 && Math.abs(p.z - bench.z) < 0.66) p.z = bench.z + (p.z > bench.z ? 0.66 : -0.66)
+}
+
+// Keep the follow camera on the same side of the house as the player
+// without turning the stick when the path rounds a corner.
+export function cameraDistance(p, offset) {
+  let near = 0, far = offset
+  for (const [pos, velocity, min, max] of [
+    [p.x, Math.sin(p.orbit), -7.04, 7.04],
+    [p.z, Math.cos(p.orbit), -8.08, 0.78],
+  ]) {
+    if (Math.abs(velocity) < 1e-8) {
+      if (pos < min || pos > max) return offset
+      continue
+    }
+    const a = (min - pos) / velocity, b = (max - pos) / velocity
+    near = Math.max(near, Math.min(a, b))
+    far = Math.min(far, Math.max(a, b))
+  }
+  return far > near ? near : offset
+}
+export function visibleFixture(p, obj) {
+  const gap = distance(p, obj)
+  const orbit = Math.atan2(obj.x - p.x, obj.z - p.z)
+  return gap < 14 && cameraDistance({ x: p.x, z: p.z, orbit }, gap) === gap
+}
+
+export function discover(walk, obj) {
+  if (obj !== bell && obj !== fountain) return
+  if (distance(walk.p, obj) > obj.reach) return
+  const { p } = walk
+  p.yaw = Math.atan2(obj.x - p.x, p.z - obj.z)
+  if (obj === fountain) walk.coin = { at: walk.t, x: p.x, z: p.z }
+  else walk.bellAt = walk.t
+  walk.effect?.(obj === bell ? 'flourish' : 'ready', obj === bell ? 4 : 1)
+}
+
+// Floor taps can land across a basin or beyond the corner of the house.
+// Find a walkable approach only on a tap, then skip intermediate points
+// whenever the next straight segment is clear.
+function clear(x, z) {
+  const p = { x, z }
+  gardenBounds(p)
+  return Math.abs(x - p.x) + Math.abs(z - p.z) < 0.001
+}
+function clearLine(a, b) {
+  const steps = Math.ceil(distance(a, b) / 0.18)
+  for (let i = 1; i <= steps; i++) {
+    if (!clear(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false
+  }
+  return true
+}
+export function gardenRoute(p, goal) {
+  if (!goal) return null
+  if (!goal.reach) gardenBounds(goal)
+  if (clearLine(p, goal)) return goal
+  const frontier = [{ x: Math.round(p.x * 2) / 2, z: Math.round(p.z * 2) / 2 }]
+  const visited = new Set()
+  for (const here of frontier) {
+    if (distance(here, goal) <= (goal.reach || 0.5)) {
+      let next = goal
+      for (let step = here; step; step = step.previous) {
+        if (step === here || !clearLine(step.previous || p, next)) next = { x: step.x, z: step.z, next }
+        if (clearLine(p, next)) return next
+      }
+      return next
+    }
+    for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
+      const x = here.x + dx, z = here.z + dz, key = x * 256 + z * 2
+      if (visited.has(key) || !clear(x, z)) continue
+      visited.add(key)
+      frontier.push({ x, z, previous: here })
+    }
+  }
+  return null
 }
 
 // This clock belongs to the walk. No orders, traffic, guests or service timers
@@ -35,6 +142,7 @@ export function stroll() {
     outside: true,
     p: { x: 0, z: 3.25, vx: 0, vz: 0, spin: 0, speed: 0, yaw: Math.PI, orbit: 0, nextDash: 0, dashUntil: 0 },
     t: 0,
+    bellAt: -Infinity,
     phase: 'play',
     hands: [null, null],
     gestures: [null, null],
@@ -94,7 +202,7 @@ export function stepGarden(walk, n, dt, input) {
     lowerDrink(n)
     walk.recovery = null
   }
-  const obj = [door, bench, tripod].find((item) => distance(p, item) <= item.reach)
+  const obj = fixtures.find((item) => distance(p, item) <= item.reach)
   walk.aim = obj && { obj, type: 'outside', verb: walk.recovery ? 'Wstań' : obj.verb }
 }
 
