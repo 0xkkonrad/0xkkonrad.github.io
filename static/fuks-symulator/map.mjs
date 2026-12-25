@@ -222,12 +222,16 @@ export function offers(state) {
   if (state.eks) return list
   if (state.cantus?.answer === null && p.z < -6.75) add(state.book, 'book', state.book.reach, -3)
   if (state.singer) add(state.singer.g, 'singer', passReach, -0.6)
+  if (state.snowball && !carrying && !state.dirty && !state.cantus) {
+    for (const guest of people) if (guest.present) add(guest, 'snow', 6, 0.3)
+  }
   const taps = state.taps
   for (const tap of taps)
     add(tap, 'tap', tap.reach, state.leak?.tap === tap ? -1.6 : taps.length === 1 && p.x < 1.6 ? -1.3 : 0)
   if (state.freeReturns) for (const item of state.empties) if (!item.slide) add(item, 'empty', 2.5, carrying ? 0.72 : -1.35)
   for (const [name, item] of Object.entries(stations)) {
     if (name === 'tap') continue
+    if (state.afterparty && ['sink', 'sofa', 'cupboard'].includes(name)) continue
     if (name === 'camera' && !canPhotograph(state)) continue
     if ((name === 'guestbook' || name === 'garden') && !canSign(state)) continue
     if ((name === 'piano' && state.pianoUsed) || (name === 'rapier' && state.rapierUsed)) continue

@@ -335,7 +335,7 @@ export function orders(n, room, aim) {
   }
   showSinger(n, room)
   const available = n.taps
-  const atBar = !n.eks && n.p.z > 5.85 && n.pouring < 0
+  const atBar = !n.afterparty && !n.eks && n.p.z > 5.85 && n.pouring < 0
   if (atBar) reach ??= measure()
   const row = []
   for (const [tap, el] of tags) {
@@ -354,7 +354,11 @@ export function orders(n, room, aim) {
     el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top
     // Away from short screens a tag without a picture had no room for it a frame ago.
     const was = !tight.matches && el.classList.contains('bare')
-    if (!el.hidden) row.push({ el, tap, x, y: pos.y, ...form, aimed, plain, was })
+    if (!el.hidden) {
+      // Keep the kettle visible above its touch target.
+      const y = tap.id === 'tea' && !twin ? Math.min(92, pos.y + 5) : pos.y
+      row.push({ el, tap, x, y, ...form, aimed, plain, was })
+    }
   }
   for (const [i, { x, bare }] of fitTags(row, innerWidth).entries()) {
     const { el, tap, y, aimed } = row[i]
@@ -375,11 +379,12 @@ export function orders(n, room, aim) {
   }
 }
 
-// An eks silences the bubbles, except for the call that announces it.
+// The summons and song keypad already show the call.
 export function call(n, room, summoned = false) {
   const el = $('call'),
     g = n.people[n.lastCall]
-  if ((n.eks && !summoned) || !g || g.until <= n.t || n.phase !== 'play' || !runner.hidden || !$('serviceSignal').hidden) {
+  const announcingSong = n.cantus?.answer === null && g === n.cantus.caller
+  if (summoned || n.eks || announcingSong || !g || g.until <= n.t || n.phase !== 'play' || !runner.hidden || !$('serviceSignal').hidden) {
     el.hidden = true
     return
   }

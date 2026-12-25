@@ -3,7 +3,9 @@ import { invite } from './balance.mjs'
 import { liquidColor, monogram } from './glassware.js'
 import { recipes } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
-import { person, bake, tankard, PI } from './models.js'
+import { rapier, shade } from './hall.js'
+import { ground } from './garden.mjs'
+import { person, bake, tankard, group, rod, PI } from './models.js'
 import { angle, clamp, distance, slidePoint } from './map.mjs'
 import { smooth, pulse, ease, passOrigin } from './motion.mjs'
 import { attending, towards } from './attention.mjs'
@@ -26,7 +28,17 @@ export function guest(scene, g) {
   actor.seal = monogram(actor.beer)
   actor.lift = actor.height = actor.cheer = actor.fury = 0
   actor.beat = cues()
+  actor.shadow = shade(scene, 0, .027, 0, 1.22, .87)
+  actor.shadow.visible = false
   actor.lookAtFuks = false
+  if (g.role === 'olderman') {
+    // The guard sits just past the fingers. Swing the blade about the grip.
+    actor.saber = group(scene)
+    rapier(actor.saber, 0, .158, 0, 0, .86)
+    rod(actor.saber, 0xf3eece, [0,.16,0], [0,1.02,0], .032, .014)
+    bake(actor.saber)
+    actor.saber.visible = false
+  }
   actor.entering = true
   return actor
 }
@@ -133,7 +145,7 @@ function plant(a, g, step) {
   const b = a.body,
     h = 0.661 * b.scale.y
   const stand = smooth((a.height - 0.08) / 0.227)
-  const aisle = g.blocking ? smooth((Math.abs(g.x - g.seatX) - 0.17) / 0.44) : 0
+  const aisle = g.roaming?.party ? 1 : g.blocking ? smooth((Math.abs(g.x - g.seatX) - 0.17) / 0.44) : 0
   const shift = (1 - aisle) * stand * 0.095
   pivot.set(0, h, 0).applyQuaternion(b.quaternion)
   const hipY = b.position.y + h
@@ -183,6 +195,37 @@ function keepPose(a) {
   }
 }
 
+// All three impacts use the same timeline as the sound. At the bottom
+// of the swing, solve the blade angle against the green tabletop.
+function strikeTable(a, elapsed) {
+  const fall = pulse(elapsed, 2.93, .22, .052, .33)
+    + pulse(elapsed, 3.73, .22, .052, .33)
+    + pulse(elapsed, 4.53, .22, .052, .38)
+  const raise = smooth((elapsed - 2.34) / .48) * (1 - smooth((elapsed - 5.26) / .54))
+  const up = raise * (1 - fall)
+  rightArm(a, .04 + .14 * up, -.47 + .66 * up, .39 - .08 * up, 1.25 - up, .13, 1, 0)
+  const blade = a.saber
+  a.hand.getWorldPosition(blade.position)
+  const dip = clamp((.895 - blade.position.y) / 1.02, -.7, 0)
+  const y = lerp(dip, .91, up)
+  const forward = Math.sqrt(1 - y * y)
+  const arc = -.76 + up * 1.22
+  blade.quaternion.setFromUnitVectors(upAxis, target.set(Math.sin(arc) * forward, y, Math.cos(arc) * forward))
+  a.head.rotation.x = .18 * fall - .12 * up
+  a.head.rotation.y = .12
+  a.mouth.scale.y = .74 + 1.6 * fall
+}
+
+// The shoulder camera has no line of sight from the back rooms. Cut on
+// the last count and hold a close view of the hand, face and tabletop.
+export function closingShot(camera, elapsed, reduced) {
+  const push = reduced ? 0 : .23 * smooth((elapsed - 3) / 1.95)
+  camera.position.set(.49 - .16 * push, 2.06, -2.72 - push)
+  camera.lookAt(-1.28, 1.673, -5.25)
+  camera.near = .045
+  camera.fov = Math.max(43, 2 * Math.atan(.308 / camera.aspect) * 180 / PI)
+}
+
 export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const b = a.beat
   const photo = !!state?.photographing
@@ -195,8 +238,14 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   }
   const p = state?.p,
     t = state?.t ?? 0
+  const closing = Number.isFinite(state?.closing)
+  const ceremony = closing && state.closing >= 3
+  const master = a.saber && closing && state.closing >= 2.34
+  if (a.saber) a.saber.visible = visible && !!master
   a.body.visible = visible
-  a.beer.visible = visible && (!p || g.glass > t)
+  a.shadow.visible = !!(visible && g.roaming?.party)
+  if (a.shadow.visible) a.shadow.position.set(g.x, state.outside ? ground(g.z) + .038 : .027, g.z)
+  a.beer.visible = visible && !ceremony && !master && (!p || g.glass > t)
   a.seal.visible = state?.personalMug === g
   if (!visible) {
     a.entering = true
@@ -215,7 +264,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     reserved = g.corporation === 'arkonia'
   const story = state?.story?.g === g
   const talking = p && g.until > t
-  const sleeping = g.sleepUntil > t && !g.dropped && !b.cup
+  const sleeping = !closing && g.sleepUntil > t && !g.dropped && !b.cup
   a.nod = lerp(a.nod || 0, sleeping ? 1 : 0, snap ? 1 : ease(4, dt))
   const down = a.nod * (1 - 0.98 * b.sing)
   const hosting = p && !sleeping ? invite(state, g) : 0
@@ -229,8 +278,10 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const sendAge = p ? t - (g.slideAt ?? -10) : Infinity
   const send = pulse(sendAge, -0.36, 0.27, 0.12, 0.43)
   const flick = pulse(sendAge, -0.09, 0.16, 0.03, 0.24)
-  const shock = b.innocent ? 0 : pulse(wetAge, 0, 0.1, 0.24, 0.63)
-  const wipe = b.innocent ? 0 : pulse(wetAge, 0.73, 0.23, 0.74, 0.36)
+  const snowAge = t - (g.snowHitAt ?? -Infinity)
+  const flinch = pulse(snowAge, 0, .088, .14, .52)
+  const shock = Math.max(flinch, b.innocent ? 0 : pulse(wetAge, 0, 0.1, 0.24, 0.63))
+  const wipe = Math.max(pulse(snowAge, .49, .19, .46, .28), b.innocent ? 0 : pulse(wetAge, 0.73, 0.23, 0.74, 0.36))
   const clink = toastAge - (g.toastFrom?.duration || 0.29)
   const toastPose = pulse(clink, -0.055, 0.23, 0.34, 0.49)
   const breath = Math.sin(time * 1.93 + i * 3)
@@ -277,7 +328,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   a.cheer = lerp(a.cheer, cheer, glide)
 
   a.lookAtFuks = attending(state, g, { cup: b.cup, eks, hosting, calling })
-  const look = (g.roaming || g.closingWindow) ? g.walkYaw : g.blocking ? (Math.sign(g.debate) * PI) / 2 : a.lookAtFuks ? towards(g, p) : g.look
+  const look = master ? 0 : ceremony ? towards(g, state.people[0]) : snowAge < 1.28 ? towards(g, p)
+    : (g.roaming || g.closingWindow) ? g.walkYaw : g.blocking ? (Math.sign(g.debate) * PI) / 2 : a.lookAtFuks ? towards(g, p) : g.look
   // A nearby photographer gets a posed portrait. In service idle guests
   // keep their attention on the table and reserve hand signals for orders.
   const cameraAngle = photo ? angle(Math.atan2(p.x - g.x, p.z - g.z) - g.look) : 0
@@ -287,13 +339,13 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const flourish =
     social && !shock && !wipe && !g.glass && !g.buzz ? (posing ? 1 : pulse((t + i * 3.1) % 12, 1, 0.38, 0.84, 0.42) * sway) : 0
   const wait = (!!o || calling) && !eks
-  const stand = g.stand || (ovation && !b.cup)
+  const stand = g.stand || (ovation && !b.cup) || (closing && state.closing >= (i * .23) % 1.85)
   a.height = lerp(a.height, stand ? 0.307 : wait ? 0.095 : 0, glide)
   a.lift = lerp(a.lift, !b.cup && (wait || ovation || shock > 0.25) ? 1 : hostMug ? 0 : hosting, quick)
   a.fury = lerp(a.fury, wait && o?.level === 2 ? 1 : 0, glide)
   const lift = a.lift
   const wave = Math.sin(time * (elder ? 4.1 : reserved ? 5.3 : 7.2) + i * 2.39)
-  const jump = shock ? Math.max(0, Math.sin((wetAge * PI) / 0.4)) ** 2 : 0
+  const jump = shock ? Math.max(0, Math.sin(((flinch ? snowAge : wetAge) * PI) / 0.4)) ** 2 : 0
   const bounce =
     0.23 * jump +
     0.086 * shout +
@@ -365,7 +417,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   a.eyes.scale.y += 0.62 * b.gasp + 1.12 * b.startle + 0.43 * b.innocent
   a.mouth.scale.y += 2.06 * b.gasp + 3.1 * b.startle + 1.13 * b.wave
   // The head lags the shoulder sway. After a drop the guest folds towards the table.
-  if (g.buzz >= 2 && !sleeping) {
+  if (g.buzz >= 2 && !sleeping && !closing) {
     const phase = t * 2.45 + i
     const tip = Math.sin(phase) * sway
     const dip = (0.5 + 0.5 * Math.sin(phase * 2 - 0.8)) * sway
@@ -383,6 +435,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     a.mouth.scale.y = 0.7 + 0.3 * breath + 4.3 * b.sing
     a.head.rotation.x -= 0.33 * b.sing
   }
+  if (master) a.body.rotation.set(0, 0, 0)
   plant(a, g, step)
   const atTable = p && !g.roaming && !g.blocking
   if (!p) {
@@ -401,7 +454,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
           : 0.064 * breath + 0.15 * scold + 0.235 * gesture
     const waveX = 0.22 + sway * (0.225 * wave + 0.08 * shock)
     const waveY = 0.674 + sway * (0.046 * Math.cos(time * 12.8 + i * 4.78) - 0.105 * jab)
-    const swipe = wipe ? Math.sin((wetAge - 0.7) * 13) * sway : 0
+    const swipe = wipe ? Math.sin(((snowAge < 1.6 ? snowAge : wetAge) - 0.7) * 13) * sway : 0
     target.set(lerp(0.008, waveX, lift), lerp(-0.286 + rest * sway - a.height, waveY, lift), lerp(0.477, 0.135, lift))
     // Small habits break up a row of identical resting poses. The waving,
     // wiping, walking and throwing targets always take precedence.
@@ -447,7 +500,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
           wristRoll = -0.13
       }
     }
-    if (g.roaming && !o) target.set(0.09, -0.55 + 0.08 * Math.abs(step), 0.18 + 0.32 * step)
+    if (g.roaming && !o) target.set(0.09, -0.55 + 0.08 * Math.abs(step) + .36 * gesture, 0.18 + 0.32 * step + .14 * gesture)
+    if (flinch) target.lerp(hand.set(.18, .42, .325), flinch)
     if (wipe) target.lerp(hand.set(-0.42 + 0.128 * swipe, -0.16 + 0.065 * swipe, 0.317), wipe)
     if (send) {
       // Draw the hand back, then push along the table in the actual slide direction.
@@ -519,7 +573,31 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     const gap = 0.947 - a.body.position.y - tableNormal.dot(hand)
     if (gap > 0) a.other.rotation.x -= Math.min(0.46, gap / 0.49)
   }
+  if (master) strikeTable(a, state.closing)
   if (!photo || !g.toastFrom || toastAge >= g.toastFrom.duration || !a.frozenBeer) toast(a, g, toastAge, a.cheer, time, sway)
+}
+
+// Keep outdoor people in the garden scene, so cameras and postcards
+// include the same walkers. A subsequent timed night has an empty garden.
+export function gardenGuests(scene) {
+  const crowd = group(scene)
+  const visitors = []
+  return (walk, dt, reduced) => {
+    crowd.visible = !!walk.afterparty
+    if (!crowd.visible || !walk.visitors) return
+    for (const [i, g] of walk.visitors.entries()) {
+      if (!visitors[i]) {
+        const actor = guest(crowd, g)
+        actor.shadow.rotation.x += Math.atan(-ground(1))
+        visitors.push(actor)
+      }
+      const a = visitors[i]
+      const d = distance(walk.p, g)
+      a.setDistant(d > 4)
+      celebrate(a, g, g.id, walk, walk.t, dt, false, reduced ? 0 : 1, d < 24)
+      if (a.body.visible) a.body.position.y += ground(g.z)
+    }
+  }
 }
 
 // Small foam bursts on impact and glints at the rim on a clean hand-off.

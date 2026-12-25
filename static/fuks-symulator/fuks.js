@@ -158,11 +158,15 @@ export function fuks(scene, stein, helper = false) {
   for (const [x,y,r] of [[0,0,.1],[.04,-.09,.055],[-.045,.04,.05]]) ball(damp, 0x855b36, x,y,.008,r,.72*r,.022)
   bake(damp)
   packBody(bodyTurn, [damp, blush, delivery?.tray, broom, ritual.root, ...drinks.map((drink) => drink.root)])
+  const snow = group(limbs[0].palm, 0, .13, -.04)
+  ball(snow, 0xf6fcff, 0, 0, 0, .165, .165, .165, true)
+  bake(snow)
   const plume = !helper && brushTail(hat, 0.14, 0.073, -0.164)
   const contact = shade(root, 0, 0.026, 0, 1.27, 0.91)
   const floorShadows = sides.map(() => shade(root, 0, 0.027, 0, 0.55, 0.69))
   function animate(n, m, dt) {
     const { p, t } = n
+    snow.visible = !!n.snowball && !n.hands.some(Boolean) && !n.drinking && !n.toasting
     const { phase, stride, run, turn, roll, brake, rest, gulp, drinkTime, fall, brace, cough, wash, sweep } = m
     const gait = balance(n, m)
     const sip = gait.toast ? gait.sip : m.sip
@@ -394,7 +398,7 @@ export function fuks(scene, stein, helper = false) {
       const hold = i === 0 ? n.hands[0] || n.hands[1] : null
       const drinkingHand = i === 1 && (drinkTime >= 0 || gait.toast)
       const empties = i === 1 && n.dirty > 0 && !drinkingHand
-      const loaded = hold || drinkingHand || empties
+      const loaded = hold || drinkingHand || empties || (i === 0 && snow.visible)
       const raised = drinkingHand ? sip : 0
       l.pickup += ((pour ? 0 : 1) - l.pickup) * ease(15, dt)
       const swingArm = (0.323 + 0.16 * run + 0.042 * gait.swagger) * stride * Math.cos(step + 0.31)

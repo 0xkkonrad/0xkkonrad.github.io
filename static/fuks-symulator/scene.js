@@ -1,13 +1,14 @@
 import * as T from './vendor/three.module.min.js'
 import { PI, screenPass, candlelight, group, bake, ball, cyl, rod, line, put, silver, sides } from './models.js'
 import { hall } from './hall.js'
+import { snowFlight } from './snow.js'
 import { motion, smooth, view } from './motion.mjs'
 import { fuks, helper } from './fuks.js'
 import { gardenScene } from './garden.js'
 import { ground } from './garden.mjs'
 import { postcardCamera, printAspect } from './postcard-camera.js'
 import { reactions } from './reactions.js'
-import { guest, celebrate, accents } from './party.js'
+import { guest, celebrate, accents, gardenGuests, closingShot } from './party.js'
 import { guests, clamp, stations } from './map.mjs'
 import { guides } from './guides.js'
 
@@ -151,6 +152,7 @@ export function createScene(canvas) {
   const comedy = reactions(scene, players)
   const runner = helper(scene, stein)
   const bursts = accents(scene)
+  const showSnow = snowFlight(scene)
   const markers = new T.Group()
   scene.add(markers)
   const guide = guides(markers, reduced)
@@ -208,6 +210,8 @@ export function createScene(canvas) {
     if (state?.outside) {
       garden ??= gardenScene(stein, reduced)
       garden.frame(dt, state, camera, lens)
+      garden.guests ??= gardenGuests(garden.scene)
+      garden.guests(state, dt, reduced)
       renderer.render(garden.scene, camera)
       return state.aim
     }
@@ -218,8 +222,9 @@ export function createScene(canvas) {
     const sway = reduced ? 0 : 1,
       drunk = state?.impairment || 0
     const portrait = camera.aspect < 0.97
-    hero.root.visible = !!p && !lens
-    markers.visible = !lens && !state?.looking
+    const ceremony = state?.closing >= 3
+    hero.root.visible = !!p && !lens && !ceremony
+    markers.visible = !lens && !state?.looking && !ceremony
     let fall = 0
     if (lens) {
       camera.position.set(lens.x, lens.y, lens.z)
@@ -262,13 +267,14 @@ export function createScene(canvas) {
       camera.fov = Math.max(62, (360 / PI) * Math.atan(0.42 / camera.aspect))
       camera.near = 0.045
     }
+    if (ceremony) closingShot(camera, state.closing, reduced)
     camera.updateProjectionMatrix()
     const wallTime = state?.elapsed ?? t
     clockwork.minute.rotation.z = (-wallTime * PI) / 30
     clockwork.hour.rotation.z = (-(7 + wallTime / 60) * PI) / 6
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    cutaway(p, camera, frustum, !!lens)
+    cutaway(p, camera, frustum, !!lens || ceremony)
     props(state, reduced)
     const shown = (obj) => {
       bounds.center.set(obj.x, 1.2, obj.z)
@@ -287,6 +293,7 @@ export function createScene(canvas) {
         // Keep priority faces detailed and avoid swapping meshes as guests
         // sway across the distance threshold. Both meshes use the same pose.
         const near =
+          ceremony ||
           lens ||
           actor.beat.cup ||
           actor.beat.wipe ||
@@ -305,11 +312,12 @@ export function createScene(canvas) {
       if (state && visible && project(g, 1.5)) state.visible.add(i)
     }
     comedy.finish(state, camera, frustum, sway)
-    runner(state, !!p && shown(state.helper), dt, reduced)
+    runner(state, !!p && !ceremony && shown(state.helper), dt, reduced)
     if (state) state.hover = cursor ? pick(state, cursor) : null
     const aim = lens ? null : state?.aim
     if (!lens) guide(state, aim, trip)
     glasses(state, reduced)
+    showSnow(state)
     if (!lens) bursts(state, players, reduced, movement)
     const nightfall = state ? smooth(state.ambience || 0) : 0
     candlelight.value.set(1 + 0.105 * nightfall, 1 - 0.09 * nightfall, 1 - 0.215 * nightfall)
@@ -349,7 +357,7 @@ export function createScene(canvas) {
       drops.setMatrixAt(i, matrix)
     }
     if (drops.count) drops.instanceMatrix.needsUpdate = drops.instanceColor.needsUpdate = true
-    const double = !lens && drunk >= 3 && !reduced && !fall
+    const double = !lens && !ceremony && drunk >= 3 && !reduced && !fall
     if (double) {
       ghost.target.setSize(Math.ceil(canvas.width * 0.72), Math.ceil(canvas.height * 0.72))
       renderer.setRenderTarget(ghost.target)
@@ -518,7 +526,7 @@ export function createScene(canvas) {
     if (!aim) return null
     const { obj, type } = aim
     const height =
-      type === 'person' || type === 'toast' || type === 'singer'
+      type === 'person' || type === 'snow' || type === 'toast' || type === 'singer'
         ? 1.87 + (obj.stand ? 0.31 : 0)
         : type === 'helper'
           ? 1.39

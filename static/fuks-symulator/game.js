@@ -1,5 +1,4 @@
 import { meetFox, chaseFox, visitFox } from './fox.js'
-import { coughLimit, eksLimit } from './eks.mjs'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { foley, quietFoley } from './foley.mjs'
 import { prepareWall, quietWall, wallSound } from './wall-sound.js'
@@ -25,7 +24,7 @@ import { Night } from './night.mjs'
 import { acrossWall, clamp, angle, distance, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
-import { fullHandsHint, pourHand } from './kitchen.mjs'
+import { fullHandsHint, pourHand, stockHint } from './kitchen.mjs'
 import { recipes, syrupHint, unwantedHands } from './service.mjs'
 import { veteran } from './curve.mjs'
 import { arriving, herald, leadPace, onStage, typedAhead } from './staging.mjs'
@@ -36,7 +35,11 @@ import { icon as picture } from './icons.mjs'
 
 import { kettleAction } from './tea.mjs'
 import { householdVerb } from './household.mjs'
-import { clockLeft, duration, grade, grades, shifts } from './evening.mjs'
+import { clockLeft, duration } from './evening.mjs'
+import { updateRating } from './rating.js'
+import { openParty, stepParty } from './afterparty.mjs'
+import { closingClock, countIn, knock, lineUp, resetCeremony, strikeSound } from './ceremony.js'
+import { winterSeason } from './winter-season.mjs'
 const $ = (id) => document.getElementById(id)
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
 const canvas = $('world'),
@@ -121,7 +124,9 @@ function remember(key, value) {
     storageProblem('Zapis niedostępny. Możesz grać dalej bez zapisywania wyników.')
   }
 }
+let winterEnabled = true
 try {
+  winterEnabled = localStorage.getItem('fuks.winter') !== 'false'
   best = Number(localStorage.getItem('fuks.knajpa.five.best')) || 0
   vibration = localStorage.getItem('fuks.vibration') !== 'false'
   muted = localStorage.getItem('fuks.mute') === 'true'
@@ -286,6 +291,11 @@ function fx(key, volume = 1, who) {
     return
   }
   if (muted) return
+  if (key === 'countTick') return strikeSound(audioContext, key, volume)
+  if (key === 'saber') {
+    strikeSound(audioContext, key, volume)
+    key = 'stuk'
+  }
   if (key === 'stuk' && night?.eks?.active && who) return
   if (wallSound(audioContext, night?.eks, key, volume, who)) return
   if (key === 'knock' || key === 'roll') {
@@ -383,13 +393,16 @@ function ambience() {
       hushed === 5 ? 0.09 : 0.25,
     )
   }
-  const rate = lost ? 0.57 : 1 + tempo + [0, 0.025, 0.055, -0.09, -0.21][levelOfDrink]
+  const finalMinute = busy && !night.afterparty && !night.lesson && night.elapsed >= duration - 60
+  const lift = finalMinute ? (night.lastOrders ? 0.14 : 0.085) : 0
+  const rate = lost ? 0.57 : night?.afterparty ? 0.92 : 1 + tempo + lift + [0, 0.025, 0.055, -0.09, -0.21][levelOfDrink]
   if (sound.walc.playbackRate !== rate) sound.walc.playbackRate = rate
-  const singing = busy && night.t < choirUntil && !night.fiducit
+  const silentEnding = mode === 'play' && (night.phase === 'finished' || Number.isFinite(night.closing))
+  const singing = busy && !silentEnding && night.t < choirUntil && !night.fiducit
   if (!singing && !chorus.paused) chorus.pause()
   if (singing && !chorus.paused && chorus.readyState && !chorus.seeking && Math.abs(chorus.currentTime - (night.t - choirAt)) > 0.35)
     chorus.currentTime = night.t - choirAt
-  singVoices(audioContext, busy && !muted && !document.hidden && !paused() ? night.fiducit : null, night?.t)
+  singVoices(audioContext, busy && !silentEnding && !muted && !document.hidden && !paused() ? night.fiducit : null, night?.t)
   const level = (out ? 0.36 : 1) * (backgroundChoir ? 0.55 : 0.88) * (night?.eks?.active ? 0.35 : 1)
   const music = night?.eks?.active
     ? 0.045
@@ -413,8 +426,8 @@ function ambience() {
           : 0.43 + rowdy * 0.38 + (levelOfDrink === 2 ? 0.07 : 0) + (night?.director.state === 'Młyn' ? 0.06 : 0)
   const quiet = night?.fiducit ? 0 : (busy && night.t - night.finishAt < 0.36 ? 0.09 : 1) * (1 - 0.62 * hush)
   if (singing) setLevel('chorus', level * quiet)
-  setLevel('walc', music * quiet)
-  setLevel('sala', chatter * quiet)
+  setLevel('walc', silentEnding ? 0 : music * quiet)
+  setLevel('sala', silentEnding ? 0 : chatter * quiet)
 }
 $('audio').onclick = () => {
   started = true
@@ -464,7 +477,8 @@ function resetInput() {
 function show(next) {
   garden = null
   midnightBeat = 0
-  $('serviceSignal').hidden = true
+  resetCeremony()
+  document.body.classList.toggle('afterparty', !!night?.afterparty && next === 'play')
   document.body.classList.remove('inMirror')
   document.body.classList.remove('inGarden')
   mode = document.body.dataset.view = next
@@ -496,7 +510,7 @@ function menu() {
 let midnightBeat = 0
 let accumulated = 0
 let replyCard
-function play(dare, practice = false) {
+function play(dare, tutorialMode) {
   // Menu click handlers can pass a DOM event.
   if (!Number.isInteger(dare?.seed)) dare = undefined
   accumulated = 0
@@ -507,16 +521,16 @@ function play(dare, practice = false) {
   storageSolved()
   spatialSound()
   choirUntil = 0
-  const leavingLesson = !!night?.lesson
   night = new Night(fx, dare?.seed)
-  if (practice === true) startLesson(night)
-  if (leavingLesson) night.skipAdvice = true
+  if (tutorialMode === 'lesson') startLesson(night)
+  night.coaching = tutorialMode === 'coach'
   challenge.start(night, dare)
   shownSecond = -1
   album.start(() => room.snapshot(850, true), () => room.develop(850))
   lastReaction = -Infinity
   show('play')
   hud()
+  lineUp(night)
 }
 function aimCamera() {
   resetInput()
@@ -525,7 +539,10 @@ function aimCamera() {
 function goOutside() {
   $('serviceSignal').hidden = true
   resetInput()
-  garden = stroll()
+  garden = stroll(winterEnabled && winterSeason())
+  garden.nextSeasonCheck = Date.now() + 1000
+  garden.snowball = !!night.snowball
+  garden.afterparty = !!night.afterparty
   meetFox(garden, night)
   $('foxSpeech').hidden = true
   garden.effect = night.effect
@@ -536,6 +553,8 @@ function goOutside() {
   mix()
 }
 function goInside() {
+  if (!garden) return
+  night.snowball = garden.snowball
   resetInput()
   garden = null
   document.body.classList.remove('inGarden')
@@ -560,6 +579,10 @@ function useGarden() {
   } else discover(garden, obj)
 }
 function walkGarden(dt) {
+  if (garden.winter && Date.now() >= garden.nextSeasonCheck) {
+    garden.winter = garden.p.winter = winterEnabled && winterSeason()
+    garden.nextSeasonCheck = Date.now() + 1000
+  }
   const input = movement()
   if (dash) input.dash = dash
   input.held = dashPointer !== null || keys.has('Space')
@@ -579,6 +602,7 @@ function walkGarden(dt) {
     }
   }
   stepGarden(garden, night, dt, input)
+  if (garden.afterparty) stepParty(garden, dt)
   chaseFox(garden, dt)
   const speech = $('foxSpeech')
   speech.hidden = !garden.speech
@@ -607,6 +631,17 @@ function gardenTap(point) {
 function pause() {
   if (paused() || camera?.active || (mode === 'play' && night.phase !== 'play')) return
   resetInput()
+  const winter = winterSeason() && {
+    enabled: () => winterEnabled,
+    toggle() {
+      winterEnabled = !winterEnabled
+      remember('winter', winterEnabled)
+      if (garden) {
+        garden.winter = garden.p.winter = winterEnabled
+        garden.goal = garden.aim = null
+      }
+    },
+  }
   const haptics = navigator.vibrate && {
     enabled: () => vibration,
     toggle() {
@@ -615,7 +650,7 @@ function pause() {
       if (vibration) navigator.vibrate(12)
     },
   }
-  showGuide(modal, mode === 'play' ? 'pause' : 'controls', { resume, play: night?.lesson ? tutorial : play, menu, night, haptics, album: gallery, touch: touch() })
+  showGuide(modal, mode === 'play' ? 'pause' : 'controls', { resume, play: night?.lesson ? tutorial : play, menu, night, haptics, winter, album: gallery, touch: touch() })
   mix()
 }
 function resume() {
@@ -626,8 +661,9 @@ function resume() {
   lastFrame = performance.now()
   mix()
 }
+$('countIn').onclick = () => { $('countIn').hidden = true }
 $('pause').onclick = $('rules').onclick = pause
-const tutorial = () => play(undefined, true)
+const tutorial = () => play(undefined, 'lesson')
 $('tutorial').onclick = tutorial
 $('skipLesson').onclick = () => play()
 $('play').onclick = play
@@ -648,7 +684,30 @@ function finish() {
   }
   show(night.phase)
   const roll = album.finish(night, previous)
-  renderEnding(ending, night, previous, roll, { play, menu, gallery })
+  renderEnding(ending, night, previous, roll, { play, menu, gallery, roam })
+}
+
+// Free roam has its own simulation. No service timers, pending rituals or score
+// writes can survive the verdict, even if midnight interrupted a pour.
+function roam() {
+  const result = night
+  night = new Night(fx, result.seed)
+  for (const key of ['score', 'served', 'borrowedTail', 'foxPeek', 'snowball', 'crooked', 'stained', 'preset', 'challenge'])
+    night[key] = result[key]
+  Object.assign(night.p, { x: result.p.x, z: result.p.z, yaw: result.p.yaw, goal: result.p.yaw, orbit: result.p.orbit })
+  night.t = duration
+  night.lastClock = '00:00'
+  night.medals = new Set(result.medals)
+  night.newBadges = []
+  openParty(night)
+  choirUntil = accumulated = 0
+  replyCard = null
+  recentre = false
+  lastReaction = -Infinity
+  canvas.style.filter = ''
+  room.lookTo(null, 0)
+  show('play')
+  hud()
 }
 
 function hint(aim) {
@@ -664,9 +723,14 @@ function hint(aim) {
   if (n.drinking || n.phase !== 'play' || n.pouring >= 0 || n.charge) return ''
   if (n.toasting) return ''
   // The touch button already names the action and draws its progress.
-  if (touch() && (n.recovery || ['camera', 'guestbook', 'sweep', 'empty', 'loose', 'rapier', 'piano'].includes(aim?.type))) return ''
+  if (touch()) {
+    if (n.recovery || n.prep) return ''
+    // The sink and sofa can also show the affected drink or the cost of a nap.
+    if (aim?.type !== 'sink' && aim?.type !== 'sofa' && actionFor(n, aim)) return ''
+  }
   if (householdVerb(n, aim?.type)) return touch() ? '' : use + householdVerb(n, aim.type)
-  if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : touch() ? '+1 kufel' : hold + 'Toast · +1 kufel'
+  if (aim?.type === 'snow') return use + 'Rzuć'
+  if (aim?.type === 'toast') return hold + 'Toast'
   if (aim?.type === 'guestbook') return use + 'Wpisz się do księgi'
   if (aim?.type === 'camera') return use + 'Weź aparat'
   if (aim?.type === 'garden') return touch() ? '' : use + 'Wyjdź do ogrodu'
@@ -695,7 +759,6 @@ function hint(aim) {
   if (aim?.type === 'book')
     return use + (n.cantus.misplaced && !n.cantus.consulted ? 'Poproś filistra' : 'Otwórz śpiewnik')
   if (n.cantus?.answer === null && n.cantus.consulted && Math.abs(p.z) < 6.7) return ''
-  if (n.empties.some((e) => e.slide)) return 'Łap kufel!'
   if (!aim && !n.freeReturns && !full && n.dirty) return 'Do zlewu'
   if (aim?.type === 'empty') return use + 'Zbierz kufle'
   if (aim?.type === 'sink') {
@@ -707,11 +770,7 @@ function hint(aim) {
     return key ? hold + 'Opróżnij · ' + name : name
   }
   if (aim?.type === 'sofa')
-    return !n.drinks
-      ? 'Nie chce Ci się spać'
-      : n.rested
-        ? 'Już się wyspałeś'
-        : hold + 'Drzemka ' + napSeconds + ' s  ·  −1 kufel'
+    return n.drinks && !n.rested ? hold + 'Drzemka ' + napSeconds + ' s  ·  −1 kufel' : ''
   if (aim?.type === 'rapier') return use + 'Rapier'
   if (aim?.type === 'piano') return use + 'Fortepian'
   if (aim?.type === 'loose') return use + 'Podnieś'
@@ -720,32 +779,15 @@ function hint(aim) {
     return touch() || !act ? '' : use + act.verb
   }
   if (aim?.type === 'tap' && aim.obj.id === 'berry') return syrupHint(n, holdKey)
-  if (!full && !n.clean && !n.hands.some(Boolean)) {
-    if (n.dirty) return 'Zlew po prawej'
-    return n.empties.length
-      ? 'Zbierz puste kufle ze stołów'
-      : n.shards.length
-        ? 'Zamieć szkło · +1 kufel'
-        : n.loose.length > 1
-          ? 'Podnieś odstawione kufle'
-          : n.loose.length
-            ? 'Podnieś odstawiony kufel'
-            : n.reserveUsed ? 'Czekaj na puste kufle' : 'Kredens po lewej · +2 kufle'
-  }
+  if (!full && !n.clean && !n.hands.some(Boolean)) return stockHint(n)
   if (aim?.type === 'tap') {
     const hand = pourHand(n, aim.obj.id)
     if (hand < 0 || (!n.hands[hand] && !n.clean && n.hands.some(Boolean))) return fullHandsHint(n)
     if (n.hands[hand]) return hold + 'Dolej · ' + aim.obj.label
     if (aim.obj.id === 'zero' && n.prepared !== 'zero') return use + 'Otwórz butelkę'
-    if (full && n.served === 0) return 'Wróć do wąsacza przy zielonym stole'
     return hold + aim.obj.label
   }
-  if (!full && n.dirty && p.z > 7.1) return 'Umyj kufle przy zlewie'
-  if (p.z < -6.7 && n.waiting.length) return 'Wróć na salę'
-  if (!full && n.waiting.length && (n.intro || p.z > 4)) {
-    if (p.z > 6.56) return 'Podejdź do baru'
-    return 'Kuchnia'
-  }
+  if (!full && n.dirty && p.z > 7.1) return 'Do zlewu'
   if (
     aim?.type === 'person' &&
     !n.hands.some(Boolean) &&
@@ -753,9 +795,8 @@ function hint(aim) {
     !aim.obj.order.revealed &&
     !aim.obj.order.level
   )
-    return use + 'Zapytaj, co zamawiał'
+    return use + 'Zapytaj'
   if (aim?.type === 'person' && full && n.served < 2) return hold && hold + 'Podaj'
-  if (n.shards.length && !full && !n.dirty && n.clean < 3) return 'Zamieć szkło · +1 kufel'
   return ''
 }
 // Keep both desktop controls visible without repeating the full instruction.
@@ -887,27 +928,14 @@ function gauge(shot) {
   $('needle').style.left = shot.power * 100 + '%'
 }
 function serviceClock(n) {
-  const phase = shifts[n.shift]
   const remaining = Math.max(0, Math.ceil(duration - n.elapsed))
-  textIfChanged('shiftName', n.lastOrders ? 'Finał' : n.preset?.title || phase.label)
+  textIfChanged('shiftName', n.lastOrders ? 'Finał' : n.preset?.title || 'Do północy')
   if (shownSecond !== remaining) {
     $('nightTimeline').style.setProperty('--remaining', remaining / (n.preset?.seconds || duration))
     $('nightTimeline').classList.toggle('shortNight', !!n.preset && n.preset.seconds < duration)
     shownSecond = remaining
   }
-  const signal = $('serviceSignal')
-  const midnight = n.phase === 'finished'
-  const countdown = remaining > 0 && remaining <= 10
-  const minute = n.preset?.seconds !== 60 && remaining <= 60 && remaining > 57
-  const announceShift = n.shift > 0 && n.elapsed < phase.at + 3.6
-  signal.hidden = n.phase !== 'play' && !midnight || !midnight && !countdown && !minute && !announceShift
-  if (signal.hidden) return
-  const style = midnight ? 'midnight' : countdown ? 'countdown' : 'call'
-  if (signal.dataset.state !== style) signal.dataset.state = style
-  const heading = midnight ? 'Północ' : countdown ? String(remaining) : minute ? 'Ostatnia minuta' : phase.label
-  const detail = midnight ? 'Koniec serwisu' : countdown ? 'Do północy' : clockLeft(n.elapsed) + ' do północy'
-  if (signal.lastElementChild.textContent !== heading) signal.lastElementChild.textContent = heading
-  if (signal.firstElementChild.textContent !== detail) signal.firstElementChild.textContent = detail
+  closingClock(n)
 }
 
 function hud(aim = night.aim) {
@@ -923,14 +951,11 @@ function hud(aim = night.aim) {
       const turn = Math.atan2(goal.x - n.p.x, n.p.z - goal.z) + n.p.orbit
       arrow.style.transform = 'rotate(' + (turn - Math.PI / 2) + 'rad)'
     }
-  } else serviceClock(n)
+  } else if (!n.afterparty) serviceClock(n)
   const left = clockLeft(n.elapsed)
   if (time.textContent !== left) time.textContent = left
   time.classList.toggle('lastOrders', n.lastOrders)
-  const scale = n.preset?.grades || grades
-  const rank = grade(n.score, scale)
-  textIfChanged('livePoints', n.score + ' pkt')
-  textIfChanged('scoreGoal', rank < scale.length ? ' / ' + scale[rank].points : ' ★★★')
+  updateRating(n)
   textIfChanged('toastBonus', n.toastBonus === 2 ? '×2 · ' + Math.ceil(n.toastBonusUntil - n.t) + ' s' : '')
   toastHud(n)
   document.body.classList.toggle('inMirror', !!n.looking)
@@ -976,7 +1001,7 @@ function hud(aim = night.aim) {
     meter.style.setProperty('--fixed', clamp((n.t - at) / total) * 100 + '%')
     textIfChanged('doing', high ? 'Za dużo' : 'Za mało')
     textIfChanged('prompt', (high ? 'Poprawiam' : 'Dolewam') + ' · ' + left.toFixed(1).replace('.', ',') + ' s')
-    $('foamMark').hidden = $('headHint').hidden = $('centreHint').hidden = true
+    $('foamMark').hidden = $('headHint').hidden = true
     if (meter.dataset.ready !== 'false') meter.dataset.ready = 'false'
   } else if (shot) {
     const pouring = n.pouring >= 0
@@ -1007,12 +1032,10 @@ function hud(aim = night.aim) {
             : ''
     const cue = shot.split ? [shot.half ? 'Pół na pół' : 'Jasne', label].filter(Boolean).join(' · ') : label
     textIfChanged('prompt', cue)
-    // The prompt says green and the best window inside it is ivory, so the first two mugs name it.
-    $('centreHint').hidden = n.served > 1
     const ready = String(Math.abs(shot.error) <= shot.width)
     if (meter.dataset.ready !== ready) meter.dataset.ready = ready
   }
-  const tip = n.lesson ? '' : hint(aim)
+  const tip = n.lesson || n.notice ? '' : hint(aim)
   showHint(tip)
   if (touch()) touchPad(n, aim)
   const notice = n.notice
@@ -1024,13 +1047,14 @@ function hud(aim = night.aim) {
   orders(n, room, aim)
   call(n, room, summoned)
   rituals(n, touch(), aim)
-  mentor(inRitual() || n.lesson || n.skipAdvice || n.preset ? null : n, touch(), aim)
+  mentor(n.coaching && !inRitual() ? n : null, touch(), aim)
 }
 
 const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
 const inRitual = () => answeringPage(night) || !!night?.fiducit
 const active = () =>
   mode === 'play' &&
+  $('countIn').hidden &&
   !night?.looking &&
   !paused() &&
   !camera?.active &&
@@ -1096,22 +1120,11 @@ function summon(moment) {
   }
   $('pageTime').hidden = !!e
   if (!e) showPageTime(moment)
-  if (e?.repeat) {
-    $('eventHelp').textContent = e.last ? 'Piąty kufel kończy knajpę.' : 'Do dna, tym razem bez limitu czasu.'
-  } else if (e) {
-    $('eventHelp').textContent = e.last
-      ? 'Piąty kufel kończy knajpę.'
-      : `Do dna w ${eksLimit} s. Po utracie ${coughLimit} serc pijesz drugi kufel.`
-  } else {
-    $('eventHelp').textContent = moment.misplaced
-      ? 'Która strona? Śpiewnik ma filister w sali klubowej.'
-      : 'Która strona? Śpiewnik jest w sali klubowej.'
-  }
   $('acknowledge').firstChild.textContent = e ? (e.repeat ? 'Do dna' : 'Pod ścianę') : 'Ruszam'
   alertScreen.hidden = false
   openedAt = performance.now()
   if (!reduced) {
-    // The caption opens upwards into the instructions instead of jumping.
+    // The caption opens upwards to reveal the button instead of jumping.
     alertScreen.style.overflow = 'hidden'
     alertScreen.animate(
       [
@@ -1325,6 +1338,11 @@ document.addEventListener('keydown', (e) => {
   down.add(e.code)
   if (e.metaKey || e.ctrlKey || e.altKey || paused() || camera?.active) return
   const k = e.code
+  if (!$('countIn').hidden && ['Enter', 'Space', 'KeyE'].includes(k)) {
+    e.preventDefault()
+    if (!e.repeat) $('countIn').click()
+    return
+  }
   // Space and Enter tilt the mug. Held through the last gulp or after a click, their
   // repeats must not press the ending's first button or the one that kept focus.
   if (e.repeat && mode !== 'menu' && [' ', 'Enter'].includes(e.key)) e.preventDefault()
@@ -1664,7 +1682,7 @@ function simulate(dt, input) {
     night.tick(step, trip ? pilot(input || { x: 0, forward: 0 }, step) : input)
     accumulated -= step
     if (input) dash = input.dash = false
-    const reply = !night.lesson && challenge.tick(night)
+    const reply = !night.lesson && !night.afterparty && challenge.tick(night)
     if (reply) replyCard = reply
     if (!previousRitual && inRitual()) {
       resetInput()
@@ -1726,9 +1744,16 @@ function frame(now) {
   if (document.hidden || paused()) return
   const dt = clamp((now - lastFrame) / 1000, 0, 0.32)
   if (mode === 'play') {
+    if (countIn(night, dt, reduced)) {
+      room.frame(dt, night)
+      lastFrame = now
+      return
+    }
     if (night.phase === 'finished') {
+      knock(night, midnightBeat, midnightBeat + dt)
       midnightBeat += dt
-      if (midnightBeat >= 2.2) finish()
+      room.frame(dt, night)
+      if (midnightBeat >= 3.35) finish()
       lastFrame = now
       return
     }
@@ -1767,7 +1792,7 @@ function frame(now) {
       play()
       return
     }
-    if (night.phase === 'play' && pace < 1) {
+    if (night.phase === 'play' && !night.afterparty && pace < 1) {
       night.unscaled += Math.max(0, dt * (1 - pace))
       night.closingTime()
       if (night.phase === 'finished') replyCard = challenge.tick(night) || replyCard
@@ -1790,13 +1815,27 @@ function frame(now) {
     const tone = [blur ? 'blur(' + blur + 'px)' : '', aside ? 'saturate(0.7) brightness(0.84)' : '']
     const filter = night.t > night.lostAt ? 'grayscale(1) contrast(1.25) brightness(.78)' : tone.join(' ').trim()
     if (canvas.style.filter !== filter) canvas.style.filter = filter
-    if (!night.fiducit) rush.update(night, audioContext, muted, reduced)
+    if (!night.afterparty && !night.fiducit && night.elapsed < duration - 3) rush.update(night, audioContext, muted, reduced)
     hud(aim)
-    announce()
+    if (night.phase === 'play') announce()
     ambience()
     if (night.phase === 'lost') finish()
     else if (night.phase === 'finished') {
       resetInput()
+      opening = eventCard = null
+      night.looking = false
+      night.closing = 3
+      const master = night.people[0]
+      Object.assign(master, { x: master.seatX, z: master.seatZ, present: true, stand: true, roaming: null, blocking: false })
+      room.lookTo(null, 0)
+      rush.reset()
+      quietWall()
+      quietRoom()
+      quietFoley()
+      choirUntil = 0
+      for (const clip of Object.values(sound)) if (!clip.loop || clip === sound.nalewanie) clip.pause()
+      canvas.style.filter = ''
+      document.body.classList.add('closing')
       document.body.classList.remove('inMirror')
       $('mirrorTools').hidden = true
       summons.hidden = true

@@ -16,6 +16,7 @@ export function actionFor(n, aim = n.aim) {
   const household = householdVerb(n, type)
   if (household) return press(household)
   const carrying = n.hands.some(Boolean)
+  if (type === 'snow') return press('Rzuć')
   if (type === 'toast') return hold('Toast')
   if (type === 'sweep') return hold(obj.spill ? 'Wytrzyj' : 'Zamieć')
   if (type === 'tap') {

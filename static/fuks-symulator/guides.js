@@ -56,7 +56,7 @@ export function guides(scene, reduced) {
     scene.add(m)
   }
   // A ring sits around the chair, on the bar, or on the floor.
-  const isPerson = (type) => ['person', 'helper', 'toast', 'singer'].includes(type)
+  const isPerson = (type) => ['person', 'helper', 'toast', 'singer', 'snow'].includes(type)
   const level = (type, obj) =>
     isPerson(type)
       ? 0.981

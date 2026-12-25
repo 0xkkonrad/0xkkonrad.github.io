@@ -15,8 +15,8 @@ export const callPenalty = 10
 const stride = 2.85
 const callLines = [
   'Fuksie! Chcę zaśpiewać!',
-  'Fuksie, do mnie! Chcę zaśpiewać!',
-  'Chcę zaśpiewać! Fuksie, chodź no tu!',
+  'Chcę zaśpiewać!',
+  'Chcę zaśpiewać, fuksie!',
 ]
 export const index = [
   { id: 'causa-bibendi', title: 'Causa bibendi', page: 199 },
@@ -97,7 +97,7 @@ function tickSinger(n) {
     n.director.missedSong(n)
   } else if (!s.nudged && n.t >= s.at + s.limit * 0.55) {
     s.nudged = true
-    n.say(g, 'Fuksie, no chodźże! Pieśń czeka!', 2.8)
+    n.say(g, 'Fuksie, chodźże!', 2.8)
     n.effect('stuk', 0.6, g)
   }
 }
@@ -156,7 +156,7 @@ export function consult(n) {
   if (q.misplaced && !q.consulted) {
     if (q.grumbleUntil === undefined) {
       q.grumbleUntil = n.t + 2.35
-      n.note('„Za moich czasów fuks znał cały śpiewnik na pamięć!”', 2.35, 2)
+      n.note('„Kiedyś znaliśmy na pamięć!”', 2.35, 2)
       n.effect('laugh', 0.5)
     }
     if (n.t < q.grumbleUntil) return
@@ -170,7 +170,7 @@ export function answerPage(n, page) {
   const q = n.cantus
   if (!q || q.answer !== null || n.phase !== 'play' || n.eks) return
   if (page !== -1 && (q.open || Math.abs(n.p.z) > 6.7)) {
-    n.note('Podaj numer w sali komerszowej.', 1.2)
+    n.note('Numer podaj na sali', 1.2)
     return
   }
   q.open = false

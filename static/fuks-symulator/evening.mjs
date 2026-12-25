@@ -10,9 +10,9 @@ export function shiftAt(elapsed) {
 }
 
 export const grades = [
-  { points: 1000, title: 'Zaliczone' },
+  { points: 1000, title: 'Fuks' },
   { points: 2500, title: 'Wzorowy fuks' },
-  { points: 5000, title: 'Fuks nad fuksy' },
+  { points: 5000, title: 'Duma Welecji' },
 ]
 
 export function clockLeft(seconds) {

@@ -71,11 +71,10 @@ export function returnGlasses(n) {
       n.effect('splash', 0.86, g)
       n.breakGlass(g.dropped, g.kind)
       g.dropped = null
-      n.note('Stłuczony kufel · Zamieć szkło', 2.6, 2)
+      n.note('Stłuczony kufel!', 2.6, 2)
       continue
     }
     leaveEmpty(n, g, n.personalMug === g)
-    if (n.empties.length === 1 && n.clean <= 6 && n.freeReturns) n.note('Puste kufle → zlew', 2)
   }
   for (const e of [...n.empties]) {
     const s = e.slide

@@ -19,13 +19,13 @@
 }
 #ending {
   display: grid;
-  place-items: center;
+  place-items: safe center;
 }
 .finalSpread {
   display: grid;
-  grid-template-columns: 1.12fr 1fr;
+  grid-template-columns: minmax(0, 1.18fr) 1fr;
   align-items: center;
-  gap: 4.7em;
+  gap: 3.6em;
   width: min(91vw, 51em);
   font-size: clamp(14px, min(1.81vw, 3.05dvh), 36px);
   padding: 1.4em 0;
@@ -56,20 +56,31 @@
   margin: 0.16em 0 0.11em;
 }
 .resultScore {
-  font-size: 2.55em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 2.4em;
   font-weight: 750;
   line-height: 1.03;
   color: var(--cream);
 }
+.resultScore .stars {
+  font-size: .73em;
+}
 .bestScore {
   color: var(--gold);
-  margin-top: 0.3em;
+  margin-top: .35em;
+}
+.nextGoal {
+  margin-top: .28em;
+  color: var(--cream);
+  text-wrap: balance;
 }
 .finalScore dl {
   display: flex;
   justify-content: space-between;
-  margin: 1.3em 0;
-  padding: 0.87em 0;
+  margin: .85em 0;
+  padding: .65em 0;
   border-block: 1px solid #ae8d56;
 }
 .finalScore dl div {
@@ -99,9 +110,13 @@
   flex: 1;
   white-space: nowrap;
 }
-.finalActions #again {
-  flex: 2;
-  justify-content: space-between;
+.finalActions button {
+  min-height: 44px;
+  padding-inline: .62em;
+  font-size: 1.02em;
+}
+.finalActions #roam {
+  flex: 1.3;
 }
 :is(#ending, #postcards, #breakdown) button.gold {
   background: var(--gold);
@@ -113,14 +128,22 @@
     background: var(--cream) !important;
   }
 }
-#details {
-  margin-top: 0.9em;
+.finalLinks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: .25em;
+}
+.finalLinks button {
+  min-height: max(42px, 2.5em);
+  min-width: 44px;
   color: var(--cream);
-  font-size: 0.96em;
-  min-height: 2em;
+  font-size: .96em;
+}
+#awards b {
+  color: var(--gold);
 }
 @media (hover: hover) {
-  #details:hover,
+  .finalLinks button:hover,
   #openPrints:hover,
   #postcards button:hover {
     color: var(--gold);
@@ -453,7 +476,7 @@
     gap: 1.2em;
     font-size: min(4.15vw, 2.15dvh);
     width: 100%;
-    padding: 1.6em 0;
+    padding: .95em 0;
   }
   .finalScore {
     width: min(87vw, 22em);
@@ -462,23 +485,14 @@
     font-size: 4.42em;
   }
   .resultScore {
-    display: inline-block;
-    font-size: 1.86em;
-  }
-  .bestScore {
-    display: inline-block;
-    font-size: 0.97em;
-    margin-left: 0.65em;
+    font-size: 1.96em;
   }
   .finalScore dl {
     margin: 0.8em 0;
     padding: 0.6em 0;
   }
-  #details {
-    margin-top: 0.4em;
-  }
   #openPrints {
-    width: min(62vw, 24dvh);
+    width: min(62vw, 21dvh);
     gap: 0.8em;
     white-space: nowrap;
   }
@@ -486,27 +500,6 @@
     grid-template-columns: 1fr;
     gap: 0.8em;
   }
-}
-@media (orientation: landscape) and (max-height: 530px) {
-  .finalSpread {
-    font-size: min(1.82vw, 3.23dvh);
-    padding: 0.8em 0;
-  }
-  .finalScore dl {
-    margin: 0.94em 0;
-  }
-  #breakdown article {
-    margin: 0.6em 0;
-  }
-}
-.duet {
-  color: var(--cream);
-  margin: -.25em 0 .85em;
-  font-size: .96em;
-}
-.duet b {
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
 }
 @media (max-height: 700px) {
   #breakdown dl {
@@ -516,11 +509,14 @@
 }
 
 @media (orientation: landscape) and (max-height: 530px) {
-  .finalSpread { padding: .4em 0; gap: 2em }
-  .finalScore .dekle { display: inline-flex; vertical-align: middle; margin: 0 .6em 0 0 }
-  .finalScore .dekle img { width: 1.65em }
-  .finalScore .resultScore { display: inline-block; vertical-align: middle; font-size: 2em }
-  .finalScore .verdict { font-size: 2.45em }
+  .finalSpread {
+    font-size: min(1.82vw, 3.23dvh);
+    padding: .4em 0;
+    gap: 2em;
+  }
+  .finalScore .resultScore { font-size: 2em }
+  .finalScore .verdict { font-size: 2.25em }
   .finalScore dl { margin: .45em 0; padding: .4em 0 }
-  .finalScore .duet { margin-bottom: .45em }
+  .finalLinks button { min-height: 36px }
+  #breakdown article { margin: .6em 0 }
 }

@@ -8,7 +8,11 @@ export const tripod = { x: 3.65, z: 12.6, y: 1.42, reach: 2.1, verb: 'Aparat' }
 export const fountain = { x: 0, z: -17.5, y: 1.65, reach: 3.45, verb: 'Wrzuć grosz' }
 export const bell = { x: 0, z: -25.4, y: 1.5, reach: 2.05, verb: 'Zadzwoń' }
 export const bust = { x: 7.52, z: -12.65 }
-export const fixtures = [door, bench, tripod, fountain, bell]
+export const snowdrift = { x: 1.39, z: 4.35, y: 0.35, reach: 2.01, verb: 'Ulep śnieżkę', winter: true }
+export const snowmen = [[-2.75, 1.66], [-7.5, -15.3]].map(([x, z]) => ({
+  x, z, y: 1.36, reach: 1.95, verb: 'Ukłon', winter: true,
+}))
+export const fixtures = [door, bench, tripod, fountain, bell, snowdrift, ...snowmen]
 export const basins = [fountain, { x: -12, z: -15 }, { x: 12, z: -15 }]
 export const trees = [
   [-2.85, 16.65, 1.28],
@@ -40,9 +44,10 @@ const obstacles = [
   [bell.x, bell.z, 0.62],
   [tripod.x, tripod.z, 0.62],
 ]
+const winterObstacles = [...obstacles, ...snowmen.map(({ x, z }) => [x, z, 0.86])]
 // One continuous plot. The rear elevation and both side walls are solid
 // for the fuks, the free camera and routes picked on the touchscreen.
-export function gardenBounds(p) {
+export function gardenBounds(p, winter = p.winter) {
   p.x = clamp(p.x, -16.45, 16.45)
   p.z = clamp(p.z, -29.42, 17.45)
   if (Math.abs(p.x) < 7.08 && p.z > -8.18 && p.z < 0.82) {
@@ -51,7 +56,7 @@ export function gardenBounds(p) {
     else p.z = p.z < -3.68 ? -8.18 : 0.82
   }
   if (Math.abs(p.x) < 1.9 && p.z >= 0.82 && p.z < 2.47) p.z = 2.47
-  for (const [x, z, radius] of obstacles) {
+  for (const [x, z, radius] of winter ? winterObstacles : obstacles) {
     if (p.zoom && x === tripod.x) continue
     if (Math.abs(p.x - x) > radius || Math.abs(p.z - z) > radius) continue
     const d = Math.hypot(p.x - x, p.z - z)
@@ -82,16 +87,29 @@ export function cameraDistance(p, offset) {
   return far > near ? near : offset
 }
 export function visibleFixture(p, obj) {
+  if (obj.winter && !p.winter) return false
   const gap = distance(p, obj)
   const orbit = Math.atan2(obj.x - p.x, obj.z - p.z)
   return gap < 14 && cameraDistance({ x: p.x, z: p.z, orbit }, gap) === gap
 }
 
 export function discover(walk, obj) {
-  if (obj !== bell && obj !== fountain) return
+  if (obj !== bell && obj !== fountain && !(walk.winter && obj?.winter)) return
   if (distance(walk.p, obj) > obj.reach) return
   const { p } = walk
   p.yaw = Math.atan2(obj.x - p.x, p.z - obj.z)
+  if (obj === snowdrift) {
+    if (walk.snowball) return
+    walk.snowball = true
+    walk.aim = null
+    walk.effect?.('ready', 1)
+    return
+  }
+  if (snowmen.includes(obj)) {
+    walk.snowSalute = { obj, at: walk.t }
+    walk.effect?.('flourish', 3)
+    return
+  }
   if (obj === fountain) walk.coin = { at: walk.t, x: p.x, z: p.z, toss: (walk.coin?.toss || 0) + 1 }
   else walk.bellAt = walk.t
   walk.effect?.(obj === bell ? 'flourish' : 'ready', obj === bell ? 4 : 1)
@@ -100,36 +118,36 @@ export function discover(walk, obj) {
 // Floor taps can land across a basin or beyond the corner of the house.
 // Find a walkable approach only on a tap, then skip intermediate points
 // whenever the next straight segment is clear.
-function clear(x, z) {
+function clear(x, z, winter) {
   const p = { x, z }
-  gardenBounds(p)
+  gardenBounds(p, winter)
   return Math.abs(x - p.x) + Math.abs(z - p.z) < 0.001
 }
-function clearLine(a, b) {
+function clearLine(a, b, winter) {
   const steps = Math.ceil(distance(a, b) / 0.18)
   for (let i = 1; i <= steps; i++) {
-    if (!clear(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false
+    if (!clear(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps, winter)) return false
   }
   return true
 }
 export function gardenRoute(p, goal) {
   if (!goal) return null
-  if (!goal.reach) gardenBounds(goal)
-  if (clearLine(p, goal)) return goal
+  if (!goal.reach) gardenBounds(goal, p.winter)
+  if (clearLine(p, goal, p.winter)) return goal
   const frontier = [{ x: Math.round(p.x * 2) / 2, z: Math.round(p.z * 2) / 2 }]
   const visited = new Set()
   for (const here of frontier) {
     if (distance(here, goal) <= (goal.reach || 0.5)) {
       let next = goal
       for (let step = here; step; step = step.previous) {
-        if (step === here || !clearLine(step.previous || p, next)) next = { x: step.x, z: step.z, next }
-        if (clearLine(p, next)) return next
+        if (step === here || !clearLine(step.previous || p, next, p.winter)) next = { x: step.x, z: step.z, next }
+        if (clearLine(p, next, p.winter)) return next
       }
       return next
     }
     for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
       const x = here.x + dx, z = here.z + dz, key = x * 256 + z * 2
-      if (visited.has(key) || !clear(x, z)) continue
+      if (visited.has(key) || !clear(x, z, p.winter)) continue
       visited.add(key)
       frontier.push({ x, z, previous: here })
     }
@@ -139,10 +157,12 @@ export function gardenRoute(p, goal) {
 
 // This clock belongs to the walk. No orders, traffic, guests or service timers
 // are advanced here. Only a completed rest can affect the waiting night.
-export function stroll() {
+export function stroll(winter = false) {
   return {
     outside: true,
-    p: { x: 0, z: 3.25, vx: 0, vz: 0, spin: 0, speed: 0, yaw: Math.PI, orbit: 0, nextDash: 0, dashUntil: 0 },
+    winter,
+    snowball: false,
+    p: { winter, x: 0, z: 3.25, vx: 0, vz: 0, spin: 0, speed: 0, yaw: Math.PI, orbit: 0, nextDash: 0, dashUntil: 0 },
     t: 0,
     bellAt: -Infinity,
     phase: 'play',
@@ -204,7 +224,14 @@ export function stepGarden(walk, n, dt, input) {
     lowerDrink(n)
     walk.recovery = null
   }
-  const obj = fixtures.find((item) => distance(p, item) <= item.reach)
+  // The character rig expects a blend weight for his answering wave.
+  if (walk.snowSalute) {
+    const age = walk.t - walk.snowSalute.at
+    walk.salute = walk.winter ? clamp(Math.min(age / 0.2, (1.3 - age) / 0.39)) : 0
+    if (!walk.winter || age >= 2.6) walk.snowSalute = null
+  }
+  const obj = fixtures.find((item) =>
+    (!item.winter || walk.winter) && !(item === snowdrift && walk.snowball) && distance(p, item) <= item.reach)
   walk.aim = obj && { obj, type: 'outside', verb: walk.recovery ? 'Wstań' : obj.verb }
 }
 

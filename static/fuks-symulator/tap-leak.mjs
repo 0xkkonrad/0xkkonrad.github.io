@@ -28,7 +28,7 @@ export function closeTap(n) {
   n.leak = null
   n.effect('tap', 1, tap)
   if (overflowAt === null) n.medals.add('Suchą stopą')
-  n.note(n.puddles.some((m) => m.leak) ? 'Kran zakręcony · Wytrzyj podłogę' : 'Kran zakręcony', 1.6, 2)
+  n.note('Kran zakręcony', 1.6, 2)
 }
 
 export function tickLeak(n) {
@@ -43,7 +43,7 @@ export function tickLeak(n) {
     n.puddles.push(mark)
     if (leak.overflowAt === null) {
       leak.overflowAt = n.t
-      n.note('Piwo na podłodze! Zakręć kran', 2, 2)
+      n.note('Zakręć kran!', 2, 2)
     }
     leak.until = n.t + 5
     n.effect('splash', 1, mark)

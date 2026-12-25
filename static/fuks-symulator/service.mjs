@@ -147,59 +147,28 @@ export const complaints = [
   ['Za moich czasów piwo już stało na stole…', '…a dziś człowiek musi sam podnosić rękę!'],
   ['Kiedyś to fuks znał wszystkie zwrotki.', 'A teraz? Do śpiewnika zagląda przy refrenie!'],
   ['Kiedyś na tej kwaterze śpiewali do rana.', 'Teraz ledwie dziesiąta, a już pytają o tramwaj.'],
-  ['Za moich czasów kufle były większe.', 'Albo ręce miałem mniejsze. Tak czy owak, było lepiej.'],
+  ['Za moich czasów kufle były większe.', 'Albo ręce mniejsze.'],
   ['Kiedyś to była piana, fuksie!', 'Można było na niej położyć dekiel.'],
 ]
-const requests = {
-  welecja: [
-    (n) => 'Luby fuksie, ' + n + ' na dobry początek!',
-    (n) => 'Fuksie, czy mógłbym prosić o ' + n + '? Zaraz tańczymy!',
-    (n) => 'Dla mnie ' + n + ', proszę. Do rana jeszcze tyle zwrotek!',
-    (n) => 'Jeszcze jeden walc i ' + n + ', luby fuksie!',
-  ],
-  polonia: [
-    (n) => 'Jeśli łaska, fuksie, poproszę ' + n + '.',
-    (n) => 'Będę wdzięczny za ' + n + '. Chciałbym wznieść toast!',
-    (n) => 'Fuksie, dla mnie ' + n + ', jeśli można.',
-  ],
-  arkonia: [
-    (n) => 'Dla mnie ' + n + '. O ile już podają.',
-    (n) => 'Hm. Może być ' + n + ', dziękuję.',
-    (n) => 'Sądzę, że ' + n + ' będzie w sam raz.',
-  ],
-}
 export function requestLine(g, kind, opening) {
-  const name = recipes[kind].label.toLowerCase()
-  if (opening) return 'Luby fuksie, poprosiłbym piwo.'
-  if (g.order?.head === 'tall') return 'Fuksie, ' + name + ' z porządną pianą, jeśli łaska!'
-  if (g.order?.head === 'flat') return 'Luby fuksie, ' + name + '. Najlepiej bez piany!'
-  if (kind === 'tea') return 'Herbatę poproszę. Gorącą!'
-  if (g.rank === 'filister')
-    return pick([
-      'Za moich czasów piło się ' + name + '. Poproszę!',
-      'No dobrze, fuksie. Poproszę ' + name + ', jak dawniej.',
-    ])
-  if (g.beers >= 2 && g.corporation === 'welecja')
-    return 'Jeszcze ' + name + ', luby fuksie. Tylko cicho, bo znów każą mi śpiewać solo!'
-  if (g.role === 'pianist') return 'Fuksie, ' + name + ' w rytmie walca!'
-  return pick(requests[g.corporation])(name)
+  const name = recipes[kind].label
+  if (opening) return 'Luby fuksie, piwo!'
+  if (g.order?.head === 'tall') return name + ' z pianą!'
+  if (g.order?.head === 'flat') return name + ' bez piany!'
+  if (kind === 'tea') return 'Gorącą, proszę!'
+  if (g.rank === 'filister') return name + ', jak dawniej.'
+  if (g.role === 'pianist') return name + ' w rytmie walca!'
+  if (g.corporation === 'arkonia') return 'Niech będzie ' + name.toLowerCase() + '.'
+  if (g.corporation === 'polonia') return name + ', jeśli łaska.'
+  return name + ', fuksie!'
 }
 export function remind(g, stage) {
-  if (g.order?.soberOnly) return stage === 3 ? 'Może jednak odpocznę…' : 'Czk! Przypomnisz mi, co zamawiałem?'
-  if (g.rank === 'filister')
-    return [
-      'Dawniej kufle przychodziły same…',
-      'Kiedyś człowiek zdążył i wypić, i zaśpiewać.',
-      'Za moich czasów już byłoby po drugim.',
-    ][stage - 1]
+  if (g.order?.soberOnly) return stage === 3 ? 'Może jednak odpocznę…' : 'Czk! Co zamawiałem?'
+  if (g.rank === 'filister') return ['Za moich czasów…', 'Już piłbym drugie!', 'Dawniej było szybciej.'][stage - 1]
   const lines = {
-    welecja: ['Luby fuksie, uschło mi w gardle…', 'Zaraz refren! Zdążymy, fuksie?', 'To ja tymczasem na parkiet!'],
-    polonia: ['Fuksie, polecam się pamięci.', 'Czy zdążymy przed toastem?', 'Dziękuję. Może przy następnym toaście.'],
-    arkonia: [
-      'Hm. Mój kufel jest jeszcze w drodze?',
-      'Wciąż czekam. Z pewnym zaciekawieniem.',
-      'Zostawmy to na inną okazję.',
-    ],
+    welecja: ['Usycham…', 'Zaraz refren!', 'Na parkiet!'],
+    polonia: ['Fuksie?', 'Zdążymy przed toastem?', 'Może następnym razem.'],
+    arkonia: ['W drodze?', 'Wciąż czekam.', 'Innym razem.'],
   }
   return lines[g.corporation][stage - 1]
 }
@@ -208,13 +177,13 @@ export function cheers(g, kind, perfect) {
   if (g.rank === 'filister')
     return pick([
       'No, prawie jak dawniej.',
-      'Piana jak za moich czasów! Tylko kufle mniejsze.',
-      'Kiedyś piwo było lepsze. Ale podanie pierwsza klasa!',
+      'Kufle coraz mniejsze…',
+      'Podanie pierwsza klasa!',
     ])
-  if (g.beers > 1 && g.corporation === 'polonia') return 'Pamiętasz, co piję, fuksie! Moje uszanowanie.'
+  if (g.beers > 1 && g.corporation === 'polonia') return 'Pamiętałeś!'
   if (g.corporation === 'arkonia') return perfect ? 'Przyznaję, całkiem zgrabnie.' : 'Dziękuję. W sam raz.'
   if (g.corporation === 'polonia')
-    return pick(['Twoje zdrowie, fuksie!', 'Z przyjemnością wzniosę toast za gospodarzy!', 'Dziękuję najserdeczniej.'])
+    return pick(['Twoje zdrowie, fuksie!', 'Za gospodarzy!', 'Dziękuję najserdeczniej.'])
   return perfect
     ? pick(['Kruca fuks, co za podanie!', 'Motyla noga, w samą dłoń!', 'Brawo, fuksie!'])
     : pick(['Na zdrowie!', 'Dziękuję, fuksie!', 'Wiwat! Teraz polka!', 'Oby tak dalej, fuksie!'])

@@ -54,7 +54,7 @@ export const leniency = { spills: 1 }
 export function warned(n, reason) {
   if (n.preset?.id === 'major' || n.warnings >= leniency.spills) return false
   n.warnings++
-  n.say(n.people[0], 'Fuksie, uważaj! Następnym razem eks!', 3.6)
+  n.say(n.people[0], 'Następnym razem eks!', 3.6)
   n.note(reason + '  ·  Ostrzeżenie', 3, 3)
   n.effect('stuk', 1)
   return true

@@ -4,6 +4,7 @@ import { plateCamera, shade } from './hall.js'
 import { house, fence } from './dom-welecki.js'
 import { bell, bench, tripod, trees, ground, path, cameraDistance } from './garden.mjs'
 import { court } from './garden-court.js'
+import { christmas } from './winter.js'
 import { motion, smooth } from './motion.mjs'
 import { foxModel } from './fox.js'
 import { fuks } from './fuks.js'
@@ -11,15 +12,15 @@ import { clamp } from './map.mjs'
 
 const matte = new T.MeshLambertMaterial({ vertexColors: true })
 const slope = Math.atan(-ground(1))
-function planting(scene) {
+function planting(scene, winter) {
   const bed = group(scene)
   const canopies = []
   const background = group(scene)
   const rear = group(scene)
   let seed = 809
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  box(bed, 0x527342, 0, ground(-6) - 0.22, -6, 80, 0.42, 88).rotation.x = slope
-  const gravel = 0xc3ac8b
+  box(bed, winter ? 0xf6faff : 0x527342, 0, ground(-6) - 0.22, -6, 80, 0.42, 88).rotation.x = slope
+  const gravel = winter ? 0xb5c9e2 : 0xc3ac8b
   for (const k of sides) {
     const point = (z, side) => [k * path(z) + side * (1.29 + path(z) * 0.062), ground(z), z]
     for (let z = 2; z < 17; z += 0.5) {
@@ -27,7 +28,8 @@ function planting(scene) {
       for (let i = 0; i < 10; i++) {
         const d = z + rand() * 0.5,
           x = path(d) + (rand() - 0.5) * 3.2
-        ball(bed, i % 3 ? 0xb0997f : 0xe9d2b3, k * x, ground(d), d, 0.016 + rand() * 0.043, 0.023, 0.044)
+        const stone = winter ? 0xf2f9ff : i % 3 ? 0xb0997f : 0xe9d2b3
+        ball(bed, stone, k * x, ground(d), d, 0.016 + rand() * 0.043, 0.023, 0.044)
       }
     }
     for (let i = -13; i < 8; i++) {
@@ -51,6 +53,11 @@ function planting(scene) {
         v = Math.sin(a) * 0.48
       const h = 0.38 + rand() * 0.21
       ball(g, [0x25543b, 0x437047, 0x547b49][i % 3], u, h * 0.57, v, 0.54, h, 0.57)
+      if (winter) {
+        ball(g, 0xf3f8ff, u, h * 1.21, v, 0.53, h * 0.62, 0.56)
+        if (i % 3 === 1) ball(g, 0xce2136, u * 1.8, h * 1.34, v * 1.8, 0.081)
+        continue
+      }
       if (i % 2 !== 0) continue
       const tone = lilac ? 0xc698d2 : 0xfff4dd
       ball(g, tone, u, h * 1.5, v, 0.23, lilac ? 0.46 : 0.22, 0.23)
@@ -78,6 +85,10 @@ function planting(scene) {
       z = 0.7 + rand() * 16.9
     if (Math.abs(Math.abs(x) - path(z)) < 1.63 || (z > 1.53 && z < 4.93) || (z < 8 && Math.abs(x) > 5.15)) continue
     const base = ground(z)
+    if (winter) {
+      if (i % 5 === 0) ball(bed, 0xebf4ff, x, base, z, 0.84, 0.093 + rand() * 0.14, 0.75)
+      continue
+    }
     const size = i % 5 ? 0.18 : 0.49
     for (let j = 0; j < 5; j++) {
       const a = j * 2.51 + x
@@ -111,10 +122,12 @@ function planting(scene) {
       rod(tree, 0x684d3c, [-0.22, 1.98, 0.07], [u * 1.54, 4.4, v * 1.54], 0.23, 0.074)
       for (let j = 0; j < 3; j++) {
         const r = 1.5 + rand() * 0.89
-        ball(tree, [0x285846, 0x3e7143, 0x6a8a40][j], u * r, 4.1 + j * 0.83 + rand(), v * r, 1.58, 1.43, 1.67, true)
+        const y = 4.1 + j * 0.83 + rand()
+        ball(tree, winter ? 0x224444 : [0x285846, 0x3e7143, 0x6a8a40][j], u * r, y, v * r, 1.58, 1.43, 1.67, true)
+        if (winter) ball(tree, 0xdce9fc, u * r, y + 0.59, v * r, 1.65, 1.16, 1.74, true)
       }
     }
-    ball(tree, 0x537940, 0, 6.53, 0, 2.64, 1.73, 2.49, true)
+    ball(tree, winter ? 0xf3f8ff : 0x537940, 0, 6.53, 0, 2.64, 1.73, 2.49, true)
     const canopy = bake(tree)
     canopy.material = matte.clone()
     canopy.material.transparent = true
@@ -133,6 +146,7 @@ function planting(scene) {
     box(seat, oak, 0, 0.421, i * 0.148 - 0.22, 2.42, 0.075, 0.128)
     box(seat, oak, 0, 0.575 + i * 0.151, 0.23, 2.42, 0.124, 0.068)
   }
+  if (winter) box(seat, 0xe8f5ff, 0, 1.12, 0.23, 2.5, 0.088, 0.112)
   fence(background, rear)
   bake(background).material = matte
   bake(rear).material = matte
@@ -272,6 +286,10 @@ function wildlife(scene) {
       ball(wing, c, s * 0.061, 0, -0.1, 0.063, 0.016, 0.061)
       bake(wing).material = matte
     }
+    // In December the same stillness secret lands a snow crystal on his cap.
+    const flake = group(body)
+    for (let j = 0; j < 3; j++) box(flake, 0xebfbff, 0, 0, 0, 0.25, 0.028, 0.029).rotation.z = j * PI / 3
+    bake(flake).material = matte
     return body
   })
   const perch = new T.Vector3()
@@ -294,6 +312,8 @@ function wildlife(scene) {
       bird.rotation.x = Math.max(0, Math.cos(t * 7 + i)) * 0.53
     })
     butterflies.forEach((body, i) => {
+      body.children[0].visible = body.children[1].visible = !walk.winter
+      body.children[2].visible = !!walk.winter
       const z = 4 + i * 2.35 + Math.cos(t * 0.95 + i) * 0.63
       body.position.set(
         (i % 2 ? -1 : 1) * (path(z) + 1.62 + Math.sin(t + i * 32)),
@@ -320,25 +340,47 @@ export function gardenScene(stein, reduced) {
   const scene = new T.Scene()
   scene.background = new T.Color(0xf6ad8e)
   scene.fog = new T.FogExp2(0xc8938c, 0.018)
-  scene.add(new T.HemisphereLight(0xfff2ea, 0x9ca5c3, 1.85))
-  put(scene, new T.DirectionalLight(0xffd5a5, 1.47), -8, 11, 5)
+  const fill = put(scene, new T.HemisphereLight(0xfff2ea, 0x9ca5c3, 1.85), 0, 1, 0)
+  const key = put(scene, new T.DirectionalLight(0xffd5a5, 1.47), -8, 11, 5)
   const sky = new T.SphereGeometry(45, 28, 24)
-  const colors = []
-  for (let i = 0; i < sky.attributes.position.count; i++) {
-    const h = sky.attributes.position.getY(i) / 45
-    const color = new T.Color(0xffc096)
-      .lerp(new T.Color(0x7474ab), smooth(h * 2.4))
-      .lerp(new T.Color(0x293950), smooth(h * 2 - 0.64))
-    colors.push(color.r, color.g, color.b)
-  }
-  sky.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const colors = new T.BufferAttribute(new Float32Array(sky.attributes.position.count * 3), 3)
+  sky.setAttribute('color', colors)
   const dome = put(
     scene,
     new T.Mesh(sky, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })),
   )
-  const flag = house(scene, matte)
-  const cutaway = planting(scene)
-  const gardenCourt = court(scene, matte)
+  // Build just the selected season. A later switch keeps the same camera,
+  // character rigs, animals and WebGL context, including in the viewfinder.
+  const seasons = new Map()
+  let season
+  function selectSeason(winter) {
+    if (season) season.root.visible = false
+    if (!seasons.has(winter)) {
+      const root = group(scene)
+      seasons.set(winter, {
+        root, winter,
+        flag: house(root, matte, winter),
+        cutaway: planting(root, winter),
+        court: court(root, matte, winter),
+        holiday: winter && christmas(root, matte, reduced),
+      })
+    }
+    season = seasons.get(winter)
+    season.root.visible = true
+    scene.fog.color.set(winter ? 0x7183ae : 0xc8938c)
+    fill.color.set(winter ? 0xcbdfff : 0xfff2ea)
+    key.color.set(winter ? 0xffebce : 0xffd5a5)
+    const horizon = new T.Color(winter ? 0x927c9f : 0xffc096)
+    const dusk = new T.Color(winter ? 0x384879 : 0x7474ab)
+    const night = new T.Color(winter ? 0x111f43 : 0x293950)
+    const color = new T.Color()
+    for (let i = 0; i < colors.count; i++) {
+      const h = sky.attributes.position.getY(i) / 45
+      color.lerpColors(horizon, dusk, smooth(h * 2.4)).lerp(night, smooth(h * 2 - 0.64))
+      colors.setXYZ(i, color.r, color.g, color.b)
+    }
+    colors.needsUpdate = true
+  }
   const animals = wildlife(scene)
   const squirrels = reds(scene)
   const rig = group(scene, 0, ground(tripod.z), 0)
@@ -351,14 +393,15 @@ export function gardenScene(stein, reduced) {
   let wind = 0
   function frame(dt, walk, camera, lens) {
     const { p } = walk
+    if (season?.winter !== !!walk.winter) selectSeason(!!walk.winter)
     camera.far = 56
     camera.near = 0.045
     screenPass.value = true
     hero.root.visible = rig.visible = !lens
     wind += reduced ? dt * 0.15 : dt
-    flag(wind)
+    season.flag(wind)
     squirrels(wind, walk)
-    gardenCourt(wind, walk, !!lens)
+    season.court(wind, walk, !!lens)
     if (lens) {
       camera.position.set(lens.x, ground(lens.z) + lens.y, lens.z)
       camera.rotation.set(lens.pitch, lens.yaw, 0, 'YXZ')
@@ -382,7 +425,8 @@ export function gardenScene(stein, reduced) {
     camera.updateMatrixWorld()
     fox(walk, camera, lens)
     animals(wind, dt, walk, hero, lens)
-    cutaway(camera.position, p, !!lens)
+    season.cutaway(camera.position, p, !!lens)
+    if (season.holiday) season.holiday(walk, camera, wind)
     dome.position.copy(camera.position)
   }
   return { scene, frame }

@@ -64,7 +64,6 @@ export function callEks(n, reason, repeat = false) {
   }
   n.say(n.people[0], repeat ? 'Jeszcze jeden, fuksie!' : 'Fuksie, pod ścianę! Eks!', 3)
   n.effect('stuk', 1)
-  if (!repeat) n.note(reason + '  ·  Pod ścianę!', 2.6, 3)
 }
 
 // All inputs set one continuous control. Letting go lowers the mug.

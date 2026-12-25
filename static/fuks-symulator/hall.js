@@ -1,6 +1,6 @@
 import { shield } from './shield.js'
 import { rows, guests, clamp, stations } from './map.mjs'
-import { potFor, secondPot } from './tea.mjs'
+import { heatSeconds, boilSeconds, potFor, secondPot } from './tea.mjs'
 import { drinks } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import {
@@ -193,7 +193,7 @@ function flag(p, x, h, s) {
     for (let j = 0; j < 3; j++) panel(g, welecja[j], point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1))
   for (let i = 0; i < 8; i++) panel(g, linen, point(i, 3), point(i + 1, 3), point(i + 1, 3.025), point(i, 3.025))
 }
-function rapier(p, x, y, z, angle, length = 1.46) {
+export function rapier(p, x, y, z, angle, length = 1.46) {
   const g = group(p, x, y, z)
   g.rotation.z = angle
   rod(g, silver, [0, 0.02, 0], [0, length, 0], 0.024, 0.004)
@@ -645,33 +645,64 @@ function packagedDrink(tap, id) {
     )
   }
 }
+const firelight = new T.MeshBasicMaterial({ vertexColors: true })
 function kettleModel(tap, station) {
-  box(tap, 0x263936, 0,.048,0,.68,.095,.57)
-  cyl(tap, 0x543b32,0,.105,0,.255,.255,.045,18)
-  const pot = group(tap)
-  ball(pot, 0x246459, 0,.335,0,.275,.233,.245)
-  cyl(pot, gold, 0,.265,0,.266,.255,.028,20)
-  cyl(pot, linen, 0,.516,0,.191,.217,.048,18)
-  ball(pot, gold,0,.56,0,.063,.055,.063)
-  line(pot, walnut,[[-.215,.39,0],[-.215,.69,0],[0,.765,0],[.215,.69,0],[.215,.39,0]],.039,8)
-  rod(pot, 0x246459,[.155,.284,.054],[.324,.409,.09],.093,.062)
-  rod(pot, gold,[.324,.409,.09],[.37,.51,.093],.065,.047)
-  bake(pot)
-  const steam = group(tap,.37,.52,.09)
-  for (const x of [-.04,.04]) line(steam,0xf5edce,[[x,0,0],[x-.025,.08,0],[x+.024,.15,0],[x,.22,0]],.012,7)
-  bake(steam)
+  box(tap, 0x263936, 0, .048, 0, .68, .095, .57)
+  cyl(tap, 0x543b32, 0, .105, 0, .255, .255, .045, 18)
+  cyl(tap, gold, 0, .265, 0, .266, .255, .028, 20)
+  ball(tap, gold, 0, .56, 0, .063, .055, .063)
+  line(tap, walnut, [[-.215,.39,0],[-.215,.69,0],[0,.765,0],[.215,.69,0],[.215,.39,0]], .039, 8)
+  rod(tap, gold, [.324,.409,.09], [.37,.51,.093], .065, .047)
+
+  // Only the enamel changes colour. Each hob has its own clock and vertex colours.
+  const enamel = group(tap)
+  const cold = new T.Color(0x246459), hot = new T.Color(0xff2112), tint = cold.clone()
+  cyl(enamel, cold, 0, .516, 0, .191, .217, .048, 18)
+  ball(enamel, cold, 0, .335, 0, .275, .233, .245, true)
+  rod(enamel, cold, [.155,.284,.054], [.324,.409,.09], .093, .062)
+  const colors = bake(enamel).geometry.attributes.color
+  let previousHeat = 0
+
+  const fire = group(tap, 0, .115, 0)
+  for (let i = 0; i < 10; i++) {
+    const a = i * PI / 5
+    const x = .29 * Math.cos(a), z = .28 * Math.sin(a)
+    const h = i % 2 ? .52 : .32
+    rod(fire, 0xff5914, [x,0,z], [x*1.25,h,z*1.25], .098, .002)
+    rod(fire, 0xffdf55, [x*1.2,0,z*1.2], [x*1.28,h*.6,z*1.28], .072, .002)
+  }
+  bake(fire).material = firelight
+
+  const steam = group(tap, .37, .52, .09)
+  for (const i of [-1, 0, 1]) {
+    const x = i * .13
+    line(steam, 0xfff9e3, [[x*.3,0,0],[x-.03,.19,0],[x+.07,.4,0],[x,.63,0],[x+.075,.82-.16*Math.abs(i),0]], .035, 10)
+  }
+  bake(steam).material = firelight
   const mess = group(tap)
-  for (const [x,z,r] of [[-.19,.18,.17],[.15,.22,.21],[.29,.135,.16]]) ball(mess,0xb96832,x,.104,z,r,.013,r*.64)
+  for (const [x,z,r] of [[-.19,.18,.17],[.15,.22,.21],[.29,.135,.16]]) ball(mess, 0xb96832, x, .104, z, r, .013, r*.64)
   bake(mess)
   bake(tap)
-  return (n,reduced) => {
+  return (n, reduced) => {
     const pot = potFor(n, station)
     if (!pot) return
-    const phase = pot.phase
-    steam.visible = phase === 'ready' || phase === 'heating' && pot.readyAt - n.t < 4
-    steam.position.y = .54 + (reduced ? 0 : .045*Math.sin(n.t*7))
-    steam.scale.setScalar(phase === 'ready' ? 1.4 : .8)
-    mess.visible = phase === 'dirty'
+    const ready = pot.phase === 'ready'
+    const heating = pot.phase === 'heating'
+    const heat = ready ? 1 : heating ? clamp(1 - (pot.readyAt - n.t) / heatSeconds, 0, 1) : 0
+    if (heat !== previousHeat) {
+      tint.lerpColors(cold, hot, heat)
+      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b)
+      colors.needsUpdate = true
+      previousHeat = heat
+    }
+    const risk = ready ? clamp(1 - (pot.boilAt - n.t) / boilSeconds, 0, 1) : 0
+    const t = reduced ? 0 : n.t
+    fire.visible = heating || ready
+    fire.scale.y = (.36 + .64 * heat + .55 * risk) * (1 + .11 * Math.sin(13 * t))
+    steam.visible = ready || pot.phase === 'steeped'
+    steam.scale.setScalar(ready ? 1 + .55 * risk + .08 * Math.sin(6 * t) : .65)
+    steam.rotation.z = .08 * Math.sin(4 * t)
+    mess.visible = pot.phase === 'dirty'
   }
 }
 

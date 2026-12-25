@@ -207,7 +207,10 @@ export function showGuide(dialog, view, ctx) {
     view === 'pause' ? resume() : back()
   }
   if (view === 'pause') {
-    if (night.lesson) dialog.querySelector('h2').textContent = 'Samouczek'
+    if (night.afterparty) {
+      dialog.querySelector('h2').textContent = 'Po północy'
+      article.hidden = true
+    } else if (night.lesson) dialog.querySelector('h2').textContent = 'Samouczek'
     else article.innerHTML = `<span>Godzina<b>${night.clock}</b></span><span>Podano<b>${night.served}</b></span><span>Punkty<b>${night.score}</b></span>`
     button('Wznów', resume)
     button('Poradnik', () => showGuide(dialog, 'tips', ctx))
@@ -219,11 +222,12 @@ export function showGuide(dialog, view, ctx) {
     article.innerHTML = controls(touch)
       .map(([k, a]) => '<p><b>' + k + '</b><span>' + a + '</span></p>')
       .join('')
-    if (ctx.haptics) {
-      const toggle = button('Wibracje', () => { ctx.haptics.toggle(); sync() })
+    for (const [label, setting] of [['Wibracje', ctx.haptics], ['Święta', ctx.winter]]) {
+      if (!setting) continue
+      const toggle = button(label, () => { setting.toggle(); sync() })
       const sync = () => {
-        toggle.setAttribute('aria-pressed', String(ctx.haptics.enabled()))
-        toggle.textContent = 'Wibracje ' + (ctx.haptics.enabled() ? '✓' : '○')
+        toggle.setAttribute('aria-pressed', String(setting.enabled()))
+        toggle.textContent = label + (setting.enabled() ? ' ✓' : ' ○')
       }
       sync()
     }
@@ -263,7 +267,7 @@ export function showGuide(dialog, view, ctx) {
     if (!night) {
       const replay = button('Graj z oldermanem', () => {
         replayMentor()
-        play()
+        play(undefined, 'coach')
       })
       replay.id = 'replayMentor'
       replay.disabled = document.getElementById('play').disabled

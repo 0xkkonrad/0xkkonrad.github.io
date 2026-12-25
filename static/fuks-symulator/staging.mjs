@@ -27,7 +27,7 @@ export function herald(n, moment = onStage(n)) {
     return {
       kind: 'eks',
       caller: n.people[0],
-      by: moment.repeat ? 'Olderman nie odpuszcza' : 'Olderman wzywa pod ścianę',
+      by: moment.last ? 'Ostatni kufel' : 'Olderman',
       name: moment.repeat ? 'Jeszcze raz!' : 'Eks!',
       subject: moment.reason,
     }
@@ -35,7 +35,7 @@ export function herald(n, moment = onStage(n)) {
   const g = moment.caller
   const roles = { olderman: 'Olderman', pianist: 'Pianista' }
   const rank = roles[g.role] || (g.rank === 'filister' ? 'Filister' : 'Barwiarz')
-  return { kind: 'pagina', caller: g, by: rank + ' intonuje', name: 'Fuks, pagina!', subject: moment.title }
+  return { kind: 'pagina', caller: g, by: rank, name: 'Fuks, pagina!', subject: moment.title }
 }
 
 // A page number typed from memory while the caption is still up is kept for the

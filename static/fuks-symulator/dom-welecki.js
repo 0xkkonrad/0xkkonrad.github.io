@@ -29,7 +29,7 @@ function windowBay(wall, light, x, y, z, arch, glow) {
 
 // A projecting centre bay, rusticated plinth and four dormers based on
 // Welecja's prewar photograph. The garden elevation is an interpretation.
-export function house(scene, matte) {
+export function house(scene, matte, winter) {
   const wall = group(scene),
     light = group(scene)
   box(wall, stone, 0, 4.4, -3.72, 13.2, 7.7, 7.44)
@@ -49,10 +49,11 @@ export function house(scene, matte) {
       windowBay(facade, panes, x, 6.15, 0.05, false, x < 0 ? 0x526581 : 0xfcb765)
       windowBay(facade, panes, x, 2.92, 0.05, !s && Math.abs(x) < 2, 0xffca70)
       box(facade, 0x29544b, x, 1.83, 0.28, 1.89, 0.35, 0.45)
+      if (winter) box(facade, 0xf1f6ff, x, 2.15, 0.34, 1.98, 0.16, 0.49)
       for (let j = 0; j < 11; j++) {
         const u = x + (j - 5) * 0.16
         ball(facade, 0x38734e, u, 2.04, 0.37, 0.18, 0.14, 0.16)
-        ball(facade, j % 3 ? 0xf18885 : 0xffe6ca, u, 2.12 + Math.sin(j * 3) * 0.08, 0.46, 0.098)
+        if (!winter) ball(facade, j % 3 ? 0xf18885 : 0xffe6ca, u, 2.12 + Math.sin(j * 3) * 0.08, 0.46, 0.098)
       }
       for (const k of sides) {
         const u = x + k * 1.15
@@ -86,6 +87,7 @@ export function house(scene, matte) {
     for (let i = 0; i < 6; i++) cyl(wall, oak, k * 1.49, 0.71 + i * 0.17, 2.05 - i * 0.184, 0.041, 0.064, 0.88)
     box(wall, 0xb9a797, k * 4.12, 9.91, -3.64, 0.84, 2.47, 1.36)
     box(wall, slate, k * 4.12, 11.14, -3.64, 0.99, 0.18, 1.51)
+    if (winter) box(wall, 0xeef7ff, k * 4.12, 11.27, -3.64, 1.09, 0.13, 1.64)
   }
   for (let i = 0; i < 8; i++) {
     box(wall, 0x825232, 0, i * 0.195 - 0.13, 2.18 - i * 0.194, 2.96, 0.205, 0.255)
@@ -100,11 +102,13 @@ export function house(scene, matte) {
   for (let i = 1; i < roof.length; i++) {
     const [y, w, z] = roof[i - 1],
       [top, width, back] = roof[i]
-    panel(wall, slate, [-w, y, z], [w, y, z], [width, top, back], [-width, top, back])
+    const tile = winter ? (i === 1 ? 0xc3d3ec : 0xf6faff) : slate
+    panel(wall, tile, [-w, y, z], [w, y, z], [width, top, back], [-width, top, back])
     const opposite = -7.24 - z, rear = -7.24 - back
-    panel(wall, slate, [-w, y, opposite], [w, y, opposite], [width, top, rear], [-width, top, rear])
+    panel(wall, tile, [-w, y, opposite], [w, y, opposite], [width, top, rear], [-width, top, rear])
     for (const k of sides)
-      panel(wall, slate, [k * w, y, z], [k * w, y, opposite], [k * width, top, rear], [k * width, top, back])
+      panel(wall, tile, [k * w, y, z], [k * w, y, opposite], [k * width, top, rear], [k * width, top, back])
+    if (winter) continue
     for (let j = 0; j < 6; j++) {
       const a = j / 6
       box(wall, 0x555061, 0, y + (top - y) * a, z + (back - z) * a, 2 * (w + a * (width - w)), 0.06, 0.067)
@@ -112,6 +116,8 @@ export function house(scene, matte) {
     }
   }
   for (const x of [-4.47, -1.5, 1.5, 4.47]) {
+    if (winter) for (const z of [-7.24, 0.011])
+      box(wall, 0xf4f9ff, x, 10.17, z, 1.59, 0.16, 1.79)
     box(wall, stone, x, 9.21, -7.24, 1.24, 1.52, 1.34)
     box(wall, slate, x, 10.03, -7.24, 1.51, 0.16, 1.69)
     box(light, x < 0 ? 0xffb354 : 0x56637b, x, 9.27, -7.92, 0.97, 1.04, 0.03)

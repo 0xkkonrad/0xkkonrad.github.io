@@ -1,4 +1,6 @@
 import { challenge } from './challenge.js'
+import { rating, replayTip } from './rating.mjs'
+import { starsMarkup } from './rating.js'
 import { newNight, track, closeNight, takePhoto, signPage, recordSubjects, points, decimal } from './moments.mjs'
 import { printCard, asFile, canSend, download } from './print.js'
 import { icon as picture } from './icons.mjs'
@@ -71,35 +73,39 @@ function details(n) {
     ['Koniec knajpy', n.clock],
   ])
 }
-import { grades as standardGrades, grade } from './evening.mjs'
-export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
+export function renderEnding(ending, n, best, roll, { play, menu, gallery, roam }) {
   const cover = roll.cards[0]
-  const grades = n.preset?.grades || standardGrades
-  const rank = grade(n.score, grades), end = n.phase === 'finished'
-  const title = end ? (grades[rank - 1]?.title || 'Do poprawki') : 'WASTED'
+  const result = rating(n)
+  const end = n.phase === 'finished'
+  const title = end ? result.title : 'WASTED'
   const last = n.asked ? ['Pagina', n.sung + '/' + n.asked] : ['Złapane', n.catches]
   ending.innerHTML = `
     <div class="finalSpread">
       <section class="finalScore">
         <div class="lastCall">${cap}<span>${n.preset?.title || (end ? 'Północ' : 'Piąty kufel')}</span><i></i>${n.clock}</div>
         <h2 class="wasted ${end ? 'verdict' : ''}">${title}</h2>
-        <div class="dekle" role="img" aria-label="Dekle ${rank} z 3">${grades.map((_, i) => '<img alt="" class="' + (i < rank ? 'earned' : '') + '" src="./assets/dekiel.svg">').join('')}</div>
-        <div class="resultScore">${points(n.score)}</div>
-        <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : 'Koniec knajpy'}</div>
-        <small>${rank < grades.length ? grades[rank].points - n.score + ' pkt do oceny „' + grades[rank].title + '”' : best > n.score ? (best - n.score + 1) + ' pkt do rekordu' : ''}</small>
+        <div class="resultScore">${points(n.score)} ${starsMarkup(result.stars)}</div>
+        <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : ''}</div>
+        <p class="nextGoal">${replayTip(n, best, result)}</p>
         <dl>${[['Podano', n.served], ['Seria', n.bestChain], last].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
-        <div class="duet">Ty <b>${n.served - n.delegated}</b> · Drugi fuks <b>${n.delegated}</b></div>
         <div id="rematch"></div>
         <div class="finalActions">
-          <button id="again" class="gold">Jeszcze raz ${arrow}</button><button id="toMenu">Menu</button>
+          <button id="again" class="gold">Jeszcze raz ${arrow}</button>
+          ${end ? '<button id="roam">Zostań na kwaterze</button>' : ''}
         </div>
-        <button id="details">Statystyki ${arrow}</button>
+        <div class="finalLinks">
+          <button id="details">Statystyki</button>
+          <button id="awards">Odznaki${n.newBadges.length ? ' <b>+' + n.newBadges.length + '</b>' : ''}</button>
+          <button id="toMenu">Menu</button>
+        </div>
       </section>
       <button id="openPrints"><span class="cover"></span><span>${icon}Pocztówki <b>${roll.cards.length}</b></span></button>
     </div>`
   const $ = (s) => ending.querySelector(s)
   $('#again').onclick = () => play(n.preset || n.challenge || { seed: n.seed })
   challenge.ending($('#rematch'), n)
+  if (end) $('#roam').onclick = roam
+  $('#awards').onclick = challenge.badges
   $('#toMenu').onclick = menu
   $('#details').onclick = () => details(n)
   $('#openPrints').onclick = gallery

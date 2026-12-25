@@ -141,7 +141,6 @@
           <div class="action"><span id="halfPour" hidden></span><span id="doing"></span><span id="headHint" hidden></span></div>
           <div id="power"><i id="otherZone" hidden></i><i id="zone"></i> <i id="foamMark" hidden></i><b id="needle"></b></div>
           <strong id="prompt"></strong>
-          <small id="centreHint" hidden>Premia za sam środek</small>
         </div>
         <div id="call"></div>
         <div id="hint"></div>
@@ -172,13 +171,13 @@
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="eventName"
-            aria-describedby="eventHelp"
+            aria-describedby="eventSubject"
           >
-            <p id="eventHelp"></p>
             <button id="acknowledge">Ruszam<kbd>Enter</kbd></button>
           </div>
         </div>
       </section>
+      <button id="countIn" hidden aria-label="Pomiń odliczanie"><time></time><strong></strong></button>
       <div id="serviceSignal" hidden><small></small><strong></strong></div>
       <section id="ending" hidden></section>
       <div id="tools">

@@ -684,24 +684,6 @@ noscript {
 #meter[data-ready='true'] #prompt {
   color: var(--mint);
 }
-/* A legend under the prompt: a small copy of the notched centre and what it is worth. */
-#centreHint {
-  display: block;
-  margin-top: 0.34em;
-  font-size: 0.74em;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-#centreHint:before {
-  content: '';
-  display: inline-block;
-  width: 0.8em;
-  height: 1em;
-  margin-right: 0.5em;
-  vertical-align: -0.14em;
-  background: var(--bullseye);
-  clip-path: polygon(0 0, 22% 0, 50% 30%, 78% 0, 100% 0, 100% 100%, 78% 100%, 50% 70%, 22% 100%, 0 100%);
-}
 #run {
   position: absolute;
   left: 50%;
@@ -1746,18 +1728,42 @@ kbd {
   color: var(--ink);
 }
 
-#scoreLine { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--gold); line-height: 1.1 }
-#scoreGoal { color: #e7d8b8 }
-#toastBonus:not(:empty) { display: inline-block; margin-left: .4em; color: #a5edb8 }
+#scoreLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .05em .26em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--gold);
+  line-height: 1.1;
+}
+#scoreGoal { display: inline-flex; gap: .4em; align-items: center; color: #e7d8b8 }
+#scoreGoal img { width: 1.4em }
+.stars { display: inline-flex; gap: .08em; color: var(--gold) }
+.stars svg { width: 1em; height: 1em; opacity: .7 }
+.stars svg.earned { opacity: 1; fill: currentColor }
+@media (prefers-reduced-motion: no-preference) {
+  .stars .earned { animation: starWon .36s ease-out }
+  .stars .earned:nth-child(2) { animation-delay: .1s }
+  .stars .earned:nth-child(3) { animation-delay: .2s }
+}
+@keyframes starWon {
+  from { transform: scale(.65) }
+  60% { transform: scale(1.25) }
+}
+#toastBonus:not(:empty) { display: inline-block; color: #a5edb8 }
 .clock .lastOrders { color: #ffba68 }
 .finalScore .verdict { font-size: clamp(24px, 5vw, 58px); line-height: 1.04 }
-.dekle { letter-spacing: .16em; color: #d3a443 }
 #toastMarker, #joinToast { position: absolute; z-index: 4; color: #fff3cc }
 #toastMarker { width: 44px; height: 44px; display: grid; place-items: center; transform: translate(-50%,-100%); pointer-events: none; font-size: 24px; border-radius: 50%; background: radial-gradient(closest-side, #182a26 84%, transparent 88%), conic-gradient(#f7c568 var(--time),#514c3c 0); box-shadow: 0 2px 6px #0009 }
 #joinToast { pointer-events: auto; right: max(10px,env(safe-area-inset-right)); bottom: max(20%,118px); display: grid; gap: .15em; padding: 8px 13px; border: 2px solid #e8bb67; border-radius: 12px; background: #19332f; text-align:center; font-weight: 700 }
 #joinToast small { font-size: 12px; line-height: 1.15; color: #f1d8a2 }
 #joinToast[hidden], #toastMarker[hidden] { display: none }
-@media (max-width: 700px) { #scoreLine { grid-column: span 2; font-size: 12px } #scoreGoal {font-size:11px} }
+@media (max-width: 740px) and (orientation: portrait) {
+  #scoreLine { grid-column: span 2; font-size: 12px }
+  #scoreGoal, #toastBonus { font-size: 11px }
+}
 @media (max-height: 540px) and (orientation: landscape) { #joinToast { right: 84px; bottom: 96px } }
 
 #mirrorTools {
@@ -1783,9 +1789,6 @@ kbd {
 #leaveMirror { color: var(--gold); }
 #mirrorTools[hidden] {display:none}
 
-.dekle { display:flex; gap:.3em; margin:.45em 0; align-items:center }
-.dekle img {width:2.1em; opacity:.28; filter:grayscale(1)}
-.dekle img.earned {opacity:1; filter:none}
 .finalScore .verdict { color:var(--gold) }
 
 #play .sessionLength { margin-left:auto; font:600 .53em/1 jost,sans-serif; white-space:nowrap; }
@@ -1798,13 +1801,55 @@ kbd {
 #serviceSignal[hidden],body.inGarden #serviceSignal { display:none; }
 #serviceSignal small { font:600 clamp(11px,1.8vmin,16px)/1.5 jost,sans-serif; color:var(--gold); }
 #serviceSignal strong { font-weight:650; line-height:1.1; font-size:clamp(20px,4vmin,38px); }
-#serviceSignal[data-state=countdown] { top:max(15%, calc(var(--ticket-bottom, 0px) + 6px)); min-width:5.1em; }
-#serviceSignal[data-state=countdown] strong { font-size:clamp(30px,6vmin,60px); font-variant-numeric:tabular-nums; }
-#serviceSignal[data-state=midnight] { inset:0; transform:none; align-content:center; border:0; background:#12231cc4; }
-#serviceSignal[data-state=midnight] strong { font-size:clamp(54px,13vmin,140px); }
+#serviceSignal[data-state=call] {
+  background: linear-gradient(90deg, transparent, #092421ef 15%, #092421ef 85%, transparent);
+  border-image: linear-gradient(90deg, transparent, var(--gold), transparent) 1;
+  color: var(--gold);
+  padding-inline: 9vmin;
+}
+#serviceSignal[data-state=call] strong {
+  font: 400 clamp(18px, 5vmin, 46px)/1.2 var(--display);
+  text-transform: uppercase;
+}
+#serviceSignal[data-state=countdown] {
+  top: 41%;
+  transform: translate(-50%, -50%);
+  color: #ffdd87b8;
+  text-shadow: 0 3px 6px #52150077;
+  background: none;
+  border: none;
+  padding: 0;
+}
+#serviceSignal[data-state=countdown] strong {
+  font: 400 clamp(78px, 24vmin, 200px)/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+#serviceSignal small:empty { display: none; }
+.clock time.urgent { color: #ff796e; font-size: 1.8em; }
+#countIn {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1vh;
+  background: radial-gradient(ellipse, #071f22c7, #04191d60);
+  border: 0;
+  border-radius: 0;
+  color: var(--cream);
+  box-shadow: none;
+  text-shadow: 0 3px 12px #0f201f;
+}
+#countIn[hidden], body.closing #hud, body.closing #pause,
+body.afterparty :is(#pocket, #tickets, #chain, #run, #darePace) { display: none; }
+body.afterparty #backInside { top: max(8px, env(safe-area-inset-top)); }
+body:has(#countIn:not([hidden])) #hud { visibility: hidden; }
+#countIn time { font: 700 clamp(42px, 13vmin, 105px)/1 jost, sans-serif; }
+#countIn strong { font: 400 clamp(60px, 22vmin, 185px)/1.15 var(--display); color: var(--gold); }
 body.inMirror #world { transform:scaleX(-1); }
 body.inMirror #hud > :not(#mirrorTools) { display:none; }
 body.inMirror #hud::before { content:''; position:absolute; inset:clamp(10px,4vmin,38px); border:3px double #caac74; border-radius:30% 30% 8px 8px / 10% 10% 8px 8px; box-shadow:0 0 0 8vmax #14222285,inset 0 0 35px #0f292355; pointer-events:none; }
 #mirrorTools button:disabled { opacity:.48; }
-@media (max-height:490px) { #serviceSignal:not([data-state=midnight]) { top:max(19%, calc(var(--ticket-bottom, 0px) + 6px)); } }
+@media (max-height:490px) { #serviceSignal[data-state=call] { top:max(19%, calc(var(--ticket-bottom, 0px) + 6px)); } }
 @media (max-width:380px) { #mirrorTools button { font-size:14px; padding-inline:6px; } }

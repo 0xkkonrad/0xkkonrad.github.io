@@ -1,3 +1,4 @@
+import { stepParty } from './afterparty.mjs'
 import {
   aisleClear,
   floorMark,
@@ -218,6 +219,7 @@ export class Night {
   }
   get lessonAction() { return lessonAction(this) }
   get taps() {
+    if (this.afterparty) return []
     if (this.lesson) return [recipes.light]
     if (this.preset) return this.preset.taps
     const experience = Math.max(this.served, Math.floor(this.t / 21))
@@ -303,7 +305,7 @@ export class Night {
       this.lastRepeat = this.t
       this.say(g, 'To samo, fuksie!', 3.25)
     } else if (soberOnly) {
-      this.say(g, 'Fuksie, jeszcze jedno ' + recipes[requested].label.toLowerCase() + ' piwo, proszę… Czk!', 3.25)
+      this.say(g, 'Jeszcze ' + recipes[requested].label.toLowerCase() + ' piwo… Czk!', 3.25)
     } else this.say(g, requestLine(g, kind, this.spawned === 0 && g.id === 2 && kind === 'light'), 3.25)
     this.effect('stuk', 0.43, g)
   }
@@ -323,7 +325,7 @@ export class Night {
     }
   }
   closingTime() {
-    if (this.phase !== 'play') return
+    if (this.phase !== 'play' || this.afterparty) return
     const shift = shiftAt(this.elapsed)
     if (shift > this.shift) {
       this.shift = shift
@@ -333,7 +335,6 @@ export class Night {
     if (this.elapsed >= duration && !this.midnight) {
       this.midnight = true
       this.cheerUntil = this.t + 1.55
-      this.effect('midnightBell', 1)
       this.phase = 'finished'
       this.lastClock = '00:00'
       // The short scenarios have their own awards. Whole-evening badges take five minutes.
@@ -435,7 +436,7 @@ export class Night {
         o.knock = this.t + 1.9
       } else if (urgency > 0.45 && o.level < 1) {
         o.level = 1
-        this.say(g, o.repeat ? recipes[o.kind].label + ', fuksie. Tak jak poprzednio!' : remind(g, 1), 3)
+        this.say(g, o.repeat ? recipes[o.kind].label + ', jak ostatnio!' : remind(g, 1), 3)
       } else if (!busy && o.level === 2 && this.t > o.knock) {
         this.effect('stuk', 0.8, g)
         o.knock = this.t + 2.35
@@ -539,7 +540,7 @@ export class Night {
       forgetStreak(this)
       this.say(g, 'Chyba się na chwilę… zdrzemnę…', 2.4)
       this.director.recover(this, 5, 'Rozbity kufel')
-      this.note('Trzeba było podać zerówkę', 2.8, 2)
+      this.note('Tylko 0,0%!', 2.8, 2)
       return true
     }
     if (!o || ingredient(o) !== m.kind || m.water) {
@@ -554,7 +555,7 @@ export class Night {
       return false
     }
     if (m.fill < 0.66 || m.foam > 0.19) {
-      this.say(g, m.foam > 0.19 ? 'Poczekaj, aż piana opadnie!' : 'A gdzie druga połowa?', 2)
+      this.say(g, m.foam > 0.19 ? 'Jeszcze piana!' : 'A gdzie druga połowa?', 2)
       return false
     }
     const quick = g.order.level === 0
@@ -636,7 +637,7 @@ export class Night {
     if (foamBonus) this.medals.add('Piana na życzenie')
     if (this.streak >= 8) this.medals.add('Suum cuique')
     const praise = o.head === 'tall' ? 'Piana jak marzenie!' : 'Ani śladu piany! Dziękuję!'
-    this.say(g, o.soberOnly ? 'Dziękuję za zerówkę, fuksie!' : foamBonus ? praise : cheers(g, g.kind, perfect), 1.85)
+    this.say(g, o.soberOnly ? 'Dzięki za zerówkę!' : foamBonus ? praise : cheers(g, g.kind, perfect), 1.85)
     this.note(
       '+' +
         points +
@@ -686,7 +687,7 @@ export class Night {
     if (engraved) this.personalMug = mark
     if (kind) mark.kind = kind
     this.shards.push(mark)
-    this.note('Zamieć szkło · +1 kufel', 2.1, 2)
+    this.note('Stłuczony kufel!', 2.1, 2)
     this.effect('crash', 1, pos)
   }
   clearFloor(mark) {
@@ -810,7 +811,7 @@ export class Night {
     const beer = this.hands[hand]
     if (shot.error > shot.width && ingredient(g.order) === beer.kind) {
       if (this.lesson) {
-        this.note('Za mocno! Spróbuj jeszcze raz.', 1.15)
+        this.note('Za mocno!', 1.15)
         return
       }
       this.spilled += beer.fill * 0.5
@@ -837,6 +838,13 @@ export class Night {
       return
     }
     const { type, obj: g } = aim
+    if (type === 'snow' && this.snowball && g.present && !acrossWall(this.p, g) && distance(this.p, g) <= 6) {
+      this.snowball = false
+      this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
+      this.gestures[0] = { kind: 'throw', at: this.t }
+      this.snowShot = { guest: g, at: this.t, x: this.p.x, z: this.p.z, duration: .32 + .065 * distance(this.p, g) }
+      return
+    }
     if (useHousehold(this, type)) return
     if (type === 'toast') {
       if (this.toastTarget === g) this.recovery = { ...aim, at: this.t, total: 0.42 }
@@ -885,11 +893,11 @@ export class Night {
     if (type === 'person') {
       if (m) {
         if (this.story?.g === g) {
-          this.say(g, 'Nie przerywaj! Jeszcze nie skończyłem.', 2)
+          this.say(g, 'Nie przerywaj!', 2)
           return
         }
         if (m.fill < 0.66 || m.foam > 0.19) {
-          this.note(m.fill < 0.66 ? 'Dolej do zielonego pola!' : 'Poczekaj, aż piana opadnie!', 1.35)
+          this.note(m.fill < 0.66 ? 'Dolej!' : 'Jeszcze piana!', 1.35)
           return
         }
         this.charge = { ...aim, hand: i, at: this.t, timing: beginTiming(this) }
@@ -937,7 +945,7 @@ export class Night {
     const m = this.hands[i]
     if (!m || this.phase !== 'play' || this.eks || this.pouring >= 0) return
     if ((kind === 'throw' || kind === 'drink') && m.fill > 0 && !this.freeReturns) {
-      this.note('Najpierw oddaj puste kufle.', 1.3)
+      this.note('Do zlewu', 1.3)
       return
     }
     this.release()
@@ -974,6 +982,23 @@ export class Night {
     }
     if (this.phase !== 'play') return
     this.t = dt === 1 / 90 ? (Math.round(this.t * 90) + 1) / 90 : this.t + dt
+    if (this.snowShot) {
+      const { at, duration, guest } = this.snowShot
+      if (this.t >= at + duration && !this.snowShot.hit) {
+        this.snowShot.hit = true
+        guest.snowHitAt = this.t
+        this.say(guest, ['Brrr!', 'Śnieg za kołnierzem!', 'Rozejm!', 'Oddam w maju!'][guest.id % 4], 1.65)
+        this.effect('chuckle', .9, guest)
+      }
+      if (this.t >= at + duration + .42) this.snowShot = null
+    }
+    if (this.afterparty) {
+      if (this.notice?.until <= this.t) this.notice = null
+      tickHousehold(this, dt, input)
+      walk(this, input, dt)
+      stepParty(this, dt)
+      return
+    }
     if (this.elapsed >= duration) {
       this.t = duration - this.unscaled
       this.closingTime()
@@ -1063,7 +1088,7 @@ export class Night {
         } else if (rest.type === 'sofa') {
           lowerDrink(this)
           this.rested = true
-          this.note('Po drzemce · −1 kufel', 2)
+          this.note('−1 kufel', 2)
         } else {
           this.steady = this.t + 21
           this.note('Pewna ręka · 21 s', 2)

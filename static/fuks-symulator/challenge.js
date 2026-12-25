@@ -361,13 +361,16 @@ export const challenge = {
     btn.onclick = () => shareDare(card, getFile)
     container.append(btn)
   },
+  badges() {
+    badges(false)
+  },
   ending(container, n) {
-    if (!n.challenge && (n.unlockedPresets || n.preset || n.newBadges.length)) {
+    if (!n.challenge && (n.unlockedPresets || n.preset)) {
       container.hidden = false
       const button = document.createElement('button')
       container.replaceChildren(button)
-      button.textContent = n.unlockedPresets ? 'Odblokowano 5 wyzwań ›' : n.preset ? 'Wyzwania ›' : 'Odznaki +' + n.newBadges.length
-      button.onclick = n.unlockedPresets || n.preset ? menuDialog : () => badges(false)
+      button.textContent = n.unlockedPresets ? 'Odblokowano 5 wyzwań ›' : 'Wyzwania ›'
+      button.onclick = menuDialog
       return
     }
     container.hidden = !n.challenge

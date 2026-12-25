@@ -48,13 +48,12 @@ export function useKettle(n, tap) {
     if (alreadyMade + brewing.length >= orders) { n.note('Herbata już gotowa', 1.4); return }
     Object.assign(k, { phase: 'heating', errand: false, readyAt: n.t + heatSeconds, boilAt: n.t + heatSeconds + boilSeconds, served: n.served })
     n.effect('setdown', .85, tap)
-    n.note('Woda się grzeje', 1.5)
   } else if (k.phase === 'heating') {
     n.note(potHint(n, k), 1)
   } else {
     k.phase = 'steeped'
     if (n.hands.some(Boolean) || !n.clean || (!n.personalMug && n.clean === 1 && n.waiting.some((g) => g.order.engraved))) {
-      n.note(n.hands.some(Boolean) ? 'Czajnik wyłączony · zwolnij ręce' : 'Przynieś czysty kufel', 1.6)
+      n.note(n.hands.some(Boolean) ? 'Zajęte ręce' : 'Brak kufli', 1.6)
       return
     }
     n.clean--
@@ -77,6 +76,6 @@ export function tickKettle(n, tap) {
   if (k.phase === 'ready' && n.t >= k.boilAt) {
     Object.assign(k, { phase: 'dirty', errand: false })
     n.effect('splash', 1, tap)
-    n.note('Wykipiało! Wyczyść kuchenkę', 3, 2)
+    n.note('Wykipiało!', 3, 2)
   }
 }

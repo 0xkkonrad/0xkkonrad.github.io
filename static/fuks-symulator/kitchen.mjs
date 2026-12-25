@@ -14,6 +14,14 @@ export function pourHand(n, kind) {
     i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
   return i < 0 ? n.hands.indexOf(null) : i
 }
+export function stockHint(n) {
+  if (n.dirty) return 'Do zlewu'
+  if (n.empties.length) return 'Zbierz kufle'
+  if (n.shards.length) return 'Zamieć szkło'
+  if (n.loose.length) return n.loose.length > 1 ? 'Podnieś kufle' : 'Podnieś kufel'
+  return n.reserveUsed ? 'Brak kufli' : 'Kredens · +2 kufle'
+}
+
 export function fullHandsHint(n) {
   if (unwantedHands(n).length) return 'Zbędny napój → zlew'
   const partial = n.hands.find((m) => m && m.fill < 0.66)
@@ -53,20 +61,7 @@ export function startTap(n, tap) {
       return
     }
     if (!n.clean) {
-      n.note(
-        n.dirty
-          ? 'Umyj kufle przy zlewie.'
-          : n.empties.length
-            ? 'Zbierz puste kufle ze stołów.'
-            : n.shards.length
-              ? 'Pozamiataj szkło.'
-              : n.loose.length > 1
-                ? 'Podnieś odstawione kufle.'
-                : n.loose.length
-                  ? 'Podnieś odstawiony kufel.'
-                  : n.reserveUsed ? 'Poczekaj na puste kufle.' : 'Kredens po lewej · +2 kufle',
-        1.55,
-      )
+      n.note(stockHint(n), 1.55)
       return
     }
     if (kind === 'zero' && n.prepared !== kind) {
@@ -177,7 +172,7 @@ function commitPour(n, shot, corrected) {
     n.chain()
     n.effect('perfect')
   }
-  if (!syrup && syrupStep(n)?.hand === i) n.note('Dolej sok · różowy kran', 1.65)
+  if (!syrup && syrupStep(n)?.hand === i) n.note('Dolej sok', 1.65)
   else if (m.head) n.note('★ ' + foamNames[m.head] + '!', 1.2)
   else if (!n.lesson && (corrected || syrup)) n.note('✓ ' + recipes[m.kind].label, 1)
   n.effect('toast', 0.32)
@@ -192,7 +187,6 @@ export function filling(n, dt) {
       n.prep = null
       n.prepared = kind
       n.effect(kind === 'zero' ? 'cap' : 'toast', kind === 'zero' ? 1 : 0.45)
-      n.note('Butelka otwarta', 1.3)
     }
   }
   if (n.pouring < 0) return

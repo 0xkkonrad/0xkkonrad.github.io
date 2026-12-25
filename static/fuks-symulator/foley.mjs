@@ -22,7 +22,6 @@ const cues = {
   tap: [0.36, 0.15, 0.23],
   urgent: [0.41, 1.15, 0.27],
   serviceBell: [1.35, 1, 0.39],
-  midnightBell: [2.4, 2, 0.49],
   expired: [0.52, 0.54, 0.31],
   fall: [0.83, 0.72, 0.39],
   page: [0.31, 0.09, 0.19],
@@ -155,16 +154,12 @@ function render(ctx, key, duration) {
       break
     }
     case 'serviceBell':
-    case 'midnightBell': {
-      const midnight = key === 'midnightBell'
-      const hz = midnight ? 192 : 492
-      for (const at of midnight ? [0, 0.72] : [0, 0.23]) {
-        ring(at, hz, midnight ? 1.65 : 0.85, 0.56)
-        ring(at, hz * 2.42, 0.68, 0.27)
-        ring(at, hz * 3.73, 0.44, 0.13)
+      for (const at of [0, 0.23]) {
+        ring(at, 492, 0.85, 0.56)
+        ring(at, 492 * 2.42, 0.68, 0.27)
+        ring(at, 492 * 3.73, 0.44, 0.13)
       }
       break
-    }
     case 'whistle':
       rub(0, .82, 1100, 6500, .32)
       for (let i = 0, phase = 0; i < out.length; i++) {

@@ -518,7 +518,7 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   #home .startOptions #play { font-size: clamp(15px, 6cqw, 26px); }
   #home #tutorial { font-size: clamp(12px, 5cqw, 21px); }
 }
-.practice :is(#pocket, #chain, #centreHint, #run, .ticket > b) { display: none; }
+.practice :is(#pocket, #chain, #run, .ticket > b) { display: none; }
 #skipLesson {
   position: absolute;
   top: max(4px, env(safe-area-inset-top));

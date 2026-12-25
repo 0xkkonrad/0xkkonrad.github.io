@@ -10,7 +10,7 @@ const slope = Math.atan(-ground(1))
 const lit = new T.MeshBasicMaterial({ vertexColors: true })
 const circle = (a, r, h) => [Math.sin(a) * r, h, Math.cos(a) * r]
 
-function promenade(scene, matte) {
+function promenade(scene, matte, winter) {
   const bed = group(scene)
   const glow = group(scene)
   // Use one gravel colour where the strips meet on the incline.
@@ -25,11 +25,12 @@ function promenade(scene, matte) {
         const z = p.z + d.x * r
         return [p.x - d.z * r, ground(z) + 0.01, z]
       })
-      if (previous) panel(bed, 0xc3ac8b, previous[0], line[0], line[1], previous[1])
+      if (previous) panel(bed, winter ? 0xb5c9e2 : 0xc3ac8b, previous[0], line[0], line[1], previous[1])
       for (let j = 0; j < 3; j++) {
         const r = Math.sin(i * 426 + j * 7) * radius * 0.95
         const z = p.z + d.x * r
-        ball(bed, j % 2 ? 0xb49b77 : 0xd7bf9c, p.x - d.z * r, ground(z) + 0.014, z, 0.038, 0.014, 0.031)
+        const stone = winter ? 0xf2f9ff : j % 2 ? 0xb49b77 : 0xd7bf9c
+        ball(bed, stone, p.x - d.z * r, ground(z) + 0.014, z, 0.038, 0.014, 0.031)
       }
       previous = line
     }
@@ -49,6 +50,11 @@ function promenade(scene, matte) {
     for (const y of [0.08, h - 0.15, h + 0.38]) cyl(post, bronze, 0, y, 0, 0.16, 0.22, 0.15, 8)
     cyl(post, bronze, 0, h + 0.52, 0, 0.04, 0.24, 0.15, 8)
     ball(post, gold, 0, h + 0.64, 0, 0.047)
+    if (winter) {
+      ball(post, 0xe9f3ff, 0, h + 0.56, 0, 0.26, 0.134, 0.26)
+      for (let i = 0; i < 7; i++)
+        ball(post, i === 3 ? 0xc52330 : 0x126340, ...circle(i * turn / 7, 0.11, h - 0.35), 0.105)
+    }
     cyl(glow, 0xffdc92, x, ground(z) + h + 0.13, z, 0.17, 0.12, 0.43, 8)
     for (const s of sides) for (const t of sides)
       rod(post, bronze, [s * 0.085, h - 0.09, t * 0.085], [s * 0.117, h + 0.36, t * 0.117], 0.018)
@@ -64,10 +70,16 @@ function promenade(scene, matte) {
       cyl(bed, 0x4c3a2f, x, ground(z) + 0.47, z, 0.11, 0.13, 1.09)
       ball(bed, 0x21493d, x, ground(z) + h * 0.58, z, 0.85, h * 0.52, 0.86)
       ball(bed, 0x386049, x, ground(z) + h * 0.88, z, 0.63, h * 0.51, 0.67)
+      if (winter) ball(bed, 0xe2edff, x, ground(z) + h * 1.16, z, 0.67, h * 0.33, 0.68)
     }
     const row = (x, z, i) => {
       const h = ground(z)
       ball(bed, i % 2 ? 0x2d5941 : 0x346245, x, h + 0.23, z, 0.6, 0.58, 0.59)
+      if (winter) {
+        ball(bed, 0xf5f8ff, x, h + 0.64, z, 0.592, 0.36, 0.59)
+        if (i % 3 === 1) ball(bed, 0xea223d, x, h + 0.49, z + 0.54, 0.081)
+        return
+      }
       for (let j = 0; j < 6; j++) {
         const a = i * 6.43 + j * 2.39
         const u = x + Math.sin(a) * 0.33, v = z + Math.cos(a) * 0.33
@@ -89,6 +101,10 @@ function promenade(scene, matte) {
       const z = -22.05 + i * 0.427
       const y = ground(z)
       ball(bed, 0x2b5740, x, y + 0.14, z, 0.62, 0.33, 0.58)
+      if (winter) {
+        ball(bed, 0xe6f1ff, x, y + 0.38, z, 0.63, 0.24, 0.61)
+        continue
+      }
       for (let j = 0; j < 5; j++) {
         const a = i + j * 2.4
         ball(bed, j % 3 ? 0xb69ce6 : 0xe7d2fa, x + Math.sin(a) * 0.3, y + 0.41, z + Math.cos(a) * 0.31, 0.089, 0.25, 0.092)
@@ -106,7 +122,7 @@ function promenade(scene, matte) {
 
 // Two mirrored lily bowls and a larger, two-tier fountain. Each line of
 // water is a ballistic arc with droplets falling at different phases.
-function waterworks(scene, matte) {
+function waterworks(scene, matte, winter) {
   const bases = group(scene)
   const arcs = group(scene)
   const jets = []
@@ -131,6 +147,7 @@ function waterworks(scene, matte) {
         const a = (turn * i) / 20
         const rim = box(base, i % 2 ? 0xe7be96 : 0xdab792, ...circle(a, r - 0.066, y + 0.061), r * 0.305, 0.106, 0.17)
         rim.rotation.y = a
+        if (winter) box(base, 0xe1f2ff, ...circle(a, r - 0.066, y + 0.143), r * 0.31, 0.08, 0.21).rotation.y = a
       }
     }
     bowl(0.52, 2.33)
@@ -217,7 +234,7 @@ function waterworks(scene, matte) {
   }
 }
 
-function pavilion(scene, matte) {
+function pavilion(scene, matte, winter) {
   const frame = group(scene, bell.x, ground(bell.z), bell.z)
   const roof = group(frame)
   const sections = []
@@ -242,8 +259,8 @@ function pavilion(scene, matte) {
     rod(roof, bronze, circle(a, radius, 3.05), circle(a + facet, radius, 3.05), 0.107)
     const rim = circle(a, 3.55, 3.11), end = circle(a + facet, 3.55, 3.11)
     const rib = circle(a, 1.7, 3.74), next = circle(a + facet, 1.7, 3.74)
-    panel(roof, i % 2 ? 0x26605a : 0x204e50, rim, end, next, rib)
-    panel(roof, 0x31645b, rib, next, [0, 5.41, 0])
+    panel(roof, winter ? 0xebf5ff : i % 2 ? 0x26605a : 0x204e50, rim, end, next, rib)
+    panel(roof, winter ? 0xbecde9 : 0x31645b, rib, next, [0, 5.41, 0])
     rod(roof, gold, rim, end, 0.035)
     rod(roof, gold, rim, rib, 0.036)
     rod(roof, gold, rib, [0, 5.41, 0], 0.036)
@@ -330,11 +347,11 @@ function monument(scene, matte) {
   }
 }
 
-export function court(scene, matte) {
+export function court(scene, matte, winter) {
   const watch = monument(scene, matte)
-  promenade(scene, matte)
-  const spray = waterworks(scene, matte)
-  const chimes = pavilion(scene, matte)
+  promenade(scene, matte, winter)
+  const spray = waterworks(scene, matte, winter)
+  const chimes = pavilion(scene, matte, winter)
   return (time, walk, lens) => {
     watch(walk, lens)
     spray(time, walk)
