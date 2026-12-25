@@ -568,8 +568,11 @@ function walkGarden(dt) {
   const { p, goal } = garden
   if (goal) {
     const gap = distance(p, goal)
-    if (gap < (goal.reach || 0.13)) garden.goal = goal.next || null
-    else {
+    if (gap < (goal.reach || 0.13)) {
+      // Only intermediate waypoints link to another step. A moving target
+      // ends the route even while its interaction is unavailable.
+      garden.goal = goal.reach ? null : goal.next ?? null
+    } else {
       const step = Math.max(gap, dt * 4.2)
       input.x = (goal.x - p.x) / step
       input.forward = (p.z - goal.z) / step

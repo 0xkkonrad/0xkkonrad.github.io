@@ -80,7 +80,7 @@ export function foxModel(scene) {
 const loop = [[3.2, -13.25], [4.85, -17.5], [3.6, -21.5], [-3.6, -21.5], [-4.85, -17.5], [-3.2, -13.25], [0, -11.9]]
 export function meetFox(walk, night) {
   walk.borrowedTail = !!night.borrowedTail
-  walk.fox = { x: loop[0][0], z: loop[0][1], y: 0.48, reach: 1.42, next: 1, yaw: -1.9, chase: 0 }
+  walk.fox = { x: loop[0][0], z: loop[0][1], y: 0.48, reach: 1.42, patrolIndex: 1, yaw: -1.9, chase: 0 }
 }
 
 export function visitFox(walk, night) {
@@ -112,13 +112,13 @@ export function chaseFox(walk, dt) {
   let yaw = Math.atan2(p.x - f.x, p.z - f.z)
   if (f.running) {
     f.chase += dt
-    const [x, z] = loop[f.next]
+    const [x, z] = loop[f.patrolIndex]
     yaw = Math.atan2(x - f.x, z - f.z)
     const gapToTurn = Math.hypot(x - f.x, z - f.z)
     const step = Math.min(gapToTurn, dt * (f.chase < 2.4 ? 4.55 : 2.8))
     f.x += step * Math.sin(yaw)
     f.z += step * Math.cos(yaw)
-    if (gapToTurn <= step) f.next = (f.next + 1) % loop.length
+    if (gapToTurn <= step) f.patrolIndex = (f.patrolIndex + 1) % loop.length
   }
   f.yaw += angle(yaw - f.yaw) * Math.min(1, dt * 13)
 }
