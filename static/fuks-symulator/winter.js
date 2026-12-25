@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js'
-import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, welecja, gold } from './models.js'
+import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, dekiel, gold } from './models.js'
 import { ground, snowdrift, snowmen } from './garden.mjs'
 import { smooth } from './motion.mjs'
 import { shade } from './hall.js'
@@ -96,10 +96,8 @@ function snowman(scene, matte, obj, index) {
   for (const k of sides) ball(head, coal, k * 0.14, 0.078, 0.308, 0.048)
   for (let j = -2; j <= 2; j++) ball(head, coal, j * 0.065, j*j*0.015 - 0.138, 0.314, 0.024)
   bake(head).material = matte
-  const hat = group(head, 0, 0.247, 0)
-  cyl(hat, index ? red : holly, 0, 0.145, 0, 0.38, 0.312, 0.183, 20)
-  ball(hat, coal, 0, 0.027, 0.285, 0.285, 0.04, 0.158)
-  for (let j = 0; j < 3; j++) cyl(hat, welecja[j], 0, 0.081 - j * 0.034, 0, 0.34, 0.34, 0.035, 20)
+  const hat = dekiel(head, 'fuks', 0, 0.247, 0)
+  hat.scale.setScalar(1.4)
   bake(hat).material = matte
   const robin = group(head, 0, 0.37, 0)
   ball(robin, 0x734333, 0, 0.11, 0, 0.17, 0.155, 0.182)
