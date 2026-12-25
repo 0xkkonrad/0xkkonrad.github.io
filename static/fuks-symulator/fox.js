@@ -1,6 +1,7 @@
 import { group, ball, rod, cyl, bake, sides } from './models.js'
 import { ground } from './garden.mjs'
 import { distance, angle } from './map.mjs'
+import { smooth } from './motion.mjs'
 
 const ginger = 0xe2591d, russet = 0xac351a, cream = 0xffefd0, black = 0x281a22
 
@@ -14,7 +15,7 @@ export function brushTail(parent, x, y, z) {
   return tail
 }
 
-export function foxModel(scene) {
+export function foxModel(scene, reduced) {
   const root = group(scene)
   const torso = group(root)
   ball(torso, ginger, 0, 0.39, 0, 0.206, 0.215, 0.46, true)
@@ -45,33 +46,35 @@ export function foxModel(scene) {
     legs.push({ leg, phase: s * end })
   }
   const tail = brushTail(torso, 0, 0.41, -0.31)
+  const point = head.position.clone()
   return (walk, camera, lens) => {
     const f = walk.fox
     root.visible = !!f
     if (!f) return
     const t = walk.t + (lens ? walk.finder.time : 0)
-    const stride = f.running && !lens ? Math.sin(t * 19) : 0
-    root.position.set(f.x, ground(f.z), f.z)
-    root.rotation.set(0, f.yaw, 0)
+    // On alternate tripod visits the fox trots up beside the front steps.
+    // His pose belongs to the garden, so a pan can leave him out of frame.
+    const cameo = lens && walk.peek && lens.z > 0.82
+    const pose = cameo && !reduced ? smooth((walk.finder.time - .35) / 1.45) : 1
+    const running = lens ? pose > 0 && pose < 1 : f.running
+    const stride = running ? Math.sin(t * 19) : 0
+    if (cameo) {
+      root.position.set(5.85 - 3.5 * pose, ground(2.24), 2.24)
+      root.rotation.set(0, -1.57 + 1.68 * smooth((pose - .77) / .23), 0)
+    } else {
+      root.position.set(f.x, ground(f.z), f.z)
+      root.rotation.set(0, f.yaw, 0)
+    }
     torso.position.y = 0.078 * stride ** 2 + 0.013 * Math.sin(t * 4)
     for (const { leg, phase } of legs) leg.rotation.x = phase * stride * 0.72
     tail.visible = !walk.borrowedTail
     tail.rotation.set(0.25 + 0.09 * Math.cos(t * 5), Math.sin(t * 4) * 0.52, 0)
     head.rotation.set(0.05 * Math.cos(5 * t), 0.13 * Math.sin(2 * t), 0.17 * Math.sin(3 * t))
     if (lens) {
-      // Peek over the lower corner on alternate visits, even in portrait.
-      const peek = walk.peek && Math.sin(walk.finder.time * 1.65 - 0.6)
       const info = walk.finder.info
-      info.photobomb = peek > 0
-      if (info.photobomb) {
-        const h = Math.tan(camera.fov * Math.PI / 360)
-        root.quaternion.copy(camera.quaternion)
-        root.position.set(0.52 * camera.aspect, -1.5 + 0.87 * peek, -1)
-          .multiplyScalar(0.55).setZ(-0.55 / h).sub(head.position)
-          .applyQuaternion(camera.quaternion).add(camera.position)
-      }
-      const point = head.getWorldPosition(head.position.clone()).project(camera)
-      info.fox = (info.photobomb || lens.z < -8.18) && Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1
+      head.getWorldPosition(point).project(camera)
+      info.fox = (cameo || lens.z < -8.18) && Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1
+      info.photobomb = !!cameo && info.fox
     }
   }
 }

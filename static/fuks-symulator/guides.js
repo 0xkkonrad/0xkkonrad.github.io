@@ -138,7 +138,8 @@ export function guides(scene, reduced) {
     const waiting = n.waiting
     const loaded = n.hands.some(Boolean) && waiting.some((g) => drinkHand(n.hands, g.order, true) >= 0)
     const toKitchen = n.lesson ? n.lessonAction === 'tap' || n.lesson.step === 'follow' : !loaded && waiting.length
-    if (toKitchen && p.z < 7.6 && p.z > -6.7) {
+    const showArrows = n.floorArrows && (n.lesson || !n.served)
+    if (showArrows && toKitchen && p.z < 7.6 && p.z > -6.7) {
       let lane = n.block ? -Math.sign(n.block.x) : p.x < 0 ? -1 : 1
       if (!n.block && !aisleClear(n, 2 * lane) && aisleClear(n, -2 * lane)) lane *= -1
       // The first aisle leads into the double doors. Later trips only
@@ -149,7 +150,7 @@ export function guides(scene, reduced) {
         const x = lane * (1.94 - 1.6 * clamp((z - 3.75) / 2.95))
         mark(arrows, x, 0.04, z, z > 3.75 && z < 6.56 ? -lane * 0.48 : 0, 0.74 + 0.16 * Math.cos(z * 4.18 - t * 6))
       }
-    } else if (loaded && p.z > 6.36 && n.lesson?.step !== 'handoff') {
+    } else if (showArrows && loaded && p.z > 6.36 && n.lesson?.step !== 'handoff') {
       for (const s of n.block ? [-Math.sign(n.block.x)] : [-1, 1]) {
         if (!n.block && !aisleClear(n, 2 * s) && aisleClear(n, -2 * s)) continue
         for (let i = 0; i < 3; i++)

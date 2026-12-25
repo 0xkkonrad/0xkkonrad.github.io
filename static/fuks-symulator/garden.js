@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, cyl, gold, welecja, rod, panel, ball, bake, screenPass } from './models.js'
 import { plateCamera, shade } from './hall.js'
 import { house, fence } from './dom-welecki.js'
-import { bell, bench, tripod, trees, ground, path, cameraDistance } from './garden.mjs'
+import { bell, bench, tripod, trees, ground, footHeight, path, cameraDistance } from './garden.mjs'
 import { court } from './garden-court.js'
 import { christmas } from './winter.js'
 import { motion, smooth } from './motion.mjs'
@@ -388,7 +388,7 @@ export function gardenScene(stein, reduced) {
   apparatus.rotation.y = PI + 0.27
   bake(rig).material = matte
   const hero = fuks(scene, stein)
-  const fox = foxModel(scene)
+  const fox = foxModel(scene, reduced)
   const animate = motion()
   let wind = 0
   function frame(dt, walk, camera, lens) {
@@ -409,7 +409,8 @@ export function gardenScene(stein, reduced) {
     } else {
       const m = animate(dt, walk, reduced)
       hero.animate(walk, m, dt)
-      hero.root.position.y = ground(p.z)
+      const height = footHeight(walk)
+      hero.root.position.y = height
       hero.root.position.z += m.rest * 0.56
       const narrow = clamp((1.2 - camera.aspect) * 1.42)
       const vista = walk.arrival ? smooth((p.z - 4.5) / 5.4) : smooth((p.z - 6) / 9)
@@ -417,9 +418,9 @@ export function gardenScene(stein, reduced) {
       const approach = smooth((-p.z - 8.1) / 4.7) * smooth((p.z + 20) / 5.6)
       const offset = cameraDistance(p, 5.45 + 1.5 * narrow)
       const z = p.z + Math.cos(p.orbit) * offset
-      camera.position.set(p.x + Math.sin(p.orbit) * offset - 0.51 * m.rest, ground(p.z) + 5.14 - 2.85 * panorama - 1.27 * approach, z)
+      camera.position.set(p.x + Math.sin(p.orbit) * offset - 0.51 * m.rest, height + 5.14 - 2.85 * panorama - 1.27 * approach, z)
       const lead = Math.max(0, 1.75 - offset)
-      camera.lookAt(p.x - Math.sin(p.orbit) * lead, ground(p.z) + 0.72 + (walk.arrival ? 2.11 : 1.8) * panorama + 1.04 * approach, p.z - Math.cos(p.orbit) * lead)
+      camera.lookAt(p.x - Math.sin(p.orbit) * lead, height + 0.72 + (walk.arrival ? 2.11 : 1.8) * panorama + 1.04 * approach, p.z - Math.cos(p.orbit) * lead)
       camera.fov = 52 + 11 * narrow + 9 * approach + (walk.arrival ? 10 * panorama : 0)
     }
     camera.updateProjectionMatrix()

@@ -31,6 +31,9 @@ export const trees = [
   [10.4, -26.3, 1.23],
 ]
 export const ground = (z) => -0.067 * z
+const firstStep = 2.47
+// The eight treads rise 19.5 cm for every 19.4 cm toward the house.
+export const footHeight = ({ p, onSteps }) => onSteps ? Math.max(ground(p.z), 2.2 - p.z) : ground(p.z)
 export const path = (z) => (z < 3 || z > 15 ? 0 : 4.1 * Math.sin((Math.PI * (z - 3)) / 12))
 
 const obstacles = [
@@ -55,7 +58,7 @@ export function gardenBounds(p, winter = p.winter) {
     if (side < Math.min(p.z + 8.18, 0.82 - p.z)) p.x = Math.sign(p.x) * 7.08
     else p.z = p.z < -3.68 ? -8.18 : 0.82
   }
-  if (Math.abs(p.x) < 1.9 && p.z >= 0.82 && p.z < 2.47) p.z = 2.47
+  if (Math.abs(p.x) < 1.9 && p.z >= 0.82 && p.z < firstStep) p.z = firstStep
   for (const [x, z, radius] of winter ? winterObstacles : obstacles) {
     if (p.zoom && x === tripod.x) continue
     if (Math.abs(p.x - x) > radius || Math.abs(p.z - z) > radius) continue
@@ -220,7 +223,16 @@ export function stepGarden(walk, n, dt, input) {
       oz = p.z
     p.x += x * scale * h
     p.z += z * scale * h
-    gardenBounds(p)
+    // Enter between the handrails from the path. Backing down lets the
+    // player keep exploring, and walking past the stairs never starts play.
+    if (walk.arrival && (walk.onSteps || (oz >= firstStep && p.z < firstStep && Math.abs(p.x) < 1.16))) {
+      p.x = clamp(p.x, -1.16, 1.16)
+      walk.onSteps = p.z < firstStep
+      if (p.z <= 1.05) {
+        walk.entered = true
+        return
+      }
+    } else gardenBounds(p)
     p.vx = (p.x - ox) / h
     p.vz = (p.z - oz) / h
     p.speed = Math.hypot(p.vx, p.vz)

@@ -520,6 +520,7 @@ function play(dare, tutorialMode) {
   // Menu click handlers can pass a DOM event.
   if (!Number.isInteger(dare?.seed)) dare = undefined
   const arrival = !hasArrived && mode === 'menu' && !dare && !tutorialMode
+  const practiced = night?.lesson && night.served > 0
   accumulated = 0
   replyCard = null
   recentre = false
@@ -530,6 +531,7 @@ function play(dare, tutorialMode) {
   choirUntil = 0
   night = new Night(fx, dare?.seed)
   if (tutorialMode === 'lesson') startLesson(night)
+  night.floorArrows = !!night.lesson || (!hasArrived && !best && !dare && !practiced)
   night.coaching = tutorialMode === 'coach'
   challenge.start(night, dare)
   shownSecond = -1
@@ -538,7 +540,15 @@ function play(dare, tutorialMode) {
   show('play')
   hud()
   if (arrival) goOutside(true)
-  else lineUp(night)
+  else {
+    if (!dare && !tutorialMode) rememberArrival()
+    lineUp(night)
+  }
+}
+function rememberArrival() {
+  if (hasArrived) return
+  hasArrived = true
+  remember('arrived', true)
 }
 function aimCamera() {
   resetInput()
@@ -570,8 +580,7 @@ function goInside() {
   document.body.classList.remove('inGarden', 'arriving')
   $('arrivalCall').hidden = true
   if (arrival) {
-    hasArrived = true
-    remember('arrived', true)
+    rememberArrival()
     lineUp(night)
   }
   lastFrame = performance.now()
@@ -621,6 +630,7 @@ function walkGarden(dt) {
     }
   }
   stepGarden(garden, night, dt, input)
+  if (garden.entered) return goInside()
   stepSnow(garden)
   if (garden.afterparty) stepParty(garden, dt)
   chaseFox(garden, dt)
@@ -643,6 +653,10 @@ function walkGarden(dt) {
   drinkHud(night)
   gardenSound(muted ? null : audioContext, garden)
   if (goal?.reach && goal === garden.aim?.obj) {
+    if (garden.arrival && goal === door) {
+      garden.goal = { x: 0, z: 0.9 }
+      return
+    }
     garden.goal = null
     if (goal !== garden.fox) useGarden()
   }

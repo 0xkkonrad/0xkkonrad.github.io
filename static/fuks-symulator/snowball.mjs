@@ -1,5 +1,5 @@
 import { distance } from './map.mjs'
-import { ground } from './garden.mjs'
+import { footHeight } from './garden.mjs'
 
 export function canThrow(n) {
   return n.snowball && n.phase === 'play' && !n.hands.some(Boolean) && !n.dirty &&
@@ -18,7 +18,7 @@ export function throwSnow(n, { point, guest = null }) {
   n.snowball = false
   n.gestures[0] = { kind: 'throw', at: n.t }
   n.snowShot = {
-    x, y: 1.24 + (n.outside ? ground(z) : 0), z, target, guest, at: n.t,
+    x, y: 1.24 + (n.outside ? footHeight(n) : 0), z, target, guest, at: n.t,
     duration: Math.min(1.05, .32 + .065 * distance(n.p, target)),
   }
 }
