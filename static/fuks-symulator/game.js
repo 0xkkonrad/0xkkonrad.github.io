@@ -83,6 +83,11 @@ const pad = $('touch'),
   stickRing = $('stick')
 const touch = () => document.body.classList.contains('touch')
 document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches)
+// Label the code actually loaded by the browser, including cached copies.
+const version = document.createElement('small')
+version.id = 'version'
+version.textContent = 'v1.0.0'
+$('home').append(version)
 
 function overlayChanged() {
   resetInput()
@@ -139,7 +144,8 @@ try {
 let scope
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 // The browser test scripts each drive one mechanic and expect it from the first mug.
-if (local && navigator.webdriver && !new URLSearchParams(location.search).has('arrival')) {
+const indoorTest = local && navigator.webdriver && !new URLSearchParams(location.search).has('arrival')
+if (indoorTest) {
   veteran()
   hasArrived = true
 }
@@ -519,7 +525,6 @@ let replyCard
 function play(dare, tutorialMode) {
   // Menu click handlers can pass a DOM event.
   if (!Number.isInteger(dare?.seed)) dare = undefined
-  const arrival = !hasArrived && mode === 'menu' && !dare && !tutorialMode
   const practiced = night?.lesson && night.served > 0
   accumulated = 0
   replyCard = null
@@ -539,11 +544,10 @@ function play(dare, tutorialMode) {
   lastReaction = -Infinity
   show('play')
   hud()
-  if (arrival) goOutside(true)
-  else {
-    if (!dare && !tutorialMode) rememberArrival()
-    lineUp(night)
-  }
+  // A previous arrival retires the floor arrows only. Every regular round
+  // starts on the path, including a replay with the same seed.
+  if (!indoorTest && !tutorialMode && !night.challenge && !night.preset) goOutside(true)
+  else lineUp(night)
 }
 function rememberArrival() {
   if (hasArrived) return

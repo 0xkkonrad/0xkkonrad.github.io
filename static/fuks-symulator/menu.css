@@ -119,6 +119,19 @@ h1 span {
   width: 1em;
   stroke-width: 1.7;
 }
+#version {
+  position: absolute;
+  bottom: clamp(8px, 1.8vmin, 32px);
+  left: 50%;
+  transform: translate(-50%, 50%);
+  padding-inline: 0.8em;
+  background: #071d20;
+  color: #d6aa63;
+  font-size: clamp(11px, 1.5vmin, 16px);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
 #record {
   position: fixed;
   inset: auto var(--pad) var(--pad) auto;
