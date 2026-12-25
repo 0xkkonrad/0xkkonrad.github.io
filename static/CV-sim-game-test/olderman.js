@@ -99,7 +99,7 @@ const lessons = {
     'Pierwsza knajpa, fuksie? Widzisz tego z wąsem?',
     'Piwo czeka w kuchni ↓',
   ],
-  tap: ['Tylko powoli. Piwa też trochę nalej.', 'Na zielonym od razu. Pudło kosztuje sekundę.'],
+  tap: ['Tylko powoli. Piwa też trochę nalej.', 'Puść na zielonym. Im dalej chybisz, tym dłużej poprawiasz.'],
   run: ['No, teraz do wąsacza.', 'Wpadniesz na kogoś, rozlejesz piwo'],
   pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Za mocno i piwo ląduje na kamizelce'],
   served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],

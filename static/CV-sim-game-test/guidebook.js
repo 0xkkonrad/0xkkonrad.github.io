@@ -9,7 +9,7 @@ const tips = [
   [
     'Pierwszy kufel',
     'Szukaj wąsacza',
-    'Strzałka prowadzi do gościa. Puść na zielonym. Za środek jest premia. Pudło przy kranie? Fuks poprawi w sekundę.',
+    'Strzałka prowadzi do gościa. Puść na zielonym. Za środek jest premia. Po pudle poprawka zajmie od 1,5 do 3,5 s.',
     'Kiedyś podałem trzy piwa temu samemu. Nie protestował.',
   ],
   [
@@ -19,10 +19,26 @@ const tips = [
     'Nie musisz obiegać stołu. Puść kufel po blacie.',
   ],
   [
+    'Ogród',
+    'Drzwi na prawo od kuchni',
+    'Masz ogród dla siebie. Zegar i zamówienia stoją. Na ławce pod lipą wybierz „Odpocznij”. Po 4 s ubędzie Ci jeden kufel. Ruch przerywa odpoczynek.',
+    'Kosy skaczą po ścieżce. Motyle trudniej złapać w kadrze.',
+  ],
+  [
+    'Dom',
+    'Okno, kredens i lustro',
+    'Przy uchylonym oknie szybciej trzeźwiejesz. W kuchennym kredensie czekają dwa zapasowe kufle. Lustro w sali klubowej pokaże plamy na fraku.',
+  ],
+  [
     'Aparat',
-    'Przy fortepianie',
-    'Do zdjęcia potrzebujesz obu rąk. Fotki znajdziesz w Pocztówkach.',
+    'Przy fortepianie i w ogrodzie',
+    'W sali odłóż kufle i weź aparat przy fortepianie. Drugi stoi przy prawej ścieżce w ogrodzie. Skieruj go na flagę nad oknami Domu Weleckiego.',
     'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
+  ],
+  [
+    'Pocztówki',
+    'Pierwszy kufel w kadrze',
+    'Gra sama fotografuje najlepsze chwile. Pierwsze podanie zobaczysz z wysokości stołu, kolejne z góry albo z bliska. W albumie możesz podmienić zdjęcie na własne.',
   ],
   [
     'Cierpliwość',
@@ -37,22 +53,26 @@ const tips = [
     'Kamizelka wyschła w godzinę. Historię tej kamizelki znam już na pamięć.',
   ],
   [
+    'Cieknący kran',
+    'Sześć sekund do kałuży',
+    'Kufel jest gotowy. Zakręć kran od razu albo wróć po podaniu. Kałużę możesz wytrzeć lub obejść drugą stroną.',
+  ],
+  [
     'Blat',
     'Cztery miejsca przy soku',
     'Na blacie zmieszczą się cztery pełne kufle. Każda złota kreska to jeden kufel w zapasie.',
-    'Gdy filister zaczyna od «za moich czasów», zdążysz nalać coś na zapas.',
+    'Filister prosi o kufel z literą F? Nalej przy kranie z tą samą literą.',
   ],
   [
     'Receptury',
     'Malinowe i pół na pół',
-    'Malinowe = jasne, ciemne lub mleko + sok z różowego kranu.\nPół na pół = jasne do pierwszego zielonego pola + ciemne.',
+    'Malinowe = jasne lub ciemne + sok z różowego kranu.\nPół na pół = jasne do pierwszego zielonego pola + ciemne.',
     'Raz przyniosłem sok osobno. Do dziś wołają za mną «Kompot»!',
   ],
   [
     'Przy barze',
-    'Zerówka i mleko',
-    'Najpierw otwórz butelkę albo wstrząśnij kartonem.',
-    'Raz wstrząsnąłem zerówką. Sprzątania na pół nocy.',
+    'Herbata',
+    'Postaw czajnik i obsłuż inny stół. Po gwizdku masz 9 sekund, żeby zdjąć go z ognia. Zajęte ręce? Wyłącz palnik i odbierz herbatę później. Niesiesz ją osobno.',
   ],
   [
     'Łapanie',
@@ -75,12 +95,12 @@ const tips = [
     'Pagina',
     'Która to strona?',
     `♪ Podejdź po tytuł, zanim sala straci ${callPenalty} punktów cierpliwości. Śpiewnik jest w sali klubowej albo u filistra.\nNumer strony · ${pageSeconds} s\nKolejny wers · ${verseSeconds} s`,
-    'Znasz stronę? Odpowiedz z pamięci. Punkty liczą się podwójnie.',
+    'Z pamięci za podwójne punkty. Po pieśni zawołaj „Fiducit!” z drugim fuksem. Przytrzymaj i prowadź głos w górę lub w dół.',
   ],
   [
     'Toast',
     'Po jednym czy po dwóch?',
-    'Toast wymaga wolnych rąk. Po jednym przyspieszasz i łatwiej trafiasz w środek. Po dwóch kufel sunie dalej po stole.',
+    'Stuknij 🍻 Toast. Fuks podejdzie do gościa i wypije kufel. Przez 20 sekund zarabiasz podwójne punkty. Ruch przerywa podejście.',
     'Po trzecim trudniej wyhamować. Po czwartym trudniej trafić do kuchni.',
   ],
   [
@@ -134,15 +154,17 @@ function controls(touch) {
   return touch
     ? [
         ['Lewy kciuk', 'Ruch'],
-        ['Zryw', 'Szybki krok w kierunku ruchu'],
+        ['Zryw', 'Przytrzymaj, żeby powtarzać zryw'],
         ['Stuknij cel', 'Gość, kran lub podłoga po prawej'],
         ['Przycisk akcji', 'Weź, nalej lub podaj'],
         ['Trzymaj i puść', 'Nalewanie i podanie'],
         ['Eks', 'Trzymaj ↑ Puść ↓'],
+        ['Fiducit!', 'Przytrzymaj i przesuń palec ↑ ↓'],
+        ['Aparat', 'Lewy kciuk porusza, prawy kadruje'],
       ]
     : [
         ['WASD / ↑ ← ↓ →', 'Ruch'],
-        ['Spacja', 'Zryw w kierunku ruchu'],
+        ['Spacja', 'Przytrzymaj, żeby powtarzać zryw'],
         ['Kliknij cel', 'Podejście do gościa, kranu lub miejsca'],
         ['E lub klik', 'Weź lub odłóż kufel'],
         ['Trzymaj i puść', 'Nalewanie i podanie'],
@@ -150,7 +172,8 @@ function controls(touch) {
         ['Prawy przycisk', 'Klik odkłada kufel, ruch obraca widok'],
         ['Kółko', 'Zoom, klik przywraca widok'],
         ['Pagina', 'Numer strony i Enter, potem 1–3'],
-        ['Aparat', 'E przy fortepianie, spacja robi zdjęcie'],
+        ['Fiducit!', 'Trzymaj spację, dostrajaj ↑ ↓'],
+        ['Aparat', 'E bierze aparat, spacja robi zdjęcie'],
         ['Esc', 'Pauza lub powrót'],
       ]
 }
@@ -190,6 +213,14 @@ export function showGuide(dialog, view, ctx) {
     article.innerHTML = controls(touch)
       .map(([k, a]) => '<p><b>' + k + '</b><span>' + a + '</span></p>')
       .join('')
+    if (ctx.haptics) {
+      const toggle = button('Wibracje', () => { ctx.haptics.toggle(); sync() })
+      const sync = () => {
+        toggle.setAttribute('aria-pressed', String(ctx.haptics.enabled()))
+        toggle.textContent = 'Wibracje ' + (ctx.haptics.enabled() ? '✓' : '○')
+      }
+      sync()
+    }
     button('Wróć', back)
   } else {
     article.innerHTML = '<nav aria-label="Tematy"></nav><section aria-live="polite"></section>'

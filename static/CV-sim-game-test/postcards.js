@@ -65,16 +65,21 @@ function details(n) {
     ['Koniec knajpy', n.clock],
   ])
 }
+import { grades, grade } from './evening.mjs'
 export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
   const cover = roll.cards[0]
+  const rank = grade(n.score), end = n.phase === 'finished'
+  const title = end ? (grades[rank - 1]?.title || 'Do poprawki') : 'WASTED'
   const last = n.asked ? ['Pagina', n.sung + '/' + n.asked] : ['Złapane', n.catches]
   ending.innerHTML = `
     <div class="finalSpread">
       <section class="finalScore">
-        <div class="lastCall">${cap}<span>Piąty kufel</span><i></i>${n.clock}</div>
-        <h2 class="wasted">WASTED</h2>
+        <div class="lastCall">${cap}<span>${end ? 'Północ' : 'Piąty kufel'}</span><i></i>${n.clock}</div>
+        <h2 class="wasted ${end ? 'verdict' : ''}">${title}</h2>
+        <div class="dekle" role="img" aria-label="Dekle ${rank} z 3">${grades.map((_, i) => '<img alt="" class="' + (i < rank ? 'earned' : '') + '" src="./assets/dekiel.svg">').join('')}</div>
         <div class="resultScore">${points(n.score)}</div>
         <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : 'Koniec knajpy'}</div>
+        <small>${rank < grades.length ? grades[rank].points - n.score + ' pkt do oceny „' + grades[rank].title + '”' : best > n.score ? (best - n.score + 1) + ' pkt do rekordu' : ''}</small>
         <dl>${[['Podano', n.served], ['Seria', n.bestChain], last].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
         <div class="duet">Ty <b>${n.served - n.delegated}</b> · Drugi fuks <b>${n.delegated}</b></div>
         <div id="rematch"></div>
@@ -86,7 +91,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery }) {
       <button id="openPrints"><span class="cover"></span><span>${icon}Pocztówki z knajpy <b>${roll.cards.length}</b></span></button>
     </div>`
   const $ = (s) => ending.querySelector(s)
-  $('#again').onclick = play
+  $('#again').onclick = () => play(n.challenge || { seed: n.seed })
   challenge.ending($('#rematch'), n)
   $('#toMenu').onclick = menu
   $('#details').onclick = () => details(n)
@@ -405,13 +410,19 @@ export function postcards(onChange) {
       roll.cards.push(card)
       store.save(roll)
     },
+    async pastEntries() {
+      await store.ready
+      return store.list().filter((r) => r !== roll).flatMap((r) => r.cards
+        .filter((c) => c.category === 'Księga gości' && r.frames[c.frame])
+        .map((c) => ({ title: c.title, image: r.frames[c.frame] })))
+    },
     guestbook(n, entry) {
       const page = signPage(roll, n, entry)
       if (!notify(n, observe(n, entry.image))) store.save(roll)
       return page
     },
     photo(n, image, again, subjects) {
-      const card = takePhoto(roll, n, image)
+      const card = takePhoto(roll, n, image, subjects?.outside)
       recordSubjects(n, subjects)
       notify(n, observe(n, image))
       store.save(roll)

@@ -1,4 +1,5 @@
-import { index, consult, answerVerse, verseSeconds } from './pagina.mjs'
+import { index, consult, answerVerse, verseSeconds, answeringPage } from './pagina.mjs'
+import { breath, noteSeconds } from './fiducit.mjs'
 import { wall, coughLimit, eksLimit, lowerMug } from './eks.mjs'
 import { clamp, distance, aisleClear } from './map.mjs'
 
@@ -45,14 +46,22 @@ $('volume').onwheel = (e) => {
 }
 $('closeBook').onclick = () => consult(sim)
 $('number').onclick = () => {
-  if (sim.cantus?.answer === null && Math.abs(sim.p.z) <= 6.7) $('digits').hidden = !$('digits').hidden
+  if (!answeringPage(sim) && sim.cantus?.answer === null && Math.abs(sim.p.z) <= 6.7) $('digits').hidden = !$('digits').hidden
 }
 for (const label of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '↵']) {
   const b = document.createElement('button')
   b.textContent = label
   if (label === '⌫') b.setAttribute('aria-label', 'Usuń cyfrę')
   if (label === '↵') b.setAttribute('aria-label', 'Podaj numer strony')
-  b.onclick = () => ritualKey(sim, label === '↵' ? 'Enter' : label === '⌫' ? 'Backspace' : label)
+  let pressed
+  b.onpointerdown = () => (pressed = sim.cantus)
+  b.onpointercancel = () => (pressed = null)
+  b.onclick = (event) => {
+    // A thumb lifted off the old joystick cannot enter the first digit.
+    if (!sim?.cantus || sim.cantus.answer !== null || (event.detail && pressed !== sim.cantus)) return
+    pressed = null
+    ritualKey(sim, label === '↵' ? 'Enter' : label === '⌫' ? 'Backspace' : label)
+  }
   $('digits').append(b)
 }
 const versePanel = document.createElement('section')
@@ -185,7 +194,66 @@ export function ritualKey(n, key) {
     if (q.typed) n.answer(Number(q.typed))
   } else if (key === 'Backspace') q.typed = q.typed.slice(0, -1)
   else if (q.typed.length < 3) q.typed += key
+  $('digits').lastElementChild.disabled = !q.typed
   return true
+}
+const pitch = $('pitch')
+let singer = null
+function singAt(event) {
+  const bounds = pitch.getBoundingClientRect()
+  sim.fiducit.pitch = clamp((bounds.bottom - event.clientY) / bounds.height)
+}
+pitch.onpointerdown = (event) => {
+  if (event.button !== 0 || !sim?.fiducit || sim.fiducit.result !== null || singer !== null) return
+  event.preventDefault()
+  singer = event.pointerId
+  pitch.setPointerCapture(singer)
+  sim.fiducit.held = true
+  singAt(event)
+}
+pitch.onpointermove = (event) => {
+  if (event.pointerId === singer && sim?.fiducit) singAt(event)
+}
+pitch.oncontextmenu = (event) => event.preventDefault()
+pitch.onlostpointercapture = pitch.onpointercancel = pitch.onpointerup = (event) => {
+  if (event.pointerId === singer) stopSinging(sim)
+}
+export function stopSinging(n) {
+  if (singer !== null && pitch.hasPointerCapture(singer)) pitch.releasePointerCapture(singer)
+  singer = null
+  if (n?.fiducit) {
+    n.fiducit.held = false
+    n.fiducit.key = 0
+  }
+}
+export function pitchKey(n, code, held) {
+  const f = n?.fiducit
+  if (!f || f.result !== null || singer !== null) return
+  if (code === 'Space') f.held = held
+  const key = code === 'ArrowUp' ? 1 : code === 'ArrowDown' ? -1 : 0
+  if (key && (held || f.key === key)) f.key = held ? key : 0
+}
+function duet(n, touch) {
+  const box = $('fiducit')
+  const f = n.fiducit
+  if (box.hidden && f) {
+    box.hidden = false
+    pitch.focus({ preventScroll: true })
+  }
+  box.hidden = !f
+  if (!f) return
+  const age = n.t - f.at - breath
+  const done = f.result !== null
+  const cue = done ? (f.points ? 'W duecie! +' + f.points + ' pkt' : 'Kto tu wpuścił kota?') :
+    age < 0 ? 'Wdech…' : !f.held ? 'Dołącz!' : f.together ? 'Razem!' : f.other > f.voice ? '↑ Wyżej' : '↓ Niżej'
+  words($('fidStatus'), cue)
+  words($('fidKeys'), done ? 'Czysto' : touch ? 'Przytrzymaj ↕' : 'Spacja + ↑ ↓')
+  words($('fidTime'), done ? f.result + '%' : Math.ceil(noteSeconds - Math.max(0, age)) + ' s')
+  box.classList.toggle('joined', !done && f.together)
+  box.classList.toggle('singing', !done && f.held)
+  pitch.style.setProperty('--first', (1 - f.other) * 100 + '%')
+  pitch.style.setProperty('--second', (1 - (f.together ? f.other : f.voice)) * 100 + '%')
+  box.querySelector('.fidTrack i').style.transform = 'scaleX(' + clamp(f.matched / noteSeconds) + ')'
 }
 function book(q, t) {
   const remaining = Math.ceil(q.until - t)
@@ -237,6 +305,7 @@ function route(n) {
 }
 export function rituals(n, touch, aim) {
   sim = n
+  duet(n, touch)
   const q = n.eks ? null : n.cantus,
     e = n.eks
   $('volume').hidden = !q?.open
@@ -244,7 +313,11 @@ export function rituals(n, touch, aim) {
   versePanel.hidden = !q?.verse?.active
   if (!versePanel.hidden) verse(q, n.t)
   $('pagina').hidden = !q || q.open || !versePanel.hidden
+  const required = answeringPage(n)
+  if (required) $('digits').hidden = false
+  $('answer').classList.toggle('required', required)
   if (!q || q.open || q.answer !== null || Math.abs(n.p.z) > 6.7) $('digits').hidden = true
+  $('digits').lastElementChild.disabled = !q?.typed
   if (!$('pagina').hidden) {
     const remaining = Math.ceil(q.until - n.t)
     const active = q.answer === null
@@ -265,7 +338,8 @@ export function rituals(n, touch, aim) {
     const clock = number.querySelector('time')
     entry.hidden = active ? !hall : !tail
     clock.hidden = !active
-    words(entry, active ? (q.typed || 'Nr strony') + (touch ? '' : ' ↵') : tail)
+    words(entry, active ? (q.typed || (required ? '—' : 'Nr strony')) + (touch || required ? '' : ' ↵') : tail)
+    number.disabled = required
     words(clock, remaining + ' s')
     if (active && hall) number.setAttribute('aria-expanded', String(!$('digits').hidden))
     else number.removeAttribute('aria-expanded')

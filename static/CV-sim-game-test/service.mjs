@@ -4,21 +4,23 @@ export const drinks = [
   { id: 'dark', label: 'Ciemne', x: 1.16, color: 0x552015, rim: '#8b4126', rate: 0.58, after: 2 },
   { id: 'zero', label: '0,0%', x: -1.16, color: 0xe6bc4c, rim: '#44bffd', rate: 0.65, after: 4 },
   { id: 'berry', label: 'Malinowe', base: 'light', x: -2.32, color: 0xd32359, rim: '#f74478', rate: 0.94, after: 6 },
-  { id: 'milk', label: 'Mleko', x: 2.32, color: 0xfff8dd, rim: '#fff9e2', rate: 0.8, after: 8 },
+  { id: 'tea', label: 'Herbata', x: 2.32, color: 0xb85a16, rim: '#f1b85d', after: 8 },
 ].map((d) => ({ ...d, y: 1.58, z: 9.55, reach: 2.55 }))
 export const recipes = {
   ...Object.fromEntries(drinks.map((d) => [d.id, d])),
   blend: { id: 'blend', label: 'Pół na pół', color: 0x9c461a, rim: '#b66b2b' },
   half: { id: 'half', label: '½ jasnego', color: 0xef971a, rim: '#ffbd40' },
   darkBerry: { id: 'darkBerry', label: 'Ciemne malinowe', base: 'dark', color: 0x7d1831, rim: '#8b2346' },
-  milkBerry: { id: 'milkBerry', label: 'Mleko malinowe', base: 'milk', color: 0xffbace, rim: '#ffaec8' },
+}
+export function canCarry(hands, kind) {
+  return hands.includes(null) && !hands.some((m) => m && (m.kind === 'tea' || kind === 'tea'))
 }
 export function alcoholic(kind) {
   return ['light', 'dark', 'berry', 'darkBerry', 'blend'].includes(kind)
 }
 export function riskyHand(hands, order) {
   if (!order?.soberOnly || hands.some((m) => m?.kind === 'zero')) return -1
-  return hands.findIndex((m) => m && !m.water && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19)
+  return hands.findIndex((m) => m && !m.engraved && !m.water && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19)
 }
 export function ingredient(order) {
   return order?.kind ?? null
@@ -30,7 +32,7 @@ export function drinkHand(hands, order, readyOnly = false) {
     partial = -1
   for (let i = 0; i < hands.length; i++) {
     const mug = hands[i]
-    if (!mug || mug.water || mug.kind !== order.kind) continue
+    if (!mug || mug.water || mug.kind !== order.kind || !!mug.engraved !== !!order.engraved) continue
     if (mug.fill >= 0.66 && mug.foam <= 0.19) {
       if (mug.head === order.head) return i
       if (ready < 0) ready = i
@@ -49,7 +51,8 @@ export function prepPlan(n, waiting = n.waiting) {
   for (const exact of [true, false]) {
     for (const row of plan) {
       if (row.ready || (exact && !row.order.head)) continue
-      const i = available.findIndex((m) => m?.kind === row.order.kind && (!exact || m.head === row.order.head))
+      const i = available.findIndex((m) =>
+        m?.kind === row.order.kind && !!m.engraved === !!row.order.engraved && (!exact || m.head === row.order.head))
       if (i < 0) continue
       row.hand = i
       row.ready = true
@@ -59,7 +62,7 @@ export function prepPlan(n, waiting = n.waiting) {
   for (const row of plan) {
     const base = recipes[row.order.kind].base
     if (row.ready || !base) continue
-    const i = available.findIndex((m) => m?.kind === base)
+    const i = available.findIndex((m) => m?.kind === base && !m.engraved)
     if (i < 0) continue
     row.hand = i
     available[i] = null
@@ -73,12 +76,12 @@ export function syrupStep(n, plan = prepPlan(n)) {
   // A single mug can still be mixed by explicitly using the syrup tap,
   // even when a second guest wants that base drink without syrup.
   for (const row of pending) {
-    const i = n.hands.findIndex((m) => m?.kind === recipes[row.order.kind].base && !m.water && m.fill >= 0.66)
+    const i = n.hands.findIndex((m) => m?.kind === recipes[row.order.kind].base && !m.water && !m.engraved && m.fill >= 0.66)
     if (i >= 0) return { order: row.order, hand: i }
   }
   return pending[0]
 }
-const baseDrink = { light: 'jasnego', dark: 'ciemnego', milk: 'mleka' }
+const baseDrink = { light: 'jasnego', dark: 'ciemnego' }
 export function syrupHint(n, hold = '') {
   const plan = prepPlan(n)
   const step = syrupStep(n, plan)
@@ -98,6 +101,7 @@ export function storageHand(n) {
 }
 export function slotHint(n, slot, use) {
   const hand = storageHand(n)
+  if (slot.m && n.hands.some((m) => m && (m.kind === 'tea' || slot.m.kind === 'tea'))) return 'Herbatę niesiesz osobno'
   if (slot.m && !n.hands.includes(null)) return n.slots.every((s) => s.m) ? 'Blat pełny' : 'Najpierw odłóż jeden kufel'
   if (!slot.m && hand < 0) {
     if (n.hands.some((m) => m?.foam > 0.19)) return 'Poczekaj, aż piana opadnie.'
@@ -111,6 +115,15 @@ export function slotHint(n, slot, use) {
 
 export function recipeHint(n, row) {
   const { order, ready, hand } = row
+  if (order.engraved) {
+    if (ready) return '✓ Kufel F'
+    if (n.personalMug === 'dirty') return 'F → zlew'
+    if (n.personalMug && n.personalMug === n.helper.job) return 'F w zmywaniu'
+    if (n.empties.includes(n.personalMug)) return 'Zbierz F'
+    if (n.shards.includes(n.personalMug)) return 'Zamieć szkło'
+    if (n.loose.some((o) => o.m.engraved)) return 'Podnieś F'
+    return 'Kufel F'
+  }
   if (order.soberOnly) return ''
   if (order.head)
     return ready && n.hands[hand].head === order.head ? '✓ ' + foamNames[order.head] : '★ ' + foamNames[order.head]
@@ -127,8 +140,8 @@ export function recipeHint(n, row) {
       ? '½ · dolej ciemnego'
       : '½ jasnego + ciemne'
   }
-  if (order.kind === 'milk' || order.kind === 'zero') {
-    const action = order.kind === 'milk' ? 'Wstrząśnij' : 'Otwórz'
+  if (order.kind === 'zero') {
+    const action = 'Otwórz'
     return ready ? '✓ Gotowe' : n.prepared === order.kind ? '✓ Nalej' : action + ' → nalej'
   }
   return ''
@@ -165,8 +178,7 @@ export function requestLine(g, kind, opening) {
   if (opening) return 'Luby fuksie, poprosiłbym piwo.'
   if (g.order?.head === 'tall') return 'Fuksie, ' + name + ' z porządną pianą, jeśli łaska!'
   if (g.order?.head === 'flat') return 'Luby fuksie, ' + name + '. Najlepiej bez piany!'
-  if (g.rank === 'filister' && kind === 'milkBerry')
-    return 'Za moich czasów mleko było prosto od krowy. Z sokiem malinowym, proszę!'
+  if (kind === 'tea') return 'Herbatę poproszę. Gorącą!'
   if (g.rank === 'filister')
     return pick([
       'Za moich czasów piło się ' + name + '. Poproszę!',
@@ -175,7 +187,6 @@ export function requestLine(g, kind, opening) {
   if (g.beers >= 2 && g.corporation === 'welecja')
     return 'Jeszcze ' + name + ', luby fuksie. Tylko cicho, bo znów każą mi śpiewać solo!'
   if (g.role === 'pianist') return 'Fuksie, ' + name + ' w rytmie walca!'
-  if (g.corporation === 'welecja' && kind === 'milk') return 'Mleko, proszę! Trzy i dwie dziesiąte!'
   return pick(requests[g.corporation])(name)
 }
 export function remind(g, stage) {
@@ -198,17 +209,13 @@ export function remind(g, stage) {
   return lines[g.corporation][stage - 1]
 }
 export function cheers(g, kind, perfect) {
-  if (kind === 'milk' || (kind === 'milkBerry' && g.rank === 'filister'))
-    return g.rank === 'filister'
-      ? 'Kiedyś to było mleko, fuksie. Łyżka w nim stała!'
-      : pick(['Za zdrowie krowy!', 'Wąsy z mleka też się liczą.', 'Rocznik dzisiejszy. Znakomite.'])
+  if (kind === 'tea') return 'O, jeszcze parzy. Dziękuję!'
   if (g.rank === 'filister')
     return pick([
       'No, prawie jak dawniej.',
       'Piana jak za moich czasów! Tylko kufle mniejsze.',
       'Kiedyś piwo było lepsze. Ale podanie pierwsza klasa!',
     ])
-  if (kind === 'milkBerry') return 'Różowe wąsy! Proszę nikomu nie mówić.'
   if (g.beers > 1 && g.corporation === 'polonia') return 'Pamiętasz, co piję, fuksie! Moje uszanowanie.'
   if (g.corporation === 'arkonia') return perfect ? 'Przyznaję, całkiem zgrabnie.' : 'Dziękuję. W sam raz.'
   if (g.corporation === 'polonia')

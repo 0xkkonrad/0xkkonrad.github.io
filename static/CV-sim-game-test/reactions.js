@@ -125,7 +125,7 @@ function service(n, players, sway) {
   }
   if (t < n.singingUntil || t < n.cheerUntil || served.applaudUntil > t || (served.beers && (served.beers + served.id) % 3))
     return
-  if (age > 1.3 && age < 3.86 && ![3, 8, 14, 17].includes(served.model) && !['milk', 'milkBerry'].includes(served.kind)) {
+  if (age > 1.3 && age < 3.86 && ![3, 8, 14, 17].includes(served.model) && served.kind !== 'tea') {
     const near = neighbour(n, served)
     if (!near) return
     players[served.id].beat.wipe = pulse(age, 1.31, 0.385, 1.39, 0.38)

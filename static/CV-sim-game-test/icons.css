@@ -16,6 +16,14 @@
   width: 2em;
   height: 2em;
 }
+.badge.approaching {
+  border-color: #b52e19;
+  gap: 0.1em;
+}
+.badge.approaching .face {
+  width: 2em;
+  height: 2em;
+}
 
 /* Mugs drunk: one mug and a count. Five painted mugs do not fit next to the clock at a size that still reads. The
    count and the bar under it take the colour of the level of impairment, which a picture cannot. */
@@ -239,15 +247,24 @@
   }
 }
 @media (min-width: 741px) and (max-width: 800px), (max-height: 500px) and (max-width: 725px) {
-  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .milkBerry, .berry), .wants-foam) {
+  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .berry), .wants-foam) {
     display: flex;
     flex-flow: row wrap;
     gap: 0.24em 0.2em;
   }
-  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .milkBerry, .berry), .wants-foam) > div {
+  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .berry), .wants-foam) > div {
     display: contents;
   }
-  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .milkBerry, .berry), .wants-foam) strong {
+  #tickets:not(:has(> :nth-child(5))) .ticket:is(:has(.darkBerry, .berry), .wants-foam) strong {
     flex: 0 0 100%;
   }
+}
+
+#stock img.icon, #headHint img.icon, #halfPour img.icon {
+  width: 1.65em; height: 1.65em; object-fit: contain; vertical-align: middle;
+}
+#stock .cleanMugs { display:inline-flex; align-items:center; gap:.18em }
+#stock [role='meter'] { min-width:1.75em }
+@media (max-width: 700px), (max-height: 540px) {
+  #stock img.icon { width: 17px; height: 17px }
 }

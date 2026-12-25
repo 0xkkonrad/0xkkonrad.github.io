@@ -1,6 +1,7 @@
 import { aimLens, atCamera, firstPerson, focus, moveLens } from './camera.mjs'
 import { clamp } from './map.mjs'
 import { icon } from './icons.mjs'
+import { gardenLens } from './garden.mjs'
 
 const css = document.createElement('link')
 css.rel = 'stylesheet'
@@ -43,7 +44,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
   function draw() {
     // Let a short portrait pose play out. Keep the actual service clock paused.
     if (!night || !dirty) return
-    room.frame(0, world, null, lens)
+    room.frame(world.outside ? world.finder.time - world.finder.last : 0, world, null, lens)
     world.finder.last = world.finder.time
     const quote = $('finderQuote')
     if (quote.textContent !== world.finder.caption) {
@@ -58,9 +59,9 @@ export function createCamera(room, canvas, { onShot, onExit }) {
     stick.firstElementChild.style.transform = ''
   }
   function enter(n) {
-    if (night || !atCamera(n)) return false
+    if (night || (!n.outside && !atCamera(n))) return false
     night = n
-    if (previous !== n || takenAt !== n.t) lens = firstPerson(n)
+    if (previous !== n || takenAt !== n.t) lens = n.outside ? gardenLens() : firstPerson(n)
     previous = n
     takenAt = n.t
     // Scene visibility and hover are frame-local. Never let a photographic
@@ -72,7 +73,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
       until: 0,
       since: 0,
       caption: '',
-      info: { fox: false, photobomb: false, sleepingFilistrzy: [] },
+      info: { outside: n.outside, fox: false, photobomb: false, sleepingFilistrzy: [] },
     }
     originalFilter = canvas.style.filter
     panel.hidden = false
@@ -201,7 +202,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
     if (!night) return
     const f = world.finder
     f.time += clamp(dt, 0, 0.24)
-    if (f.last < f.until && f.time - f.last >= 1 / 24) dirty = true
+    if ((night.outside || f.last < f.until) && f.time - f.last >= 1 / 24) dirty = true
     if (keys.size || walk) {
       const seconds = clamp(dt, 0, 0.12)
       const right = held('KeyD') - held('KeyA') + (walk?.dx || 0)

@@ -1,6 +1,6 @@
 import { cues } from './reactions.js'
 import { invite } from './balance.mjs'
-import { liquidColor } from './glassware.js'
+import { liquidColor, monogram } from './glassware.js'
 import { recipes } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import { person, bake, tankard, PI } from './models.js'
@@ -23,6 +23,7 @@ export function guest(scene, g) {
   )
   actor.beer = tankard(scene, 0, 0, 0)
   actor.liquid = bake(actor.beer)
+  actor.seal = monogram(actor.beer)
   actor.lift = actor.height = actor.cheer = actor.fury = 0
   actor.beat = cues()
   actor.lookAtFuks = false
@@ -65,7 +66,7 @@ function toast(a, g, age, cheer, time, sway) {
   const beer = a.beer
   if (!beer.visible) return
   const duration = g.toastFrom?.duration || 0.29
-  const pose = lerp(1, cheer, smooth((age - duration - 0.57) / 0.44))
+  const pose = g.roaming?.angry ? 1 : lerp(1, cheer, smooth((age - duration - 0.57) / 0.44))
   beer.position.copy(a.home)
   if (pose > 0) {
     hand.set(0.13, -0.32, 0.565)
@@ -111,7 +112,7 @@ function wetJacket(a, g, age, wipe) {
   const shade = recipes[g.wetKind]?.color ?? 0xb15b15
   if (a.lastShade !== shade) {
     const color = a.stain.children[0].geometry.attributes.color
-    stainTint.setHex(shade).multiplyScalar(g.wetKind === 'milk' ? 0.92 : 0.66)
+    stainTint.setHex(shade).multiplyScalar(g.wetKind === 'tea' ? 0.8 : 0.66)
     for (let j = 0; j < color.count; j++) color.setXYZ(j, stainTint.r, stainTint.g, stainTint.b)
     color.needsUpdate = true
     a.lastShade = shade
@@ -196,6 +197,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     t = state?.t ?? 0
   a.body.visible = visible
   a.beer.visible = visible && (!p || g.glass > t)
+  a.seal.visible = state?.personalMug === g
   if (!visible) {
     a.entering = true
     return
@@ -234,7 +236,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const breath = Math.sin(time * 1.93 + i * 3)
   const beat = Math.sin(time * 6.28 + i * 0.38)
   const eks = state?.eks?.active && !sleeping ? state.eks : null
-  const gait = g.roaming ? clamp(g.walkSpeed / 1.4) * sway : 0
+  const gait = (g.roaming || g.closingWindow) ? clamp(g.walkSpeed / 1.4) * sway : 0
   const step = gait ? Math.sin(g.walkPhase) * gait : 0
   const laugh =
     !sleeping && state?.laughAtRoom !== undefined
@@ -273,7 +275,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   a.cheer = lerp(a.cheer, cheer, glide)
 
   a.lookAtFuks = attending(state, g, { cup: b.cup, eks, hosting, calling })
-  const look = g.roaming ? g.walkYaw : g.blocking ? (Math.sign(g.debate) * PI) / 2 : a.lookAtFuks ? towards(g, p) : g.look
+  const look = (g.roaming || g.closingWindow) ? g.walkYaw : g.blocking ? (Math.sign(g.debate) * PI) / 2 : a.lookAtFuks ? towards(g, p) : g.look
   // A nearby photographer gets a posed portrait. In service idle guests
   // keep their attention on the table and reserve hand signals for orders.
   const cameraAngle = photo ? angle(Math.atan2(p.x - g.x, p.z - g.z) - g.look) : 0
@@ -443,7 +445,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
           wristRoll = -0.13
       }
     }
-    if (g.roaming) target.set(0.09, -0.55 + 0.08 * Math.abs(step), 0.18 + 0.32 * step)
+    if (g.roaming && !o) target.set(0.09, -0.55 + 0.08 * Math.abs(step), 0.18 + 0.32 * step)
     if (wipe) target.lerp(hand.set(-0.42 + 0.128 * swipe, -0.16 + 0.065 * swipe, 0.317), wipe)
     if (send) {
       // Draw the hand back, then push along the table in the actual slide direction.
@@ -503,7 +505,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const salute = Math.max(a.cheer, toastPose, shock)
   const hammer = Math.max(a.fury, ovation ? 1 : 0)
   const liftOther = lerp(-salute * (1.09 + (0.085 * beat + 0.14 * songSway) * sway), -1.96 + 2.54 * jab * sway, hammer)
-  const rotationX = g.roaming ? 0.78 + 0.48 * step : liftOther - 0.126 * scold * sway + 0.15 * send
+  const rotationX = g.roaming && !g.glass ? 0.78 + 0.48 * step : liftOther - 0.126 * scold * sway + 0.15 * send
   a.other.rotation.set(
     lerp(a.other.rotation.x, lerp(rotationX - 0.26 * b.wring - 0.49 * b.clap, -1.56, down), quick),
     lerp(a.other.rotation.y, -0.23 * toastPose + 0.39 * wipe - 0.57 * b.guard - 0.42 * b.wring + 0.28 * b.clap, quick),

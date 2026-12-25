@@ -222,8 +222,7 @@ function rapier(p, x, y, z, angle, length = 1.46) {
 }
 // A folding plate camera with a walnut case, leather bellows, a bright
 // brass lens and a silver flash reflector. The tripod stays when picked up.
-function plateCamera(scene, hall) {
-  const { x, y, z } = stations.camera
+export function plateCamera(scene, hall, { x, y, z } = stations.camera) {
   const stand = group(hall, x, 0, z)
   shade(stand, 0, 0.027, 0, 0.91, 0.92)
   for (let i = 0; i < 3; i++) {
@@ -335,6 +334,27 @@ function lamp(room, x, z, rotation = 0) {
   glow(g, 0, 0.175, 0.332, 1.94, 0xffaa44, 0.96)
   glow(g, 0, 0.2, 0.17, 2.4, 0xffa750, 0.46)
 }
+function gardenDoors(side) {
+  const doors = group(side, 6.32, 0, stations.garden.z)
+  doors.rotation.y = -PI / 2
+  portal(doors, 0, -0.01, 2.45, 'OGRÓD', true)
+  rod(doors, gold, [-1.1, 2.99, 0], [-1.1, 2.99, 1.65], 0.036)
+  box(doors, walnut, 0, 1.35, 0, 2.42, 2.7, 0.1)
+  // Twilight and the white hydrangeas through the panes.
+  box(doors, 0x8cadd6, 0, 1.59, 0.059, 2.22, 2.06, 0.03)
+  for (const s of sides) {
+    ball(doors, 0xf6baa1, s * 0.55, 1.37, 0.087, 0.58, 0.52, 0.01)
+    for (let i = 0; i < 7; i++) {
+      const x = s * (0.18 + i * 0.129)
+      ball(doors, i % 2 ? 0x35735d : 0x275547, x, 0.99, 0.12, 0.18, 0.37 + i * i * 0.021, 0.03)
+      ball(doors, 0xf0f0db, x, 0.74 + 0.15 * Math.sin(i * 43), 0.15, 0.103, 0.116, 0.03)
+    }
+    box(doors, oak, s * 0.57, 0.28, 0.086, 0.93, 0.37, 0.08)
+    box(doors, gold, s * 0.12, 1.12, 0.23, 0.05, 0.37, 0.062)
+  }
+  for (let i = -2; i <= 2; i++) box(doors, wood, i * 0.565, 1.34, 0.177, i ? 0.056 : 0.141, 2.68, 0.07)
+  for (const y of [0.55, 1.24, 1.94, 2.61]) box(doors, wood, 0, y, 0.17, 2.29, 0.066, 0.07)
+}
 function roomWall(p, x, z, length, rotation, color = 0x465854) {
   const g = group(p, x, 0, z)
   g.rotation.y = rotation
@@ -349,13 +369,19 @@ function roomWall(p, x, z, length, rotation, color = 0x465854) {
   }
   return g
 }
-function portal(p, x, z, width, name) {
+function portal(p, x, z, width, name, projecting = false) {
   for (const s of sides) box(p, wood, x + (s * width) / 2, 1.4, z, 0.15, 2.8, 0.29)
   box(p, 0x405250, x, 3.14, z, width + 0.18, 0.79, 0.153)
   box(p, oak, x, 2.742, z, width + 0.25, 0.091, 0.31)
   for (const s of sides) {
     const sign = group(p, x, 3.057, z)
     sign.rotation.y = s === 1 ? 0 : PI
+    // Read the side door from either end of the aisle.
+    if (projecting) {
+      sign.position.set(-1.1, 2.83, 0.96)
+      sign.rotation.y += PI / 2
+      sign.scale.setScalar(0.74)
+    }
     box(sign, gold, 0, 0, 0.112, 2.017, 0.424, 0.058)
     box(sign, 0x11342b, 0, 0, 0.149, 1.986, 0.389, 0.036)
     const c = document.createElement('canvas')
@@ -365,7 +391,7 @@ function portal(p, x, z, width, name) {
     ctx.fillStyle = '#ffde9e'
     ctx.font = 'bold 54px Georgia, serif'
     ctx.textAlign = 'center'
-    ctx.fillText(s > 0 === z < 0 ? name : 'SALA KOMERSZOWA', 320, 79, 602)
+    ctx.fillText(projecting || (s > 0) === (z < 0) ? name : 'SALA KOMERSZOWA', 320, 79, 602)
     const map = new T.CanvasTexture(c)
     map.colorSpace = T.SRGBColorSpace
     const text = put(sign, new T.Mesh(square, new T.MeshBasicMaterial({ map, transparent: true })), 0, 0, 0.17)
@@ -568,54 +594,41 @@ function pantry(p, lights) {
 }
 function packagedDrink(tap, id) {
   const vessel = group(tap)
-  const milk = id === 'milk'
   const lid = group(vessel)
-  if (milk) {
-    box(vessel, 0xfffcdd, 0, 0.32, 0, 0.41, 0.64, 0.34)
-    box(vessel, 0x437abe, 0, 0.16, 0, 0.42, 0.13, 0.35)
-    for (const side of sides) box(vessel, 0x5886bd, 0, 0.71, side * 0.09, 0.42, 0.24, 0.028).rotation.x = -side * 0.81
-    box(vessel, 0xfffcdd, 0, 0.83, 0, 0.4, 0.09, 0.03)
-    ball(vessel, 0xf5eddb, 0.168, 0.59, 0.172, 0.049)
-    cyl(lid, 0x3866b3, 0, 0, 0, 0.061, 0.061, 0.05, 10).rotation.z = PI / 2
-  } else {
-    // Bottle, blue neck label, number zero and a crown cap.
-    cyl(vessel, 0x185147, 0, 0.221, 0, 0.125, 0.127, 0.442)
-    cyl(vessel, 0x1b5b4b, 0, 0.49, 0, 0.054, 0.125, 0.1)
-    cyl(vessel, 0x1b5b4b, 0, 0.623, 0, 0.05, 0.054, 0.176)
-    cyl(vessel, 0x0e352d, 0, 0.71, 0, 0.068, 0.065, 0.046)
-    cyl(vessel, 0x63c7ff, 0, 0.589, 0, 0.057, 0.057, 0.063)
-    cyl(vessel, 0x3697df, 0, 0.221, 0, 0.131, 0.131, 0.236)
-    for (const s of sides) {
-      box(vessel, 0xffffff, 0.036 * s, 0.221, 0.131, 0.023, 0.124, 0.011)
-      box(vessel, 0xffffff, 0, 0.221 + 0.062 * s, 0.131, 0.071, 0.019, 0.011)
-    }
-    cyl(lid, gold, 0, 0, 0, 0.075, 0.081, 0.042)
-    cyl(lid, 0x48bcf8, 0, 0.022, 0, 0.065, 0.064, 0.009)
+  // Bottle, blue neck label, number zero and a crown cap.
+  cyl(vessel, 0x185147, 0, 0.221, 0, 0.125, 0.127, 0.442)
+  cyl(vessel, 0x1b5b4b, 0, 0.49, 0, 0.054, 0.125, 0.1)
+  cyl(vessel, 0x1b5b4b, 0, 0.623, 0, 0.05, 0.054, 0.176)
+  cyl(vessel, 0x0e352d, 0, 0.71, 0, 0.068, 0.065, 0.046)
+  cyl(vessel, 0x63c7ff, 0, 0.589, 0, 0.057, 0.057, 0.063)
+  cyl(vessel, 0x3697df, 0, 0.221, 0, 0.131, 0.131, 0.236)
+  for (const s of sides) {
+    box(vessel, 0xffffff, 0.036 * s, 0.221, 0.131, 0.023, 0.124, 0.011)
+    box(vessel, 0xffffff, 0, 0.221 + 0.062 * s, 0.131, 0.071, 0.019, 0.011)
   }
+  cyl(lid, gold, 0, 0, 0, 0.075, 0.081, 0.042)
+  cyl(lid, 0x48bcf8, 0, 0.022, 0, 0.065, 0.064, 0.009)
   bake(lid)
   bake(vessel)
-  const mouthX = milk ? 0.168 : 0,
-    mouthY = milk ? 0.59 : 0.733,
-    mouthZ = milk ? 0.17 : 0
+  const mouthX = 0, mouthY = .733, mouthZ = 0
   let last = 0,
     tilt = 0
   return (n, reduced) => {
     const pouring = n.pouring >= 0 && !n.pourFix?.high && n.tapKind === id
     const preparing = n.prep?.kind === id
     const u = preparing ? clamp((n.t - n.prep.at) / n.prep.total) : 0
-    const pop = milk ? 0 : clamp((u - 0.18) / 0.82)
+    const pop = clamp((u - 0.18) / 0.82)
     lid.visible = !pouring && n.prepared !== id && pop < 0.98
     lid.position.set(mouthX + 0.35 * pop, mouthY + 1.35 * pop * (1 - pop), mouthZ + 0.1 * pop)
     lid.rotation.z = 6 * pop
     const amount = reduced ? 0.18 : 1
     const shake = amount * Math.sin(PI * u)
-    const toss = milk ? shake * Math.sin(8 * PI * u) : 0
     if (n.t < last) tilt = 0
     const dt = clamp(n.t - last, 0, 0.22)
     last = n.t
     tilt += ((pouring ? 1 : 0) - tilt) * (1 - Math.exp(-dt * 24))
     // Rotate about the opening, bringing it to the same point as the stream.
-    const a = -1.94 * tilt + 0.27 * toss
+    const a = -1.94 * tilt
     vessel.rotation.z = a
     vessel.position.set(
       mouthX + (0.32 - mouthX) * tilt - mouthX * Math.cos(a) + mouthY * Math.sin(a),
@@ -624,12 +637,39 @@ function packagedDrink(tap, id) {
         mouthY * Math.cos(a) -
         mouthX * Math.sin(a) +
         0.3 * shake +
-        0.128 * toss +
         0.16 * Math.sin(PI * tilt),
       (0.238 - mouthZ) * tilt,
     )
   }
 }
+function kettleModel(tap) {
+  box(tap, 0x263936, 0,.048,0,.68,.095,.57)
+  cyl(tap, 0x543b32,0,.105,0,.255,.255,.045,18)
+  const pot = group(tap)
+  ball(pot, 0x246459, 0,.335,0,.275,.233,.245)
+  cyl(pot, gold, 0,.265,0,.266,.255,.028,20)
+  cyl(pot, linen, 0,.516,0,.191,.217,.048,18)
+  ball(pot, gold,0,.56,0,.063,.055,.063)
+  line(pot, walnut,[[-.215,.39,0],[-.215,.69,0],[0,.765,0],[.215,.69,0],[.215,.39,0]],.039,8)
+  rod(pot, 0x246459,[.155,.284,.054],[.324,.409,.09],.093,.062)
+  rod(pot, gold,[.324,.409,.09],[.37,.51,.093],.065,.047)
+  bake(pot)
+  const steam = group(tap,.37,.52,.09)
+  for (const x of [-.04,.04]) line(steam,0xf5edce,[[x,0,0],[x-.025,.08,0],[x+.024,.15,0],[x,.22,0]],.012,7)
+  bake(steam)
+  const mess = group(tap)
+  for (const [x,z,r] of [[-.19,.18,.17],[.15,.22,.21],[.29,.135,.16]]) ball(mess,0xb96832,x,.104,z,r,.013,r*.64)
+  bake(mess)
+  bake(tap)
+  return (n,reduced) => {
+    const phase = n.kettle.phase
+    steam.visible = phase === 'ready' || phase === 'heating' && n.kettle.readyAt - n.t < 4
+    steam.position.y = .54 + (reduced ? 0 : .045*Math.sin(n.t*7))
+    steam.scale.setScalar(phase === 'ready' ? 1.4 : .8)
+    mess.visible = phase === 'dirty'
+  }
+}
+
 function counter(g, lights) {
   box(g, wood, 0, 0.51, -2.92, 5.9, 1.02, 1.23)
   box(g, walnut, 0, 0.972, -2.92, 6.01, 0.18, 1.29)
@@ -640,7 +680,9 @@ function counter(g, lights) {
     const tap = group(g, -d.x, 1.074, -2.847)
     const handle = group(tap, 0, 0.63, 0.184)
     let animate
-    if (d.id === 'milk' || d.id === 'zero') {
+    if (d.id === 'tea') {
+      animate = kettleModel(tap)
+    } else if (d.id === 'zero') {
       animate = packagedDrink(tap, d.id)
     } else {
       const syrup = d.id === 'berry'
@@ -830,6 +872,54 @@ function chairs(furniture) {
   }
 }
 
+function householdFixtures(scene) {
+  const fixtures = group(scene)
+  const fixture = (station, facing) => {
+    const part = group(fixtures, station.x, 0, station.z)
+    part.rotation.y = facing
+    return part
+  }
+  const window = fixture(stations.window, PI / 2)
+  box(window, walnut, 0, 1.64, -.04, 1.6, 1.36, .12)
+  box(window, 0x294e55, 0, 1.64, .04, 1.41, 1.19, .035)
+  for (const [x,y] of [[-.36,1.95],[.27,1.77],[.03,2.1]]) ball(window, linen,x,y,.07,.02,.02,.008)
+  box(window, oak, 0, .93, .12, 1.78, .08, .28)
+  const casement = group(window, -.72, 1.64, .08)
+  for (const y of [-.6,0,.6]) box(casement, linen, .72,y,0,1.45,.05,.06)
+  for (const x of [0,.72,1.44]) box(casement, linen,x,0,0,.052,1.25,.06)
+  box(casement, gold, 1.32,-.02,.04,.04,.2,.05)
+  bake(casement)
+  bake(window)
+  const mirror = fixture(stations.mirror, -PI / 2)
+  box(mirror, walnut, 0,1.5,0,.95,1.76,.11)
+  box(mirror, gold, 0,1.5,.065,.87,1.66,.08)
+  box(mirror, 0x9cb4bb,0,1.5,.12,.76,1.54,.025)
+  for (const x of [-.22,.04]) rod(mirror,0xc0d4ca,[x,1.56,.14],[x+.26,1.87,.14],.01)
+  bake(mirror)
+  const cabinet = fixture(stations.cupboard, -PI / 2)
+  box(cabinet, walnut,0,.69,-.13,1.22,1.35,.42)
+  for (const side of sides) {
+    box(cabinet,oak,side*.3,.69,.096,.54,1.15,.048)
+    box(cabinet,wood,side*.3,.69,.132,.43,.93,.018)
+    ball(cabinet,gold,side*.09,.75,.17,.036)
+  }
+  box(cabinet,gold,0,1.38,-.1,1.28,.045,.54)
+  bake(cabinet)
+  const reserve = group(cabinet,0,1.42,-.09)
+  for (const side of sides) {
+    cyl(reserve,0xc1dbce,side*.24,.14,0,.14,.12,.28,10)
+    cyl(reserve,0x354a44,side*.24,.283,0,.118,.118,.008,10)
+    box(reserve,gold,side*.24+.15,.15,0,.07,.12,.04)
+  }
+  bake(reserve)
+  return (n) => {
+    fixtures.visible = !!n
+    if (!n) return
+    casement.rotation.y = n.windowOpen ? -1.02 : 0
+    reserve.visible = !n.reserveUsed
+  }
+}
+
 export function hall(scene) {
   const lights = []
   const floor = group(scene)
@@ -865,8 +955,9 @@ export function hall(scene) {
     side.userData.side = s
     sidesOfRoom.push(side)
     roomWall(side, 6.6 * s, 0, 13.53, (-s * PI) / 2)
-    for (const z of [-5.64, s === 1 ? -0.94 : -1.58, 2, 5.49]) lamp(side, 6.462 * s, z, (-s * PI) / 2)
-    for (const z of [0.05, 3.773]) frameTurn(side, 6.45 * s, 2.052, z, (-s * PI) / 2)
+    for (const z of [-5.64, s === 1 ? -0.94 : -1.58, 2, s === 1 ? 6.18 : 5.49]) lamp(side, 6.462 * s, z, (-s * PI) / 2)
+    for (const z of s === 1 ? [0.05] : [0.05, 3.773]) frameTurn(side, 6.45 * s, 2.052, z, (-s * PI) / 2)
+    if (s === 1) gardenDoors(side)
     roomWall(side, 6.6 * s, -9, 4.7, (-s * PI) / 2, clubGreen)
     roomWall(side, 6.6 * s, 9.02, 4.7, (-s * PI) / 2, 0x868579)
     if (s < 0) {
@@ -960,8 +1051,10 @@ export function hall(scene) {
     ceiling.visible = finder || !p
     north.visible = finder || !p || (p.z > -5.7 && camera.position.z > -6.55)
   }
+  const fixtures = householdFixtures(scene)
   const books = songbooks(club)
   function props(n, reduced) {
+    fixtures(n)
     seats(n)
     books(n, reduced)
     if (!n || !kitchen.visible) return

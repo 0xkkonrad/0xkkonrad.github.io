@@ -5,6 +5,7 @@ import { inviteCatch } from './returns.mjs'
 import { choose } from './rules.mjs'
 import { pick } from './service.mjs'
 import { index as songs } from './pagina.mjs'
+import { sing } from './fiducit.mjs'
 import { earn, open, slip } from './curve.mjs'
 
 // A cooldown only makes something eligible. The actual cue must come from
@@ -14,12 +15,10 @@ const recipes = [
   ['dark', 2],
   ['zero', 4],
   ['berry', 6, 'light'],
-  ['milk', 8],
   ['blend', 10, 'dark'],
   ['darkBerry', 12, 'dark', 'berry'],
-  ['milkBerry', 14, 'milk', 'berry'],
 ]
-const complex = new Set(['berry', 'blend', 'darkBerry', 'milkBerry'])
+const complex = new Set(['berry', 'blend', 'darkBerry', 'tea'])
 const table = (g) => (g.id < 3 ? 0 : g.id < 7 ? 1 : g.id < 13 ? 2 : g.id < 17 ? 3 : 4)
 const timing = (n) => !!(n.charge || n.recovery || n.prep || n.pouring >= 0)
 const occupied = (n) => n.hands.some(Boolean)
@@ -185,7 +184,7 @@ export class Director {
       n.effect(finishedRound || count >= 4 ? 'cheer' : 'flourish', finishedRound || count >= 4 ? 0.88 : count)
     }
     if (count >= 2) {
-      const points = [75, 150, 300][Math.min(2, count - 2)]
+      const points = [75, 150, 300][Math.min(2, count - 2)] * n.toastBonus
       n.score += points
       n.run = { count, points, text: names[Math.min(2, count - 2)], until: n.t + 1.85 }
       if (count >= 4) n.medals.add('Fuks nad fuksy')
@@ -256,6 +255,8 @@ export class Director {
   }
 
   music(n, queue) {
+    if (n.lastOrders || n.offer?.accepted || n.offer?.first) return false
+    if (n.finalePending || n.fiducit) return false
     const safe = this.canSing(n, queue)
     const encore = n.t >= n.encore
     if (this.invitation && (!safe || n.t > this.invitation + 1)) {
@@ -312,8 +313,7 @@ export class Director {
       n.encore === Infinity &&
       n.t >= this.recoverUntil
     ) {
-      n.effect('refrain', 0.6, pick(songs).id)
-      n.singingUntil = n.t + 18
+      sing(n, 'refrain', pick(songs).id)
       this.refrainAt = n.t
     }
     return false
@@ -340,9 +340,11 @@ export class Director {
     this.heat = this.pressure(n, queue)
     this.ease(n, excitement(n, queue, this.heat))
     if (n.eks || n.cantus || n.singer || n.toasting || n.t < n.silence) return
-    if (this.music(n, queue)) return
+    if (!n.leak && this.music(n, queue)) return
     if (n.story || n.t < this.settleUntil) return
-    const resting = n.t < this.recoverUntil
+    // Keep serving simple tickets through a leak, without stacking an
+    // argument or a song on top of the decision to shut the tap.
+    const resting = !!n.leak || n.t < this.recoverUntil
     const urgent = queue.some((g) => g.order.end - n.t < 12)
     const group = queue.some((g) => g.order.round)
     // A new recipe owns the counter until the player has actually made it.
@@ -512,7 +514,9 @@ export class Director {
     let kind = resting ? 'light' : this.recipe(n, calm && g.buzz < 2)
     const repeat =
       !resting && !newDrink && !queue.some((a) => a.order.lesson) && g.rank !== 'filister' && wantsRepeat(n, g, queue, kind)
-    if (repeat) kind = g.kind
+    if (repeat && g.kind !== 'tea') kind = g.kind
+    if (!n.teaOrdered && !g.buzz && !resting && !n.lastOrders && calm && n.clean >= 2 &&
+        n.elapsed >= 70 + n.seed % 90 && n.elapsed < 235 && n.served >= 5 && n.seed % 5 < 3) kind = 'tea'
     const lesson = g.buzz >= 2 ? !this.hasServedZero : !n.introduced.has(kind)
     if (g.buzz >= 2) this.hasServedZero = true
     // A complaint lasts several seconds. Let the player work on an
@@ -544,7 +548,7 @@ export class Director {
         g.order.end += extra
         if (queue.length === 5) this.draining = true
       }
-      g.order.lesson = lesson || (!!g.order.head && this.foams === 1)
+      g.order.lesson = (kind !== 'tea' && lesson) || (!!g.order.head && this.foams === 1)
     }
     n.spawned++
     this.roundReady = false

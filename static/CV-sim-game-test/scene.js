@@ -3,12 +3,15 @@ import { PI, screenPass, candlelight, group, bake, ball, cyl, rod, line, put, si
 import { hall } from './hall.js'
 import { motion, smooth, view } from './motion.mjs'
 import { fuks, helper } from './fuks.js'
+import { gardenScene } from './garden.js'
+import { ground } from './garden.mjs'
+import { postcardCamera, printAspect } from './postcard-camera.js'
 import { reactions } from './reactions.js'
 import { guest, celebrate, accents } from './party.js'
 import { guests, clamp, stations, counter } from './map.mjs'
 import { guides } from './guides.js'
 
-import { glassware, liquidColor } from './glassware.js'
+import { glassware, liquidColor, monogram } from './glassware.js'
 import { recipes } from './service.mjs'
 import { glance } from './staging.mjs'
 import { pixelBudget } from './resolution.mjs'
@@ -64,11 +67,26 @@ export function stein(parent) {
   cyl(water, 0x88caef, 0, 0.156, 0, 0.119, 0.119, 0.305, 16)
   bake(water)
   const beer = liquid.children.find((c) => c.isMesh)
+  const seal = monogram(root)
+  let teacup
   const positions = beer.geometry.attributes.position
   positions.setUsage(T.DynamicDrawUsage)
   const rest = positions.array.slice()
   let previousX, previousZ, previousAmount
   function fill(m, yaw, side = 1) {
+    const tea = m.kind === 'tea'
+    if (tea && !teacup) {
+      teacup = group(root)
+      cyl(teacup, cream, 0, .13, 0, .17, .11, .23, 16)
+      cyl(teacup, 0x185446, 0, .196, 0, .16, .15, .026, 16)
+      cyl(teacup, amber, 0, .252, 0, .151, .151, .009, 16)
+      line(teacup, cream, [[.13,.205,0],[.233,.212,0],[.243,.135,0],[.116,.075,0]], .019)
+      bake(teacup)
+    }
+    if (teacup) teacup.visible = tea
+    shell.visible = !tea
+    seal.visible = !!m.engraved
+    if (tea) { liquid.visible = foam.visible = water.visible = false; return }
     const x = (m.sx * Math.cos(yaw) + m.sz * Math.sin(yaw)) * side
     const z = m.sz * Math.cos(yaw) - m.sx * Math.sin(yaw)
     const amount = m.fill
@@ -90,7 +108,7 @@ export function stein(parent) {
     foam.position.y = amount * 0.305
     foam.rotation.set(-Math.atan(z * 2.35), 0, Math.atan(x * 2.35))
     foam.scale.y =
-      (m.kind === 'milk' || m.kind === 'milkBerry' || m.head === 'flat' ? 0.12 : m.head === 'tall' ? 1.22 : 0.74) + m.foam * 5
+      (m.head === 'flat' ? 0.12 : m.head === 'tall' ? 1.22 : 0.74) + m.foam * 5
   }
   return { root, fill }
 }
@@ -119,7 +137,7 @@ export function createScene(canvas) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.038, 36)
   const animate = motion()
-  let movement
+  let movement, garden
   const ghost = doubleVision()
   const frustum = new T.Frustum(),
     projection = new T.Matrix4(),
@@ -187,6 +205,13 @@ export function createScene(canvas) {
         resize()
       }
     }
+    if (state?.outside) {
+      garden ??= gardenScene(stein, reduced)
+      garden.frame(dt, state, camera, lens)
+      renderer.render(garden.scene, camera)
+      return state.aim
+    }
+    camera.far = 36
     time += dt
     const t = state?.t || 0,
       p = state?.p
@@ -240,9 +265,16 @@ export function createScene(canvas) {
       camera.fov = portrait ? 53 : Math.max(41, 63 / camera.aspect)
       camera.rotateY(0.013 * Math.sin(time * 0.49) * sway)
     }
+    if (state?.looking && !lens) {
+      camera.position.set(p.x + 1.65, 1.48, p.z + .12)
+      camera.lookAt(p.x, 1.13, p.z)
+      camera.fov = portrait ? 54 : 43
+      camera.near = .12
+    }
     camera.updateProjectionMatrix()
-    clockwork.minute.rotation.z = (-t * PI) / 30
-    clockwork.hour.rotation.z = (-(7 + t / 60) * PI) / 6
+    const wallTime = state?.elapsed ?? t
+    clockwork.minute.rotation.z = (-wallTime * PI) / 30
+    clockwork.hour.rotation.z = (-(7 + wallTime / 60) * PI) / 6
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     cutaway(p, camera, frustum, !!lens)
@@ -298,7 +330,8 @@ export function createScene(canvas) {
     const tapsOpen = state?.taps
     for (const tap of taps) {
       tap.root.visible = !!tapsOpen?.includes(recipes[tap.id])
-      tap.flow.visible = state?.pouring >= 0 && !state.pourFix?.high && state.tapKind === tap.id
+      const stuck = state?.leak?.tap.id === tap.id && state.t - state.leak.at > 0.16
+      tap.flow.visible = stuck || (state?.pouring >= 0 && !state.pourFix?.high && state.tapKind === tap.id)
       tap.handle.rotation.x = tap.flow.visible ? 0.8 : 0
     }
     atTap.root.visible = state?.pouring >= 0
@@ -343,26 +376,54 @@ export function createScene(canvas) {
     }
     return aim
   }
+  const compose = postcardCamera()
+  function drawPostcard() {
+    const n = lastState
+    const portrait = compose(n)
+    const field = new T.Frustum().setFromProjectionMatrix(
+      projection.multiplyMatrices(portrait.projectionMatrix, portrait.matrixWorldInverse),
+    )
+    const extras = []
+    try {
+      cutaway(n.p, portrait, field, true)
+      for (const [i, actor] of players.entries()) {
+        if (!actor.body.visible && n.people[i].present) {
+          extras.push(actor)
+          actor.body.visible = true
+        }
+      }
+      renderer.render(scene, portrait)
+    } finally {
+      for (const actor of extras) actor.body.visible = false
+      cutaway(n.p, camera, frustum)
+    }
+  }
   // WebGL discards the drawing buffer after presentation. Render the
   // exposed frame synchronously, with world guides and double vision
   // disabled, so even deferred captures are clean. Spend pixels only
   // on the photo itself, regardless of the live frame's adaptive budget.
-  function snapshot(longEdge = 1440) {
+  function snapshot(longEdge = 1440, automatic = false) {
     if (renderer.getContext().isContextLost()) return null
+    const exposed = lastState?.outside ? garden.scene : scene
     const show = markers.visible
     const live = screenPass.value
     try {
       markers.visible = false
       screenPass.value = true
-      renderer.setDrawingBufferSize(innerWidth, innerHeight, longEdge / Math.max(innerWidth, innerHeight))
-      renderer.render(scene, camera)
+      if (automatic) {
+        renderer.setDrawingBufferSize(longEdge, Math.round(longEdge / printAspect), 1)
+        drawPostcard()
+      } else {
+        renderer.setDrawingBufferSize(innerWidth, innerHeight, longEdge / Math.max(innerWidth, innerHeight))
+        renderer.render(exposed, camera)
+      }
       const image = canvas.toDataURL('image/jpeg', 0.89)
       return image.startsWith('data:image/jpeg') ? image : null
     } finally {
       markers.visible = show
       screenPass.value = live
       resize()
-      if (live) renderer.render(scene, camera)
+      if (live) renderer.render(exposed, camera)
       else renderer.render(ghost.screen, ghost.lens)
     }
   }
@@ -374,9 +435,7 @@ export function createScene(canvas) {
   function develop(longEdge = 850) {
     const gl = renderer.getContext()
     if (gl.isContextLost()) return Promise.resolve(null)
-    const scale = longEdge / Math.max(innerWidth, innerHeight)
-    const width = Math.round(innerWidth * scale),
-      height = Math.round(innerHeight * scale)
+    const width = longEdge, height = Math.round(longEdge / printAspect)
     const show = markers.visible
     const live = screenPass.value
     let pixels
@@ -385,7 +444,7 @@ export function createScene(canvas) {
       screenPass.value = false
       film.setSize(width, height)
       renderer.setRenderTarget(film)
-      renderer.render(scene, camera)
+      drawPostcard()
       // The pixels are copied into a GPU buffer now, so the target is free again.
       pixels = renderer.readRenderTargetPixelsAsync(film, 0, 0, width, height, new Uint8Array(width * height * 4))
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
@@ -478,7 +537,7 @@ export function createScene(canvas) {
     for (const e of n.empties) if (!e.slide) test(e, 1.08, r * 0.55)
     for (const e of n.shards) test(e, 0.11, r * 0.79)
     for (const e of n.puddles) test(e, 0.11, r * 0.79)
-    if (n.hands.some(Boolean) || n.dirty || n.toastTarget === n.helper) test(n.helper, 1.24, r * 0.85)
+    if (n.hands.some(Boolean) || n.dirty || n.waterOffered || n.toastTarget === n.helper) test(n.helper, 1.24, r * 0.85)
     for (const item of n.loose) test(item, item.y + 0.18, r * 0.56)
     return selected
   }
@@ -487,8 +546,10 @@ export function createScene(canvas) {
     pointerNdc.set((cursor.x / innerWidth) * 2 - 1, 1 - (cursor.y / innerHeight) * 2)
     pointerRay.setFromCamera(pointerNdc, camera)
     const { origin, direction } = pointerRay.ray
-    if (direction.y > -0.05) return null
-    const d = -origin.y / direction.y
+    const slope = lastState?.outside ? ground(1) : 0
+    const vertical = direction.y - direction.z * slope
+    if (vertical > -0.05) return null
+    const d = (origin.z * slope - origin.y) / vertical
     const eye = { x: origin.x, y: origin.y, z: origin.z }
     return { x: origin.x + d * direction.x, z: origin.z + d * direction.z, eye }
   }

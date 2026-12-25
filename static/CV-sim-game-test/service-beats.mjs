@@ -26,7 +26,6 @@ export function forgetStreak(n, nearMiss = false) {
 }
 
 export function celebratePass(n, g, byHelper, gold, order) {
-  if (g.kind === 'milk' && ++n.milkCount === 5) n.medals.add('Mleczarz')
   if (byHelper) n.delegated++
   if (n.delegated >= 5) n.medals.add('Zgrany duet')
   // An errand counts when the guest gets the mug. A catch or a wash

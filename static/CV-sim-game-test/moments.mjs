@@ -11,8 +11,12 @@ const mugs = (n) => plural(n, 'kufel', 'kufle', 'kufli')
 // The keys also identify saved challenges. A displayed title can change
 // without changing the award that triggered it.
 const medals = {
+  'Suchą stopą': ['Suchą stopą', 'Zakręciłem kran, zanim pierwsza kropla spadła na podłogę.', 'Zdążysz w sześć sekund?'],
+  'W pół drogi': ['W pół drogi', 'Dostał kufel, zanim doszedł do kuchni.', 'Złapiesz go w przejściu?'],
+  'Rzutem na taśmę': ['Rzutem na taśmę', 'Cały stół obsłużony w ostatnich pięciu sekundach.', 'Zdążysz przed północą?'],
+  'W samą porę': ['W samą porę', 'Obsłużyłem gościa, kiedy grzała się woda na herbatę.', 'Zdążysz przed gwizdkiem?'],
   Mleczarz: ['Mleczarz', 'Pięć kufli mleka. Dziwna knajpa.', 'Kto zamówi szóste?'],
-  Abstynent: ['Abstynent', 'Północ. Ani toastu, ani eksa.', 'Dotrwasz tak do pierwszej?'],
+  Abstynent: ['Abstynent', 'Północ. Ani toastu, ani eksa.', 'Spróbujesz na trzeźwo?'],
   'Złoty środek': ['Złoty środek', 'Trzy minuty na dwóch kuflach.', 'Wytrzymasz cztery minuty?'],
   'Jeszcze jeden i idę': ['Jeszcze jeden i idę', 'Czwarty kufel. Nikt mnie nie zmuszał.', 'Którędy do kuchni?'],
   'Trzeźwy jak filister': ['Trzeźwy jak filister', 'O północy znów trzeźwy.', 'Zdążysz przed północą?'],
@@ -27,7 +31,7 @@ const medals = {
   'Jak zwykle': ['Jak zwykle', '„To samo, fuksie!” Pamiętałem.', 'Ile twarzy zapamiętasz?'],
   'Podwójnie w punkt': ['Podwójnie w punkt', 'W sam środek przy kranie i przy stole.', 'Trafisz dwa razy?'],
   'Piana na życzenie': ['Piana na życzenie', 'Co do milimetra.', 'Trafisz w gwiazdkę?'],
-  'Do rana': ['Już północ!', 'A oni wciąż wołają o piwo.', 'Wytrzymasz do pierwszej?'],
+  'Do rana': ['Już północ!', 'Ostatni dzwonek w Domu Weleckim.', 'Ile kufli zdążysz podać?'],
   'Cały stół!': ['Cały stół!', 'Trzy kufle na czas.', 'Zdążysz przy dwóch stołach?'],
   'Suum cuique': ['Suum cuique', 'Osiem podań bez pomyłki.', 'Dasz radę podać dziesięć z rzędu?'],
   'Zgrany duet': ['Zgrany duet', 'Drugi fuks zaniósł już pięć kufli.', 'Ile zaniesiecie we dwóch?'],
@@ -67,7 +71,7 @@ function expose(roll, image) {
   return roll.frames.push(image) - 1
 }
 
-export function takePhoto(roll, n, image) {
+export function takePhoto(roll, n, image, outside = false) {
   const photos = roll.cards.filter((c) => c.category === 'Zdjęcie')
   const number = Number(photos.at(-1)?.key.split('-')[1] || 0) + 1
   // Keep the twelve most recent manual exposures. Never recycle a medal.
@@ -81,7 +85,8 @@ export function takePhoto(roll, n, image) {
   const shot = card(
     n,
     'photo-' + number,
-    ['Z knajpy', 'Zdjęcie nr ' + number, 'Wpadniesz na następną knajpę?'],
+    outside ? ['Ogród Welecji', 'Chocimska 4, Warszawa', 'Spotkamy się pod lipą?']
+      : ['Z knajpy', 'Zdjęcie nr ' + number, 'Wpadniesz na następną knajpę?'],
     frame,
     'Zdjęcie',
   )
@@ -226,7 +231,7 @@ export function closeNight(roll, n, best, snapshot) {
     card(
       n,
       'end',
-      ['Piąty kufel', 'O ' + n.clock + ' urwał mi się film.', 'Ustoisz dłużej?'],
+      n.midnight ? ['Północ', 'Ostatnie zamówienia za nami.', 'Pobijesz mój wynik?'] : ['Piąty kufel', 'O ' + n.clock + ' urwał mi się film.', 'Ustoisz dłużej?'],
       last < 0 ? cover : last,
       'Finał',
     ),

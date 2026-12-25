@@ -13,6 +13,7 @@
   position: fixed;
   inset: 0;
 }
+[data-view='finished'] #tools,
 [data-view='lost'] #tools {
   display: none;
 }
@@ -529,4 +530,14 @@
     gap: 0.3em 0.5em;
     margin: 0.5em 0;
   }
+}
+
+@media (orientation: landscape) and (max-height: 530px) {
+  .finalSpread { padding: .4em 0; gap: 2em }
+  .finalScore .dekle { display: inline-flex; vertical-align: middle; margin: 0 .6em 0 0 }
+  .finalScore .dekle img { width: 1.65em }
+  .finalScore .resultScore { display: inline-block; vertical-align: middle; font-size: 2em }
+  .finalScore .verdict { font-size: 2.45em }
+  .finalScore dl { margin: .45em 0; padding: .4em 0 }
+  .finalScore .duet { margin-bottom: .45em }
 }

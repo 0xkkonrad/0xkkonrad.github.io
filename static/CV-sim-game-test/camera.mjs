@@ -1,4 +1,5 @@
 import { angle, canPhotograph, clamp, collide, distance, stations } from './map.mjs'
+import { gardenBounds } from './garden.mjs'
 
 export function atCamera(n) {
   return canPhotograph(n) && distance(n.p, stations.camera) <= stations.camera.reach
@@ -31,6 +32,7 @@ export function moveLens(lens, n, right, forward, stride) {
   for (let i = 0; i < steps; i++) {
     lens.x += ((right * c - forward * s) * scale) / steps
     lens.z -= ((right * s + forward * c) * scale) / steps
-    collide(lens, n.people, n.helper)
+    if (n.outside) gardenBounds(lens)
+    else collide(lens, n.people, n.helper)
   }
 }

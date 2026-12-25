@@ -1,3 +1,25 @@
+:is(.badge, .tapName, #stock).engraved::after {
+  content: 'F';
+  position: absolute;
+  top: -0.45em;
+  right: -0.5em;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  background: #07392e;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: bold 1em Georgia, serif;
+  width: 1.25em;
+  height: 1.25em;
+}
+#stock.engraved::after {
+  position: static;
+  flex: none;
+}
+.ticket.engraved.wants-foam small {
+  color: #184834;
+}
 .ticket.needs-juice small,
 .ticket.wants-foam small {
   color: #84243e;
@@ -18,7 +40,7 @@
   }
 }
 @media (min-width: 741px) and (max-width: 800px), (max-height: 500px) and (max-width: 725px) {
-  #tickets .ticket:has(.darkBerry, .milkBerry, .berry),
+  #tickets .ticket:has(.darkBerry, .berry),
   #tickets .ticket.wants-foam {
     flex-direction: column;
   }

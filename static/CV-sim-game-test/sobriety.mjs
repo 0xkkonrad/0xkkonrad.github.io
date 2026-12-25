@@ -8,7 +8,7 @@ export const napSeconds = 10
 // Offer a borrowed cup. It is separate from the eight circulating kitchen mugs.
 export function inviteToast(n, g, occasion) {
   if (!g || !open(n, 'toast') || n.offer || n.drinks >= 4 || n.toasting || n.eks || n.pendingEks || n.t < n.nextToast) return
-  const at = n.t + (occasion === 'song' ? 3.35 : occasion === 'helper' ? 0.2 : 1.1)
+  const at = n.t + (occasion === 'song' ? 3.35 : 0)
   n.offer = { g, at, until: at + 8.5, occasion }
 }
 
@@ -30,7 +30,7 @@ export function toastTarget(n) {
     n.charge ||
     n.prep ||
     n.pouring >= 0 ||
-    n.hands.some(Boolean) ||
+    (invite.accepted ? n.hands.every(Boolean) : n.hands.some(Boolean)) ||
     n.drinks >= 4
   )
     return null
@@ -40,7 +40,7 @@ export function toastTarget(n) {
 }
 
 export function acceptToast(n, host) {
-  if (n.offer?.g !== host || !available(n, host) || n.drinks >= 4 || n.eks || n.pendingEks || n.hands.some(Boolean))
+  if (n.offer?.g !== host || !available(n, host) || distance(n.p, host) > 2.45 || acrossWall(n.p, host) || n.drinks >= 4 || n.eks || n.pendingEks || n.hands.every(Boolean))
     return false
   n.toastHost = host
   n.toastAt = n.t
@@ -87,7 +87,10 @@ export function toastAfterDelivery(n, g, byHelper, perfect, table) {
     return
   }
   if (n.impairment === 4 && perfect && ++n.unsteadyPasses === 5) n.medals.add('Nie po mnie widać')
-  if (table) inviteToast(n, g, 'table')
+  if (!n.firstToastShown && open(n, 'toast')) {
+    inviteToast(n, g, 'service')
+    if (n.offer?.g === g) n.offer.first = true
+  } else if (table) inviteToast(n, g, 'table')
   else if (g.storyTold) inviteToast(n, g, 'story')
   else if (perfect || n.served === 2 || n.served % 4 === 0) inviteToast(n, g, 'service')
   g.storyTold = false
@@ -113,17 +116,21 @@ export function tickSobriety(n, dt) {
     if (n.toasting) return
     n.toastHost = null
     addDrink(n, true)
+    n.toastBonusUntil = n.t + 20
     return
   }
   if (n.offer) {
     const offer = n.offer
     const g = offer.g
     const song = n.cantus || n.singer
-    if (n.t >= offer.until || n.eks || n.pendingEks || !available(n, g) || (song && offer.occasion !== 'song')) {
+    // The countdown limits when to join. Let an in-time clink finish.
+    const expired = n.t >= offer.until && n.recovery?.type !== 'toast'
+    if (expired || n.eks || n.pendingEks || !available(n, g) || (song && offer.occasion !== 'song')) {
       if (n.recovery?.type === 'toast') n.release()
       n.offer = null
-    } else if (!offer.spoken && n.t >= offer.at && !n.cantus && !n.hands.some(Boolean) && distance(n.p, g) < 5.5) {
+    } else if (!offer.spoken && n.t >= offer.at && !n.cantus && !n.hands.every(Boolean)) {
       offer.spoken = true
+      if (offer.first) n.firstToastShown = true
       // The invitation stands as long as his words do, however late he says them.
       offer.until = Math.max(offer.until, n.t + 3.1)
       n.nextToast = n.t + 19

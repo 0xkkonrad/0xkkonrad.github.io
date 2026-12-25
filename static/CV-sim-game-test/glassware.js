@@ -4,6 +4,30 @@ import { returnLimit } from './returns.mjs'
 import { inventory, recipes } from './service.mjs'
 import { hazardRadius, poolCapacity } from './map.mjs'
 
+// All views share the same gold monogram on a green enamel band. A letter on
+// each face keeps it legible as a mug turns in flight or hangs upside down.
+let stamp
+export function monogram(parent) {
+  if (!stamp) {
+    const mold = new T.Group()
+    const gold = 0xffce52
+    cyl(mold, 0x07392e, 0, 0.16, 0, 0.136, 0.136, 0.15, 24)
+    for (const y of [0.085, 0.235]) cyl(mold, gold, 0, y, 0, 0.14, 0.14, 0.018, 24)
+    for (let i = 0; i < 4; i++) {
+      const face = group(mold)
+      face.rotation.y = (i * PI) / 2
+      box(face, gold, -0.027, 0.16, 0.136, 0.021, 0.102, 0.012)
+      box(face, gold, 0, 0.204, 0.136, 0.075, 0.018, 0.012)
+      box(face, gold, -0.005, 0.16, 0.136, 0.064, 0.017, 0.012)
+    }
+    stamp = bake(mold)
+  }
+  const seal = stamp.clone()
+  seal.visible = false
+  parent.add(seal)
+  return seal
+}
+
 // Recolour the amber facets once per recipe change. Keep reflections, foam
 // and the silver handle intact on both the player and the guest models.
 export function liquidColor(mesh, kind = 'light') {
@@ -58,12 +82,16 @@ function dryingRack(scene, glass) {
   }
   bake(wood)
   wood.add(clean, alert)
+  const seal = monogram(wood)
+  seal.position.set(-1.5 * 0.406, 0.525, -0.245)
+  seal.rotation.x = PI
   clean.computeBoundingSphere()
   return (n, t) => {
     wood.visible = !!n && n.p.z > 1.65
     if (!wood.visible) return
-    clean.count = n.clean
+    clean.count = Math.min(n.clean, inventory)
     clean.visible = clean.count > 0
+    seal.visible = clean.visible && n.mugOwner !== null && !n.personalMug
     alert.visible = n.clean <= 2
     if (alert.visible) {
       alert.material.color.setHex(n.clean ? 0xffab22 : 0xff3224).multiplyScalar(0.72 + 0.28 * Math.cos(t * 9))
@@ -151,6 +179,8 @@ export function glassware(scene, hero) {
   const glass = bake(mold)
   const stack = new T.InstancedMesh(glass.geometry, new T.MeshBasicMaterial({ vertexColors: true }), inventory)
   const stock = dryingRack(scene, stack)
+  const seal = monogram(scene)
+  seal.matrixAutoUpdate = false
   const spills = spillMarks(scene)
   const shards = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial({ color: 0xd9fcff }), inventory * 11)
   const bubbles = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: 0xe8faff }), 22)
@@ -168,10 +198,17 @@ export function glassware(scene, hero) {
   }
   return (n, reduced) => {
     stack.count = shards.count = bubbles.count = 0
+    seal.visible = false
     stock(n, reduced ? 0 : n?.t)
     spills(n)
     if (!n) return
-    for (const e of n.empties) put(stack, e.x, e.y, e.z, 1.08, 1.08, 1.08, e.slide ? n.t * 5 : 0)
+    for (const e of n.empties) {
+      put(stack, e.x, e.y, e.z, 1.08, 1.08, 1.08, e.slide ? n.t * 5 : 0)
+      if (n.personalMug === e) {
+        seal.visible = true
+        seal.matrix.copy(drawer.matrix)
+      }
+    }
     for (const o of n.shards)
       for (let i = 0; i < 11; i++) {
         const a = i * 2.39,
@@ -191,9 +228,14 @@ export function glassware(scene, hero) {
         drawer.rotation.set(0, PI - angle, 0)
         drawer.updateMatrix()
         drawer.matrix.premultiply(hero.returns.matrixWorld)
+        if (i === 0 && n.personalMug === 'dirty') {
+          seal.visible = true
+          seal.matrix.copy(drawer.matrix)
+        }
         stack.setMatrixAt(stack.count++, drawer.matrix)
       }
     }
+    if (seal.visible) seal.matrixWorldNeedsUpdate = true
     if (n.recovery?.wash || n.recovery?.type === 'sweep') {
       const { obj, wash } = n.recovery
       for (let i = 0; i < 22; i++) {

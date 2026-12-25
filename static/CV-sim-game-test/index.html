@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="./summons.css" />
     <link rel="stylesheet" href="./postcards.css" />
     <link rel="stylesheet" href="./challenge.css" />
+    <link rel="stylesheet" href="./garden.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -62,11 +63,12 @@
       </section>
       <section id="hud" hidden>
         <div id="pocket">
-          <div class="clock"><time></time><span id="drinks"></span></div>
+          <div class="clock"><time aria-label="Czas do północy"></time><span id="drinks"></span></div>
           <div id="mood" role="meter" aria-label="Cierpliwość sali" aria-valuemin="0" aria-valuemax="100">
             <span>Cierpliwość</span>
             <div><i></i></div>
           </div>
+          <div id="scoreLine"><b id="livePoints"></b><small id="scoreGoal"></small><b id="toastBonus"></b></div>
           <div id="stock"></div>
         </div>
         <div id="tickets" aria-label="Zamówienia"></div>
@@ -74,10 +76,23 @@
         <div id="run" hidden><strong></strong><span></span></div>
         <div id="tags"></div>
         <div id="way" hidden><span>➤</span><strong></strong></div>
-        <div id="pagina" hidden>
-          <button id="number" aria-controls="digits"><strong>Pagina!</strong><span></span><b></b><time></time></button><i></i>
+        <div id="answer">
+          <div id="pagina" hidden>
+            <button id="number" aria-controls="digits"><strong>Pagina!</strong><span></span><b></b><time></time></button><i></i>
+          </div>
+          <div id="digits" hidden></div>
         </div>
-        <div id="digits" hidden></div>
+        <section id="fiducit" aria-labelledby="fidTitle" hidden>
+          <div>
+            <header><h2 id="fidTitle">Fiducit!</h2><b id="fidTime"></b></header>
+            <button type="button" id="pitch" aria-label="Śpiewaj. W górę lub w dół zmieniasz wysokość głosu.">
+              <span class="partner"><b>◆ Fuks</b></span>
+              <span class="player"><b>Ty ●</b></span>
+            </button>
+            <div class="fidTrack"><i></i></div>
+            <footer><strong role="status" id="fidStatus"></strong><span id="fidKeys"></span></footer>
+          </div>
+        </section>
         <section id="volume" hidden>
           <div class="binding">
             <h2>Śpiewnik</h2>
@@ -111,10 +126,13 @@
             </div>
           </div>
         </section>
+        <div id="mirrorTools" hidden><button id="straighten">Popraw bandę</button><button id="wipeSuit">Wytrzyj piwo</button><button id="leaveMirror">Odejdź</button></div>
+        <span id="toastMarker" hidden aria-hidden="true">🍻</span>
+        <button id="joinToast" type="button" hidden><span>🍻 Toast</span><small>×2 pkt · 20 s<br>+1 kufel</small></button>
         <div id="aim" hidden></div>
         <div id="dest" hidden></div>
         <div id="meter" hidden>
-          <div class="action"><span id="doing"></span><span id="headHint" hidden></span></div>
+          <div class="action"><span id="halfPour" hidden></span><span id="doing"></span><span id="headHint" hidden></span></div>
           <div id="power"><i id="otherZone" hidden></i><i id="zone"></i> <i id="foamMark" hidden></i><b id="needle"></b></div>
           <strong id="prompt"></strong>
           <small id="centreHint" hidden>Premia za sam środek</small>
@@ -122,6 +140,7 @@
         <div id="call"></div>
         <div id="hint"></div>
         <div id="notice" role="status"></div>
+        <button id="backInside" type="button">↩ Do sali <kbd>Esc</kbd></button>
         <div id="touch">
           <div id="stick" hidden><i></i></div>
           <div id="stickHome" aria-hidden="true"><i></i></div>

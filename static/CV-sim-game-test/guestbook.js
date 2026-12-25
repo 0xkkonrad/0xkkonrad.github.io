@@ -88,6 +88,7 @@ function makeDialog() {
         <span id="guestSubject" role="img">${'<i></i>'.repeat(guestbookDares.length)}</span>
         <button id="nextDare" aria-label="Następny temat">${subjectArrow}</button>
       </nav>
+      <button id="openLedger" aria-controls="oldLedger" hidden>Wcześniejsze wpisy</button>
     </div>
     <div class="bindingRight">
       <div class="inkHead"><span id="guestMood"></span><time></time>
@@ -112,12 +113,21 @@ function makeDialog() {
         <button id="rewriteInk">Od nowa</button>
         <button id="viewEntry">Pocztówki ${subjectArrow}</button>
       </div>
-    </div>`
+    </div>
+    <section id="oldLedger" hidden>
+      <img alt="Wpis z poprzedniej knajpy">
+      <p id="entryTitle" aria-live="polite"></p>
+      <nav aria-label="Wcześniejsze wpisy">
+        <button id="olderEntry" aria-label="Poprzedni wpis">‹</button>
+        <button id="backToInk">Wróć do wpisu</button>
+        <button id="newerEntry" aria-label="Następny wpis">›</button>
+      </nav>
+    </section>`
   document.body.append(dialog)
   return dialog
 }
 
-export function createGuestbook({ onChange, save, view, prompt }) {
+export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
   const dialog = makeDialog()
   const $ = (selector) => dialog.querySelector(selector)
   const canvas = $('#guestInk'),
@@ -144,6 +154,32 @@ export function createGuestbook({ onChange, save, view, prompt }) {
     hint.textContent = signed ? reply : side ? 'Pióro chodzi na odwrót.' : 'Miejsce na podpis lub rysunek'
   }
 
+  const ledger = $('#oldLedger')
+  let archive = [],
+    leaf = 0
+  function browse(index) {
+    if (!archive.length) return
+    release()
+    leaf = (index + archive.length) % archive.length
+    const saved = archive[leaf]
+    ledger.querySelector('img').src = saved.image
+    $('#entryTitle').textContent = saved.title + ' · ' + (leaf + 1) + '/' + archive.length
+    $('#olderEntry').disabled = $('#newerEntry').disabled = archive.length === 1
+    if (ledger.hidden) {
+      ledger.hidden = false
+      dialog.setAttribute('aria-labelledby', 'entryTitle')
+      $('#backToInk').focus()
+    }
+  }
+  function write() {
+    ledger.hidden = true
+    dialog.setAttribute('aria-labelledby', 'guestTitle')
+    if (dialog.open) $('#openLedger').focus()
+  }
+  $('#openLedger').onclick = () => browse(0)
+  $('#olderEntry').onclick = () => browse(leaf - 1)
+  $('#newerEntry').onclick = () => browse(leaf + 1)
+  $('#backToInk').onclick = write
   function release() {
     if (pointer != null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
     pointer = stroke = last = null
@@ -261,9 +297,17 @@ export function createGuestbook({ onChange, save, view, prompt }) {
   }
   dialog.oncancel = (e) => {
     e.preventDefault()
-    close()
+    if (ledger.hidden) close()
+    else write()
   }
   dialog.onkeydown = (e) => {
+    if (!ledger.hidden) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        browse(leaf + (e.key === 'ArrowLeft' ? -1 : 1))
+      }
+      return
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       if (!undo.hidden) undo.click()
@@ -287,6 +331,13 @@ export function createGuestbook({ onChange, save, view, prompt }) {
         subject = firstSubject(n, prompt?.(n))
         pages = []
       }
+      write()
+      $('#openLedger').hidden = true
+      pastEntries?.().then((entries) => {
+        if (night !== n) return
+        archive = entries
+        $('#openLedger').hidden = !entries.length
+      })
       side = Number(n.impairment > 0)
       turn(0)
       dialog.showModal()

@@ -4,6 +4,32 @@ import { choose, nextOpportunity } from './rules.mjs'
 
 const homeWait = 4
 
+// An impatient guest walks to the near side of the kitchen doorway. Keep
+// the opposite lane open, including its bend around the end of the tables.
+function complain(n) {
+  if (n.served < 2 || n.t < n.nextComplaint || n.t < n.director.recoverUntil || n.story || n.charge) return
+  const spill = n.puddles.find((o) => o.leak)
+  for (const g of n.waiting) {
+    const o = g.order
+    if (o.walked || o.soberOnly || o.end - n.t < 2.4 || !g.present || g.glass || g.blocking || g.closingWindow) continue
+    if (o.level !== 2 && !(spill && o.draining)) continue
+    if (g.id < 3 || Math.abs(Math.abs(g.seatX) - 2) > 1.2 || g.sleepUntil > n.t || distance(n.p, g) < 1.35) continue
+    const lane = 2 * Math.sign(g.seatX)
+    if ((spill && Math.sign(spill.x) !== Math.sign(lane)) || !aisleClear(n, lane) || !aisleClear(n, -lane)) continue
+    o.walked = true
+    g.walkYaw = g.look
+    g.walkSpeed = g.walkPhase = 0
+    g.blocking = g.stand = true
+    g.roaming = { angry: true, lane, endZ: 6.78, progress: 0, start: n.t + 0.45, speed: 1.6 }
+    n.roamer = g
+    n.nextComplaint = n.t + 24
+    n.director.strollAt = n.t
+    n.say(g, 'Sam pójdę do kuchni!', 2)
+    n.director.mark(n, 'Młyn', 'Gość idzie do kuchni')
+    return
+  }
+}
+
 // A guest leaves a long table to visit a neighbour. Choose the aisle while the
 // fuks can still change course at one of its ends. The other route stays clear.
 function invite(n) {
@@ -73,7 +99,10 @@ export function updateRoaming(n, dt) {
   )
   const busy = n.block || n.eks || n.cantus || n.singer || n.toasting || teaching || n.empties.some((e) => e.slide)
   if (!n.roamer) {
-    if (!busy && open(n, 'stroll')) invite(n)
+    if (!busy && (open(n, 'stroll') || n.puddles.some((o) => o.leak))) {
+      complain(n)
+      if (!n.roamer && open(n, 'stroll')) invite(n)
+    }
     return
   }
   const g = n.roamer,
@@ -81,13 +110,16 @@ export function updateRoaming(n, dt) {
   // Turn back rather than teleporting into the chair if another event begins.
   // Finishing a delivery ends the outgoing detour. A guest who only
   // started walking on the return trip should still take his full walk.
-  const delivered = n.director.deliveredAt > n.director.strollAt && !n.hands.some(Boolean) && Math.abs(n.p.z) < 6.35
+  const delivered = trip.angry
+    ? !g.order
+    : n.director.deliveredAt > n.director.strollAt && !n.hands.some(Boolean) && Math.abs(n.p.z) < 6.35
   const across = Math.abs(trip.lane - g.seatX)
   const total = across + Math.abs(trip.endZ - g.seatZ)
-  const at = (u) => ({
-    x: g.seatX + Math.sign(trip.lane - g.seatX) * Math.min(u, across),
-    z: g.seatZ + Math.sign(trip.endZ - g.seatZ) * Math.max(0, u - across),
-  })
+  const at = (u) => {
+    const z = g.seatZ + Math.sign(trip.endZ - g.seatZ) * Math.max(0, u - across)
+    const bend = trip.angry ? Math.sign(trip.lane) * clamp((z - 3.75) / 2.6) : 0
+    return { x: g.seatX + Math.sign(trip.lane - g.seatX) * Math.min(u, across) - bend, z }
+  }
   // He stops at the rim of glass or beer in his own lane, as the fuks does.
   const blocked = (u) => {
     const ahead = at(clamp(u, 0, total))
@@ -100,6 +132,10 @@ export function updateRoaming(n, dt) {
     trip.start = n.t
   }
   const speed = trip.yielding ? 2.1 : trip.speed
+  if (trip.angry && !trip.returning && (n.charge?.obj === g || trip.arrived)) {
+    g.walkSpeed = 0
+    return
+  }
   // On the way home he waits there for a cleanup, then steps over it to reach his chair.
   if (trip.returning && n.t >= trip.start && blocked(trip.progress - speed * dt)) {
     trip.waitFrom ??= n.t
@@ -113,7 +149,7 @@ export function updateRoaming(n, dt) {
   const { x, z } = at(next)
   const near = Math.hypot(n.p.x - x, n.p.z - z)
   if (!trip.returning && near < 0.9 && near < distance(n.p, g)) {
-    trip.returning = true
+    if (!trip.angry) trip.returning = true
     g.walkSpeed = 0
     return
   }
@@ -125,12 +161,16 @@ export function updateRoaming(n, dt) {
   g.z = z
   trip.progress = next
   if (next === total && !trip.returning) {
+    if (trip.angry) {
+      trip.arrived = true
+      return
+    }
     trip.returning = true
     trip.start = n.t + 0.45
   } else if (!next && trip.returning) {
     n.roamer = g.roaming = null
     g.blocking = g.stand = false
     g.walkSpeed = 0
-    g.cool = n.t + 1
+    g.cool = Math.max(g.cool, n.t + 1)
   }
 }

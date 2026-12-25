@@ -16,6 +16,7 @@ const cues = {
   splash: [0.52, 0.22, 0.32],
   wipe: [0.53, 0.29, 0.2],
   sweep: [0.66, 0.31, 0.23],
+  whistle: [.85, 1, .32],
   cap: [0.47, 0.19, 0.28],
   shake: [0.65, 0.33, 0.22],
   tap: [0.36, 0.15, 0.23],
@@ -151,6 +152,14 @@ function render(ctx, key, duration) {
       }
       break
     }
+    case 'whistle':
+      rub(0, .82, 1100, 6500, .32)
+      for (let i = 0, phase = 0; i < out.length; i++) {
+        const t = i / rate
+        phase += 2 * Math.PI * (1280 + 420 * Math.min(1, t * 5) + 22 * Math.sin(t * 27)) / rate
+        out[i] += Math.min(1, t * 7) * Math.min(1, (.85 - t) * 6) * (.65 * Math.sin(phase) + .1 * Math.sin(2 * phase))
+      }
+      break
     case 'cap':
       ring(0, 407, 0.059, 0.63)
       rub(0, 0.043, 370, 3800, 1.2)

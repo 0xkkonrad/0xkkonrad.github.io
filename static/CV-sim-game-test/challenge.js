@@ -50,7 +50,7 @@ function rememberDaily(d) {
 
 function describe(d) {
   if (d.goal === 'drawing') return guestbookDares[d.prompt] + ' Księga czeka w sali klubowej.'
-  if (d.goal === 'photo') return 'Kto lepiej uchwyci minę filistra? Aparat leży przy fortepianie.'
+  if (d.goal === 'photo') return 'Aparaty stoją przy fortepianie i na ścieżce w ogrodzie.'
   if (d.goal === 'free') return 'Ci sami goście, te same pieśni.'
   if (d.required) return 'Podania drugiego fuksa też się liczą.'
   if (d.day && !d.best) return 'Dziś wszyscy gramy z tymi samymi gośćmi.'

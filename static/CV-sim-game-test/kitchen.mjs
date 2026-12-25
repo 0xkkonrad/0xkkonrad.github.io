@@ -1,5 +1,6 @@
 import { beginTiming, cueEntry, sweep, targetBand } from './timing.mjs'
 import { mug } from './physics.mjs'
+import { closeTap, springTap, tickLeak } from './tap-leak.mjs'
 import { clamp, distance } from './map.mjs'
 import { recipes, foamNames, prepPlan, syrupHint, syrupStep } from './service.mjs'
 
@@ -7,12 +8,14 @@ const headTargets = { flat: 0.748, tall: 0.862 }
 
 // The hand a tap would fill: a mug still waiting for this drink, else a free one.
 export function pourHand(n, kind) {
+  if (n.hands.some((m) => m?.kind === 'tea') || kind === 'tea') return -1
   let i = kind === 'dark' ? n.hands.findIndex((m) => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < 0.66)) : -1
   if (i < 0)
     i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
   return i < 0 ? n.hands.indexOf(null) : i
 }
 export function startTap(n, tap) {
+  if (n.leak?.tap === tap) return closeTap(n)
   const kind = tap.id
   const plan = prepPlan(n)
   const syrup = kind === 'berry'
@@ -34,6 +37,11 @@ export function startTap(n, tap) {
   }
   const fresh = !n.hands[i]
   if (fresh) {
+    const personal = !n.personalMug && plan.find((r) => r.order.engraved)
+    if (personal && n.clean === 1 && personal.order.kind !== kind) {
+      n.note('Ostatni kufel jest dla filistra', 1.6)
+      return
+    }
     if (!n.clean) {
       n.note(
         n.dirty
@@ -53,15 +61,18 @@ export function startTap(n, tap) {
       )
       return
     }
-    if ((kind === 'milk' || kind === 'zero') && n.prepared !== kind) {
-      n.prep = { at: n.t, kind, total: kind === 'milk' ? 0.78 : 0.48 }
+    if (kind === 'zero' && n.prepared !== kind) {
+      n.prep = { at: n.t, kind, total: 0.48 }
       n.p.goal = Math.PI
-      if (kind === 'milk') n.effect('shake', 0.95, tap)
       return
     }
     if (n.prepared === kind) n.prepared = null
     n.clean--
     n.hands[i] = mug(false, 0, kind)
+    if (personal && personal.order.kind === kind) {
+      n.personalMug = n.hands[i]
+      n.personalMug.engraved = true
+    }
     if (n.clean <= 2) {
       n.effect('stuk', 1)
       n.stockAlert = n.t + 3
@@ -69,8 +80,9 @@ export function startTap(n, tap) {
   }
   const m = n.hands[i]
   m.mixing = m.kind === 'half' || m.kind === 'blend'
-  n.pourHead = m.kind === kind ? plan.find((r) => !r.ready && r.order.kind === kind && r.order.head)?.order.head : null
+  n.pourHead = !m.engraved && m.kind === kind ? plan.find((r) => !r.ready && r.order.kind === kind && r.order.head)?.order.head : null
   n.splitPour =
+    !m.engraved &&
     kind === 'light' &&
     m.kind === 'light' &&
     plan.some((r) => !r.ready && r.order.kind === 'blend') &&
@@ -105,6 +117,7 @@ export function pourWindow(n) {
 export function cancelTap(n) {
   if (n.pouring < 0 || n.pourFix) return
   if (n.pourTiming?.fresh) {
+    if (n.hands[n.pouring].engraved) n.personalMug = null
     n.hands[n.pouring] = null
     n.clean++
   }
@@ -114,14 +127,21 @@ export function cancelTap(n) {
 export function finishTap(n) {
   const shot = n.activePour
   if (!shot) return
-  if (Math.abs(shot.error) <= shot.width) return commitPour(n, shot, false)
+  if (Math.abs(shot.error) <= shot.width) {
+    if (shot.perfect) n.effect('pourPerfect')
+    return commitPour(n, shot, false)
+  }
 
   // Keep the selected dose (including a half or syrup) fixed on release.
-  // The room clock keeps running for one second while the tap corrects it.
+  // Measure from green to the end of the rail on the missed side.
+  // An overshoot has much less space on the dial than an early stop.
   const high = shot.error > 0
-  n.pourFix = { at: n.t, total: 1, high, shot }
+  const span = (high ? 1 - shot.center : shot.center) - shot.width
+  const miss = clamp((Math.abs(shot.error) - shot.width) / span)
+  n.pourFix = { at: n.t, total: 1.5 + Math.round(20 * miss) / 10, high, shot }
   Object.assign(n.p, { vx: 0, vz: 0, speed: 0, intendedX: 0, intendedZ: 0, dashUntil: 0 })
   n.effect(high ? 'splash' : 'stuk', 0.6)
+  n.effect('pourMiss')
 }
 
 function commitPour(n, shot, corrected) {
@@ -153,8 +173,10 @@ function commitPour(n, shot, corrected) {
   else if (m.head) n.note('★ ' + foamNames[m.head] + '!', 1.2)
   else if (corrected || syrup) n.note('✓ ' + recipes[m.kind].label, 1)
   n.effect('toast', 0.32)
+  if (!corrected) springTap(n, m)
 }
 export function filling(n, dt) {
+  tickLeak(n)
   if (n.prep) {
     const { at, total, kind } = n.prep
     if (distance(n.p, recipes[kind]) > recipes[kind].reach) n.prep = null
@@ -162,7 +184,7 @@ export function filling(n, dt) {
       n.prep = null
       n.prepared = kind
       n.effect(kind === 'zero' ? 'cap' : 'toast', kind === 'zero' ? 1 : 0.45)
-      n.note(kind === 'zero' ? 'Butelka otwarta' : 'Mleko wstrząśnięte', 1.3)
+      n.note('Butelka otwarta', 1.3)
     }
   }
   if (n.pouring < 0) return

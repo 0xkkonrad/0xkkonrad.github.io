@@ -1,8 +1,8 @@
 // Art deco pictograms: one cut-out picture per name in assets/icons. An art direction is a folder of these files,
 // so another direction means other files under the same names. The art comes from an image model and is never
 // drawn in code.
-const drinks = ['light', 'dark', 'zero', 'berry', 'milk', 'blend', 'darkBerry', 'milkBerry']
-const marks = ['syrup', 'sink', 'tankard', 'guidebook', 'keys', 'trophy', 'album', 'camera']
+const drinks = ['light', 'dark', 'zero', 'berry', 'tea', 'blend', 'darkBerry']
+const marks = ['mugClean', 'mugDirty', 'shelf', 'foamFlat', 'foamTall', 'half', 'syrup', 'sink', 'tankard', 'guidebook', 'keys', 'trophy', 'album', 'camera']
 export const iconNames = [...drinks, ...marks]
 export function iconFile(name) {
   if (!iconNames.includes(name)) throw new RangeError('Unknown icon: ' + name)

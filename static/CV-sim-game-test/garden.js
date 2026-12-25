@@ -1,0 +1,274 @@
+import * as T from './vendor/three.module.min.js'
+import { PI, sides, group, put, box, rod, panel, ball, bake, screenPass } from './models.js'
+import { plateCamera, shade } from './hall.js'
+import { house, fence } from './dom-welecki.js'
+import { bench, tripod, trees, ground, path } from './garden.mjs'
+import { motion, smooth } from './motion.mjs'
+import { fuks } from './fuks.js'
+import { clamp } from './map.mjs'
+
+const matte = new T.MeshLambertMaterial({ vertexColors: true })
+const slope = Math.atan(-ground(1))
+function planting(scene) {
+  const bed = group(scene)
+  const canopies = []
+  const background = group(scene)
+  const rear = group(scene)
+  let seed = 809
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  box(bed, 0x527342, 0, ground(9) - 0.22, 9, 60, 0.42, 42).rotation.x = slope
+  const gravel = 0xc3ac8b
+  for (const k of sides) {
+    const point = (z, side) => [k * path(z) + side * (1.29 + path(z) * 0.062), ground(z), z]
+    for (let z = 2; z < 17; z += 0.5) {
+      panel(bed, gravel, point(z, -1), point(z + 0.5, -1), point(z + 0.5, 1), point(z, 1))
+      for (let i = 0; i < 10; i++) {
+        const d = z + rand() * 0.5,
+          x = path(d) + (rand() - 0.5) * 3.2
+        ball(bed, i % 3 ? 0xb0997f : 0xe9d2b3, k * x, ground(d), d, 0.016 + rand() * 0.043, 0.023, 0.044)
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      const z = i * 2.4 + 0.7
+      for (let j = 0; j < 5; j++) {
+        const d = 2.75 + rand() * 2.8
+        ball(background, [0x193f37, 0x32564a, 0x2d4d40][i % 3], k * (10.6 + rand() * 3), d * 0.45, z, 2.35, d, 2.31)
+      }
+    }
+  }
+  for (let i = 0; i < 18; i++) ball(rear, 0x27483f, i * 2 - 17, 0.3, 21 + rand() * 3, 2.3, 1.8 + rand() * 3, 2.8)
+
+  function bush(x, z, scale, lilac) {
+    const g = group(bed, x, ground(z), z)
+    g.scale.setScalar(scale)
+    for (let i = 0; i < 7; i++) {
+      const a = (i * PI * 2) / 7
+      const u = Math.cos(a) * 0.48,
+        v = Math.sin(a) * 0.48
+      const h = 0.38 + rand() * 0.21
+      ball(g, [0x25543b, 0x437047, 0x547b49][i % 3], u, h * 0.57, v, 0.54, h, 0.57)
+      if (i % 2 !== 0) continue
+      const tone = lilac ? 0xc698d2 : 0xfff4dd
+      ball(g, tone, u, h * 1.5, v, 0.23, lilac ? 0.46 : 0.22, 0.23)
+      for (let j = 0; j < 5; j++)
+        ball(
+          g,
+          j % 2 ? tone : lilac ? 0x9571bd : 0xcdd4db,
+          u + rand() * 0.32 - 0.16,
+          h * 1.52 + rand() * (lilac ? 0.44 : 0.22),
+          v + rand() * 0.3 - 0.15,
+          0.104,
+        )
+    }
+  }
+  for (const k of sides) {
+    for (let i = 0; i < 13; i++) {
+      const z = 1.3 + i * 1.25
+      bush(k * (path(z) + 2.52 + rand() * 0.64), z, 0.73 + rand() * 0.48, i >= 4 && i < 10)
+    }
+    for (const z of [7.6, 9, 10.6]) bush(k * 1.22, z, 0.64, z > 8)
+  }
+  for (let i = 0; i < 484; i++) {
+    const x = rand() * 16 - 8,
+      z = 0.7 + rand() * 16.9
+    if (Math.abs(Math.abs(x) - path(z)) < 1.63) continue
+    const base = ground(z)
+    const size = i % 5 ? 0.18 : 0.49
+    for (let j = 0; j < 5; j++) {
+      const a = j * 2.51 + x
+      const h = size * (0.56 + rand() * 0.45),
+        dx = Math.cos(a) * h,
+        dz = Math.sin(a) * h
+      panel(
+        bed,
+        j % 2 ? 0x80a055 : 0x547d40,
+        [x, base, z],
+        [x + dx * 0.49 + dz * 0.27, base + h * 0.86, z + dz * 0.49 - dx * 0.27],
+        [x + dx, base + h, z + dz],
+        [x + dx * 0.49 - dz * 0.27, base + h * 0.86, z + dz * 0.49 + dx * 0.27],
+      )
+    }
+    if (i % 3 === 0) ball(bed, i % 2 ? 0xffcb67 : 0xf3ddcc, x, base + 0.16, z, 0.046)
+  }
+  for (const [x, z, size] of trees) {
+    const tree = group(scene, x, ground(z), z)
+    tree.scale.setScalar(size)
+    rod(tree, 0x584037, [0, -0.05, 0], [-0.22, 2.52, 0.074], 0.49, 0.265)
+    for (let i = 0; i < 8; i++) {
+      const a = (2 * PI * i) / 8,
+        u = Math.cos(a),
+        v = Math.sin(a)
+      rod(tree, 0x584037, [0, 0.31, 0], [u * 0.84, -0.05, v * 0.84], 0.23, 0.055)
+      rod(tree, 0x684d3c, [-0.22, 1.98, 0.07], [u * 1.54, 4.4, v * 1.54], 0.23, 0.074)
+      for (let j = 0; j < 3; j++) {
+        const r = 1.5 + rand() * 0.89
+        ball(tree, [0x285846, 0x3e7143, 0x6a8a40][j], u * r, 4.1 + j * 0.83 + rand(), v * r, 1.58, 1.43, 1.67, true)
+      }
+    }
+    ball(tree, 0x537940, 0, 6.53, 0, 2.64, 1.73, 2.49, true)
+    const canopy = bake(tree)
+    canopy.material = matte.clone()
+    canopy.material.transparent = true
+    canopies.push([tree, canopy.material])
+    shade(scene, x, ground(z) + 0.016, z, 4.6 * size, 4.4 * size).rotation.x += slope
+  }
+  const seat = group(bed, bench.x, ground(bench.z), bench.z)
+  const oak = 0xb86c3b,
+    iron = 0x193f3e
+  for (const s of sides) {
+    box(seat, iron, s * 1.06, 0.22, 0, 0.095, 0.55, 0.6)
+    box(seat, iron, s * 1.06, 0.65, 0.29, 0.086, 1, 0.09)
+    box(seat, iron, s * 1.06, 0.69, 0, 0.093, 0.082, 0.65)
+  }
+  for (let i = 0; i < 4; i++) {
+    box(seat, oak, 0, 0.421, i * 0.148 - 0.22, 2.42, 0.075, 0.128)
+    box(seat, oak, 0, 0.575 + i * 0.151, 0.23, 2.42, 0.124, 0.068)
+  }
+  fence(background, rear)
+  bake(background).material = matte
+  bake(rear).material = matte
+  bake(bed).material = matte
+  // Long bands of light interrupted by the window bars.
+  const gleam = group(scene)
+  for (const x of [-4.54, 0, 4.54]) {
+    for (const s of sides)
+      for (const z of [2.83, 4.3]) {
+        box(gleam, 0xffac4c, x + s * 0.438, ground(z) + 0.03, z, 0.79, 0.011, 1.33).rotation.x = slope
+      }
+  }
+  bake(gleam).material = new T.MeshBasicMaterial({
+    vertexColors: true,
+    blending: T.AdditiveBlending,
+    transparent: true,
+    opacity: 0.31,
+    depthWrite: false,
+  })
+  return (eye, p, lens) => {
+    background.visible = lens || Math.abs(eye.x) < 8
+    rear.visible = lens || eye.z < 18
+    for (const [tree, material] of canopies) {
+      const { x, z } = tree.position
+      const dx = eye.x - p.x,
+        dz = eye.z - p.z
+      const along = clamp(((x - p.x) * dx + (z - p.z) * dz) / Math.max(0.01, dx * dx + dz * dz))
+      const gap = Math.hypot(x - p.x - dx * along, z - p.z - dz * along)
+      const shade = Math.hypot(p.x - x, p.z - z) / tree.scale.x
+      const fade = lens ? 1 : smooth((gap - 0.74 - along * 2.55) / 0.83) * smooth((shade - 2.25) / 1.32)
+      material.opacity = fade
+      material.depthWrite = fade > 0.93
+      tree.visible = fade > 0.02
+    }
+  }
+}
+
+function wildlife(scene) {
+  const birds = sides.map((s) => {
+    const bird = group(scene)
+    const color = s > 0 ? 0x212433 : 0x705048
+    ball(bird, color, 0, 0.16, 0, 0.112, 0.12, 0.184)
+    ball(bird, color, 0, 0.27, 0.135, 0.097)
+    rod(bird, 0xffb94a, [0, 0.263, 0.209], [0, 0.25, 0.314], 0.047, 0.008)
+    for (const k of sides) {
+      ball(bird, 0xecc04c, k * 0.076, 0.292, 0.174, 0.017)
+      rod(bird, 0x704526, [k * 0.05, 0, 0.021], [k * 0.05, 0.087, 0], 0.013)
+    }
+    box(bird, color, 0, 0.213, -0.19, 0.098, 0.034, 0.27).rotation.x = 0.28
+    bake(bird).material = matte
+    return bird
+  })
+  const butterflies = [0xffb340, 0xf6d9fc, 0x8acbf5, 0xf68b52, 0xfce9a0].map((c) => {
+    const body = group(scene)
+    for (const s of sides) {
+      const wing = group(body)
+      ball(wing, c, s * 0.087, 0, 0, 0.11, 0.014, 0.095)
+      ball(wing, c, s * 0.061, 0, -0.1, 0.063, 0.016, 0.061)
+      bake(wing).material = matte
+    }
+    return body
+  })
+  return (t) => {
+    birds.forEach((bird, i) => {
+      const a = t * 0.61 + i * PI,
+        z = 5 + i * 8 + Math.cos(a) * 0.84
+      bird.position.set(Math.sin(a) * 1.57, ground(z) + 0.02 + Math.max(0, Math.sin(t * 7 + i)) * 0.17, z)
+      bird.rotation.y = a + PI / 2
+      bird.rotation.x = Math.max(0, Math.cos(t * 7 + i)) * 0.53
+    })
+    butterflies.forEach((body, i) => {
+      const z = 4 + i * 2.35 + Math.cos(t * 0.95 + i) * 0.63
+      body.position.set(
+        (i % 2 ? -1 : 1) * (path(z) + 1.62 + Math.sin(t + i * 32)),
+        ground(z) + 1.17 + Math.sin(t * 3 + i) * 0.29,
+        z,
+      )
+      body.rotation.y = t * 1.52 + i
+      body.children[0].rotation.z = -(body.children[1].rotation.z = 0.42 + Math.sin(t * 18 + i) * 0.79)
+    })
+  }
+}
+
+// Built on the first walk only. Reuse the game's GL context and camera, but
+// keep all indoor objects, characters and time out of the exterior scene.
+export function gardenScene(stein, reduced) {
+  const scene = new T.Scene()
+  scene.background = new T.Color(0xf6ad8e)
+  scene.fog = new T.FogExp2(0xc8938c, 0.018)
+  scene.add(new T.HemisphereLight(0xfff2ea, 0x9ca5c3, 1.85))
+  put(scene, new T.DirectionalLight(0xffd5a5, 1.47), -8, 11, 5)
+  const sky = new T.SphereGeometry(45, 28, 24)
+  const colors = []
+  for (let i = 0; i < sky.attributes.position.count; i++) {
+    const h = sky.attributes.position.getY(i) / 45
+    const color = new T.Color(0xffc096)
+      .lerp(new T.Color(0x7474ab), smooth(h * 2.4))
+      .lerp(new T.Color(0x293950), smooth(h * 2 - 0.64))
+    colors.push(color.r, color.g, color.b)
+  }
+  sky.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const dome = put(
+    scene,
+    new T.Mesh(sky, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })),
+  )
+  const flag = house(scene, matte)
+  const cutaway = planting(scene)
+  const animals = wildlife(scene)
+  const rig = group(scene, 0, ground(tripod.z), 0)
+  const apparatus = plateCamera(rig, rig, tripod)
+  apparatus.rotation.y = PI + 0.27
+  bake(rig).material = matte
+  const hero = fuks(scene, stein)
+  const animate = motion()
+  let wind = 0
+  function frame(dt, walk, camera, lens) {
+    const { p } = walk
+    camera.far = 56
+    camera.near = 0.045
+    screenPass.value = true
+    hero.root.visible = rig.visible = !lens
+    wind += reduced ? dt * 0.15 : dt
+    flag(wind)
+    animals(wind)
+    if (lens) {
+      camera.position.set(lens.x, ground(lens.z) + lens.y, lens.z)
+      camera.rotation.set(lens.pitch, lens.yaw, 0, 'YXZ')
+      camera.fov = lens.fov
+    } else {
+      const m = animate(dt, walk, reduced)
+      hero.animate(walk, m, dt)
+      hero.root.position.y = ground(p.z)
+      hero.root.position.z += m.rest * 0.56
+      const narrow = clamp((1.2 - camera.aspect) * 1.42)
+      const panorama = smooth((p.z - 6) / 9) * smooth((Math.cos(p.orbit) - 0.58) / 0.42)
+      const offset = 5.45 + 1.5 * narrow
+      const z = Math.max(1.47, p.z + Math.cos(p.orbit) * offset)
+      camera.position.set(p.x + Math.sin(p.orbit) * offset - 0.51 * m.rest, ground(p.z) + 5.14 - 2.85 * panorama, z)
+      camera.lookAt(p.x, ground(p.z) + 0.72 + 1.8 * panorama, p.z)
+      camera.fov = 52 + 11 * narrow
+    }
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    cutaway(camera.position, p, !!lens)
+    dome.position.copy(camera.position)
+  }
+  return { scene, frame }
+}

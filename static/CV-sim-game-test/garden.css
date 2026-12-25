@@ -1,0 +1,47 @@
+#backInside,
+.inGarden #hud > :not(#pocket, #touch, #backInside),
+.inGarden #pocket > :not(.clock) {
+  display: none;
+}
+.inGarden #pocket {
+  width: auto;
+}
+.inGarden .clock::before {
+  content: '';
+  width: 0.22em;
+  height: 0.86em;
+  border-inline: 0.22em solid var(--gold);
+}
+.inGarden #backInside {
+  display: inline-flex;
+  position: absolute;
+  top: calc(var(--pad) + 60px);
+  left: var(--pad);
+  font-size: 15px;
+  background: var(--ink);
+  color: var(--cream);
+  font-weight: 700;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--gold);
+  border-radius: 2em;
+}
+.inGarden #backInside kbd {
+  color: var(--gold);
+}
+.inGarden.touch #backInside kbd,
+.inGarden:not(.touch) :is(#stickHome, #dash, #use[data-state='idle']) {
+  display: none;
+}
+.inGarden:not(.touch) #touch {
+  display: block;
+  --action: 92px;
+  --edge-r: 4vw;
+  --edge-b: 4vh;
+}
+.inGarden:not(.touch) #use::before {
+  content: 'E';
+  font-size: 0.85em;
+  border: 1px solid;
+  padding: 0.16em 0.34em;
+  border-radius: 0.25em;
+}

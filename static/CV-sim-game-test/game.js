@@ -6,13 +6,17 @@ import { crowd, quietRoom } from './applause.js'
 import { challenge } from './challenge.js'
 import { createGuestbook } from './guestbook.js'
 import { createCamera } from './camera.js'
+import { bench, door, ground, rest, stepGarden, stroll, tripod } from './garden.mjs'
+import { gardenSound } from './garden-sound.js'
 import { postcards, renderEnding } from './postcards.js'
 import { points } from './moments.mjs'
 import { mentor } from './olderman.js'
 import { rush } from './rush.js'
 import { showGuide } from './guidebook.js'
-import { rituals, ritualKey } from './rituals.js'
-import { consult } from './pagina.mjs'
+import { rituals, ritualKey, stopSinging, pitchKey } from './rituals.js'
+import { consult, answeringPage } from './pagina.mjs'
+import { songSeconds } from './fiducit.mjs'
+import { prepareVoices, singVoices } from './duet-sound.js'
 import { createScene } from './scene.js'
 import { dashCooldown } from './physics.mjs'
 import { Night } from './night.mjs'
@@ -27,6 +31,9 @@ import { createStick, isTap, moveStick, outside, resting, stickRadius } from './
 import { begin, halt, steer, within } from './route.mjs'
 import { icon as picture } from './icons.mjs'
 
+import { kettleAction } from './tea.mjs'
+import { householdVerb } from './household.mjs'
+import { clockLeft, grade, grades } from './evening.mjs'
 const $ = (id) => document.getElementById(id)
 const icon = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
 const canvas = $('world'),
@@ -41,6 +48,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 let pan, audioContext, hallTone, lastLevel
 let room,
   camera,
+  garden,
   night,
   opening,
   eventCard,
@@ -49,9 +57,11 @@ let room,
   mode = 'menu',
   best = 0,
   muted = false,
+  vibration = true,
   started = false
 let lastFrame = 0,
   dash = false,
+  dashPointer = null,
   recentre = false,
   orbit,
   joystick,
@@ -77,6 +87,7 @@ const guestbook = createGuestbook({
   onChange: overlayChanged,
   save: (n, entry) => album.guestbook(n, entry),
   view: (card) => album.show('play', card),
+  pastEntries: () => album.pastEntries(),
   prompt: (n) => n.challenge?.prompt,
 })
 const gallery = () => album.show(mode)
@@ -108,7 +119,8 @@ function remember(key, value) {
   }
 }
 try {
-  best = Number(localStorage.getItem('fuks.knajpa.best')) || 0
+  best = Number(localStorage.getItem('fuks.knajpa.five.best')) || 0
+  vibration = localStorage.getItem('fuks.vibration') !== 'false'
   muted = localStorage.getItem('fuks.mute') === 'true'
 } catch {
   storageProblem('Nie udało się odczytać rekordu.')
@@ -170,6 +182,7 @@ function spatialSound() {
       }
     }
     prepareWall(audioContext)
+    prepareVoices(audioContext)
     audioContext.resume().catch(() => {})
   } catch {
     pan = null
@@ -232,12 +245,14 @@ function chime(kind) {
   })
 }
 let choirUntil = 0,
+  choirAt = 0,
   backgroundChoir = false
 function playChorus(key, id) {
   backgroundChoir = key === 'refrain'
   chorus.src = './assets/clips/' + id + '.mp3'
-  choirUntil = night.t + (key === 'wrongSong' ? 1.04 : 18)
-  chorus.play().catch(() => {})
+  choirAt = night.t
+  choirUntil = choirAt + (key === 'wrongSong' ? 1.04 : songSeconds)
+  if (!muted && !document.hidden && !paused()) chorus.play().catch(() => {})
 }
 function accent(key, level) {
   const ctx = audioContext
@@ -260,14 +275,20 @@ function accent(key, level) {
 }
 let lastReaction = -Infinity
 function fx(key, volume = 1, who) {
-  if (muted || paused() || document.hidden) return
+  if (key === 'choir' || key === 'wrongSong' || key === 'refrain') return playChorus(key, who)
+  if (paused() || document.hidden) return
+  const pulse = { pourPerfect: 12, pourMiss: [32, 45, 50], dashImpact: 70 }[key]
+  if (pulse) {
+    if (vibration && navigator.vibrate) navigator.vibrate(pulse)
+    return
+  }
+  if (muted) return
   if (key === 'stuk' && night?.eks?.active && who) return
   if (wallSound(audioContext, night?.eks, key, volume, who)) return
   if (key === 'knock' || key === 'roll') {
     key = 'stuk'
     who = null
   }
-  if (key === 'choir' || key === 'wrongSong' || key === 'refrain') return playChorus(key, who)
   if (foley(audioContext, key, volume, who, night?.p)) return
   if (['gulp', 'flourish', 'hiccup'].includes(key)) return accent(key, volume)
   if (['gasp', 'almost', 'applause'].includes(key)) return crowd(audioContext, key, volume)
@@ -291,14 +312,17 @@ function fx(key, volume = 1, who) {
   setLevel(key, clamp(levels[key] * volume * (muffled ? 0.54 : 1)))
   if (reaction) s.playbackRate = 0.95 + Math.random() * 0.09
   // The pour runs as long as the tap stays open, not as long as the recording.
-  s.loop = key === 'nalewanie' && night?.pouring >= 0
+  s.loop = key === 'nalewanie' && (night?.pouring >= 0 || !!night?.leak)
   if (key === 'nalewanie') pourStop++
   s.currentTime = 0
   s.play().catch(() => {})
 }
 function mix() {
-  const silent = muted || document.hidden || paused() || camera?.active
+  const quiet = muted || document.hidden || paused()
+  gardenSound(quiet ? null : audioContext, garden)
+  const silent = quiet || camera?.active || garden
   if (silent || mode !== 'play' || eventCard) {
+    singVoices(audioContext, null)
     mentor(null)
     quietRoom()
     quietWall()
@@ -308,11 +332,15 @@ function mix() {
   }
   $('audio').innerHTML = icon(muted ? 'mute' : 'sound')
   $('audio').setAttribute('aria-label', muted ? 'Włącz dźwięk' : 'Wycisz')
-  if (muted || document.hidden || paused() || mode !== 'play' || camera?.active) chorus.pause()
-  else if (choirUntil > night.t && chorus.paused) chorus.play().catch(() => {})
+  if (silent || mode !== 'play') chorus.pause()
+  else if (choirUntil > night.t && chorus.paused) {
+    chorus.currentTime = night.t - choirAt
+    chorus.play().catch(() => {})
+  }
   for (const s of Object.values(sound)) {
-    if (muted || document.hidden || paused()) s.pause()
-    else if (started && (s === sound.walc || s === sound.sala) && s.paused) s.play().catch(() => {})
+    const tap = s === sound.nalewanie && s.loop
+    if (quiet || garden || (tap && (camera?.active || mode !== 'play'))) s.pause()
+    else if (started && (s === sound.walc || s === sound.sala || (tap && night?.leak)) && s.paused) s.play().catch(() => {})
   }
 }
 // The recording carries sound only for its first second or so, then falls
@@ -321,7 +349,7 @@ let pourStop = 0
 function pourSound() {
   const s = sound.nalewanie
   if (!s.loop) return
-  if (night?.pouring >= 0 && !night.pourFix?.high) {
+  if (night?.phase === 'play' && (night.leak || (night.pouring >= 0 && !night.pourFix?.high))) {
     if (s.currentTime > 0.95) s.currentTime = 0.1
     return
   }
@@ -354,8 +382,11 @@ function ambience() {
   }
   const rate = lost ? 0.57 : 1 + tempo + [0, 0.025, 0.055, -0.09, -0.21][levelOfDrink]
   if (sound.walc.playbackRate !== rate) sound.walc.playbackRate = rate
-  const singing = busy && night.t < choirUntil
+  const singing = busy && night.t < choirUntil && !night.fiducit
   if (!singing && !chorus.paused) chorus.pause()
+  if (singing && !chorus.paused && chorus.readyState && !chorus.seeking && Math.abs(chorus.currentTime - (night.t - choirAt)) > 0.35)
+    chorus.currentTime = night.t - choirAt
+  singVoices(audioContext, busy && !muted && !document.hidden && !paused() ? night.fiducit : null, night?.t)
   const level = (out ? 0.36 : 1) * (backgroundChoir ? 0.55 : 0.88) * (night?.eks?.active ? 0.35 : 1)
   const music = night?.eks?.active
     ? 0.045
@@ -377,7 +408,7 @@ function ambience() {
         : piano
           ? 0.19
           : 0.43 + rowdy * 0.38 + (levelOfDrink === 2 ? 0.07 : 0) + (night?.director.state === 'Młyn' ? 0.06 : 0)
-  const quiet = (busy && night.t - night.finishAt < 0.36 ? 0.09 : 1) * (1 - 0.62 * hush)
+  const quiet = night?.fiducit ? 0 : (busy && night.t - night.finishAt < 0.36 ? 0.09 : 1) * (1 - 0.62 * hush)
   if (singing) setLevel('chorus', level * quiet)
   setLevel('walc', music * quiet)
   setLevel('sala', chatter * quiet)
@@ -411,9 +442,13 @@ document.addEventListener('fullscreenchange', () => {
 })
 
 function resetInput() {
+  if (garden) garden.goal = null
+  stopSinging(night)
   keys.clear()
   dash = false
+  dashPointer = null
   action = orbit = joystick = cursor = landed = armed = null
+  if (trip?.toast) trip.toast.accepted = false
   if (trip) halt(night, trip)
   if (trip?.phase === 'end') trip = null
   fingers.clear()
@@ -424,6 +459,8 @@ function resetInput() {
   if (night) night.p.dashUntil = 0
 }
 function show(next) {
+  garden = null
+  document.body.classList.remove('inGarden')
   mode = document.body.dataset.view = next
   trip = null
   resetInput()
@@ -433,7 +470,7 @@ function show(next) {
   $('record').textContent = 'Rekord  ·  ' + points(best)
   $('hud').hidden = mode !== 'play'
   $('pause').hidden = mode !== 'play'
-  ending.hidden = mode !== 'lost'
+  ending.hidden = mode !== 'lost' && mode !== 'finished'
   opening = eventCard = null
   summons.hidden = true
   hush = 0
@@ -462,19 +499,91 @@ function play(dare) {
   choirUntil = 0
   night = new Night(fx, dare?.seed)
   challenge.start(night, dare)
-  album.start(() => room.snapshot(850), () => room.develop(850))
+  album.start(() => room.snapshot(850, true), () => room.develop(850))
   lastReaction = -Infinity
   show('play')
   hud()
 }
 function aimCamera() {
   resetInput()
-  if (camera.enter(night)) mix()
+  if (camera.enter(garden || night)) mix()
+}
+function goOutside() {
+  resetInput()
+  garden = stroll()
+  garden.effect = night.effect
+  canvas.style.filter = ''
+  canvas.style.cursor = 'default'
+  document.body.classList.add('inGarden')
+  lastFrame = performance.now()
+  mix()
+}
+function goInside() {
+  resetInput()
+  garden = null
+  document.body.classList.remove('inGarden')
+  lastFrame = performance.now()
+  mix()
+}
+$('backInside').onclick = goInside
+function useGarden() {
+  const obj = garden.aim?.obj
+  if (obj === door) goInside()
+  else if (obj === tripod) aimCamera()
+  else if (garden.recovery) garden.recovery = null
+  else if (obj === bench) {
+    resetInput()
+    rest(garden)
+  }
+}
+function walkGarden(dt) {
+  const input = movement()
+  if (dash) input.dash = dash
+  input.held = dashPointer !== null || keys.has('Space')
+  dash = false
+  if (input.x || input.forward || input.dash) garden.goal = null
+  const { p, goal } = garden
+  if (goal) {
+    const gap = distance(p, goal)
+    if (gap < (goal.reach || 0.13)) garden.goal = null
+    else {
+      const step = Math.max(gap, dt * 4.2)
+      input.x = (goal.x - p.x) / step
+      input.forward = (p.z - goal.z) / step
+    }
+  }
+  stepGarden(garden, night, dt, input)
+  room.frame(dt, garden)
+  touchPad(garden, garden.aim)
+  drinkHud(night)
+  gardenSound(muted ? null : audioContext, garden)
+  if (goal?.reach && goal === garden.aim?.obj) {
+    garden.goal = null
+    useGarden()
+  }
+}
+function gardenTap(point) {
+  for (const obj of [tripod, bench, door]) {
+    const pos = room.project(obj, ground(obj.z) + obj.y)
+    if (pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52) {
+      garden.goal = obj
+      return
+    }
+  }
+  garden.goal = room.floorPoint(point)
 }
 function pause() {
   if (paused() || camera?.active || (mode === 'play' && night.phase !== 'play')) return
   resetInput()
-  showGuide(modal, mode === 'play' ? 'pause' : 'controls', { resume, play, menu, night, album: gallery, touch: touch() })
+  const haptics = navigator.vibrate && {
+    enabled: () => vibration,
+    toggle() {
+      vibration = !vibration
+      remember('vibration', vibration)
+      if (vibration) navigator.vibrate(12)
+    },
+  }
+  showGuide(modal, mode === 'play' ? 'pause' : 'controls', { resume, play, menu, night, haptics, album: gallery, touch: touch() })
   mix()
 }
 function resume() {
@@ -500,7 +609,7 @@ function finish() {
   const previous = best
   if (night.score > best) {
     best = night.score
-    remember('knajpa.best', best)
+    remember('knajpa.five.best', best)
   }
   show(night.phase)
   const roll = album.finish(night, previous)
@@ -521,14 +630,17 @@ function hint(aim) {
   if (n.toasting) return ''
   // The touch button already names the action and draws its progress.
   if (touch() && (n.recovery || ['camera', 'guestbook', 'sweep', 'empty', 'loose', 'rapier', 'piano'].includes(aim?.type))) return ''
+  if (householdVerb(n, aim?.type)) return touch() ? '' : use + householdVerb(n, aim.type)
   if (aim?.type === 'toast') return n.recovery ? 'Na zdrowie!' : touch() ? '+1 kufel' : hold + 'Toast · +1 kufel'
   if (aim?.type === 'guestbook') return use + 'Wpisz się do księgi'
   if (aim?.type === 'camera') return use + 'Weź aparat'
+  if (aim?.type === 'garden') return touch() ? '' : use + 'Wyjdź do ogrodu'
   if (n.recovery) {
     const r = n.recovery
     return (
       (r.wash
         ? 'Mycie'
+        : r.type === 'kettleClean' ? 'Czyszczenie kuchenki'
         : r.type === 'sweep'
           ? r.obj.spill
             ? 'Wycieranie'
@@ -541,7 +653,9 @@ function hint(aim) {
       ' s'
     )
   }
-  if (n.prep) return n.prep.kind === 'milk' ? 'Wstrząsanie' : 'Otwieranie'
+  if (n.prep) return 'Otwieranie'
+  if (aim?.type === 'tap' && n.leak?.tap === aim.obj) return touch() ? '' : use + 'Zakręć kran'
+  if (aim?.type === 'tap' && aim.obj.id === 'tea') return touch() ? '' : use + kettleAction(n)
   if (aim?.type === 'slot') return slotHint(n, aim.obj, key)
   if (aim?.type === 'sweep') return hold + (aim.obj.spill ? 'Wytrzyj kałużę' : 'Zamieć szkło')
   if (aim?.type === 'book')
@@ -583,10 +697,10 @@ function hint(aim) {
     if (topUp) return hold + 'Uzupełnij ' + recipes[topUp.kind].label.toLowerCase()
     if (
       n.prepared !== aim.obj.id &&
-      ['milk', 'zero'].includes(aim.obj.id) &&
+      aim.obj.id === 'zero' &&
       !n.hands.some((m) => m?.kind === aim.obj.id && m.fill < 0.66)
     )
-      return use + (aim.obj.id === 'milk' ? 'Wstrząśnij mlekiem' : 'Otwórz butelkę')
+      return use + 'Otwórz butelkę'
     if (n.hands.every((m) => m && m.fill >= 0.66)) return 'Masz już dwa pełne'
     if (!n.clean && full) return 'Wróć na salę'
     if (full && n.served === 0) return 'Wróć do wąsacza przy zielonym stole'
@@ -627,7 +741,9 @@ function showHint(tip) {
   action.innerHTML = 'E' + icon('leftClick')
   panel.replaceChildren(key[1] || '', action, ' · ' + tip.slice(key[0].length))
 }
-const time = document.querySelector('time')
+$('halfPour').innerHTML = picture('half')
+$('halfPour').title = 'Pół na pół'
+const time = document.querySelector('.clock time')
 let lastRun
 function runBanner(n) {
   const panel = $('run')
@@ -657,7 +773,7 @@ function touchPad(n, aim) {
   const cooldown = clamp((n.p.nextDash - n.t) / dashCooldown)
   const phase = n.p.stumbleUntil > n.t ? 'hit' : n.p.dashUntil > n.t ? 'active' : cooldown ? 'cooldown' : 'idle'
   if (pad.dataset.dash !== phase) pad.dataset.dash = phase
-  const unavailable = cooldown > 0 || !!(n.charge || n.pouring >= 0 || n.recovery || n.prep || n.drinking || n.toasting || n.cantus?.open)
+  const unavailable = !!(n.charge || n.pouring >= 0 || n.recovery || n.prep || n.drinking || n.toasting || n.cantus?.open)
   if (dashButton.disabled !== unavailable) dashButton.disabled = unavailable
   const ready = (1 - cooldown).toFixed(2)
   if (dashButton.style.getPropertyValue('--done') !== ready) dashButton.style.setProperty('--done', ready)
@@ -667,7 +783,7 @@ function touchPad(n, aim) {
   if (n.pourFix) {
     if (!verb.firstElementChild) {
       verb.innerHTML = '<svg aria-hidden="true"><use href="#clockIcon" /></svg>'
-      useButton.setAttribute('aria-label', 'Poprawka · 1 sekunda')
+      useButton.setAttribute('aria-label', 'Poprawka · ' + n.pourFix.total.toFixed(1).replace('.', ',') + ' s')
     }
   } else if (verb.firstElementChild || verb.textContent !== label) {
     verb.textContent = label
@@ -682,20 +798,77 @@ function touchPad(n, aim) {
   const done = chore ? clamp((n.t - chore.at) / chore.total).toFixed(2) : '0'
   if (useButton.style.getPropertyValue('--done') !== done) useButton.style.setProperty('--done', done)
 }
-function hud(aim = night.aim) {
-  const n = night
-  if (time.textContent !== n.clock) time.textContent = n.clock
-  runBanner(n)
-  scope?.(n)
+$('straighten').onclick = () => { if (night?.looking) night.crooked = false }
+$('wipeSuit').onclick = () => { if (night?.looking) night.stained = false }
+$('leaveMirror').onclick = () => { if (night) night.looking = false }
+function toastHud(n) {
+  const invite = n.offer
+  const visible = !!(invite?.spoken && !n.eks && !n.cantus && !n.fiducit && !n.singer && !n.hands.every(Boolean) && n.pouring < 0 && !n.charge && !n.prep)
+  const button = $('joinToast'), marker = $('toastMarker')
+  button.hidden = !visible || !!invite?.accepted
+  marker.hidden = !visible
+  if (!visible) return
+  const point = room.project(invite.g, 2.45)
+  const side = Math.sin(Math.atan2(invite.g.x - n.p.x, n.p.z - invite.g.z) - n.p.orbit)
+  marker.style.left = (point ? clamp(point.x, 6, 94) : side >= 0 ? 93 : 7) + '%'
+  marker.style.top = (point ? clamp(point.y, 22, 79) : 43) + '%'
+  marker.style.setProperty('--time', clamp((invite.until - n.t) / 8.5) + 'turn')
+}
+$('joinToast').onclick = () => {
+  const invite = night?.offer
+  if (!active() || !invite?.spoken || night.hands.every(Boolean)) return
+  resetInput()
+  invite.accepted = true
+  if (night.toastTarget) { night.use({ type: 'toast', obj: invite.g }); action = 'latch'; return }
+  if (go({ obj: invite.g })) {
+    trip.toast = invite
+    invite.until = Math.max(invite.until, night.t + 10)
+  } else {
+    invite.accepted = false
+    night.note('Przejście zablokowane', 1.1)
+  }
+}
+function drinkHud(n) {
   const drinks = $('drinks')
   if (drinks.dataset.count !== String(n.drinks)) {
-    // One mug and a count: five painted mugs do not fit next to the clock at a size that still reads.
     drinks.dataset.count = n.drinks
     drinks.innerHTML = n.drinks ? picture('tankard') + '<b>×' + n.drinks + '</b>' : ''
     drinks.setAttribute('aria-label', 'Wypite kufle ' + n.drinks + ' z 5')
   }
   if (drinks.dataset.level !== String(n.impairment)) drinks.dataset.level = n.impairment
   if (n.drinks) drinks.style.setProperty('--left', (1 - n.soberTime / soberSeconds).toFixed(2))
+}
+function gauge(shot) {
+  $('zone').style.left = (shot.center - shot.width) * 100 + '%'
+  $('zone').style.width = 2 * shot.width * 100 + '%'
+  $('zone').style.setProperty('--core', (shot.gold / shot.width) * 50 + '%')
+  const other = $('otherZone')
+  other.hidden = !shot.split
+  if (shot.split) {
+    other.style.setProperty('--core', (shot.other.gold / shot.other.width) * 50 + '%')
+    other.style.left = (shot.other.center - shot.other.width) * 100 + '%'
+    other.style.width = 2 * shot.other.width * 100 + '%'
+  }
+  $('needle').style.left = shot.power * 100 + '%'
+}
+function hud(aim = night.aim) {
+  const n = night
+  const left = clockLeft(n.elapsed)
+  if (time.textContent !== left) time.textContent = left
+  time.classList.toggle('lastOrders', n.lastOrders)
+  const rank = grade(n.score)
+  textIfChanged('livePoints', n.score + ' pkt')
+  textIfChanged('scoreGoal', rank < grades.length ? ' / ' + grades[rank].points : ' ★★★')
+  textIfChanged('toastBonus', n.toastBonus === 2 ? '×2 · ' + Math.ceil(n.toastBonusUntil - n.t) + ' s' : '')
+  toastHud(n)
+  $('mirrorTools').hidden = !n.looking
+  if (n.looking) {
+    $('straighten').disabled = !n.crooked
+    $('wipeSuit').disabled = !n.stained
+  }
+  runBanner(n)
+  scope?.(n)
+  drinkHud(n)
   const point = room.aimPoint(aim)
   const marker = $('aim')
   const summoned = !!(opening || eventCard)
@@ -720,15 +893,17 @@ function hud(aim = night.aim) {
   }
   const meter = $('meter'),
     shot = n.shot || n.activePour
+  if (shot || n.pourFix) gauge(shot || n.pourFix.shot)
+  $('halfPour').hidden = !shot?.split
   meter.hidden = !shot && n.pouring < 0
   meter.toggleAttribute('data-fixing', !!n.pourFix)
   if (n.pourFix) {
     const { at, total, high } = n.pourFix
-    const foam = high && n.tapKind !== 'berry' && n.tapKind !== 'milk'
+    const left = Math.ceil(Math.max(0, total - (n.t - at)) * 10) / 10
     meter.style.setProperty('--fixed', clamp((n.t - at) / total) * 100 + '%')
-    textIfChanged('doing', (high ? 'Za dużo' : 'Za mało') + '  ·  −1 s')
-    textIfChanged('prompt', !high ? 'Dolewam…' : foam ? 'Piana opada…' : 'Poprawiam…')
-    $('headHint').hidden = $('centreHint').hidden = true
+    textIfChanged('doing', high ? 'Za dużo' : 'Za mało')
+    textIfChanged('prompt', (high ? 'Poprawiam' : 'Dolewam') + ' · ' + left.toFixed(1).replace('.', ',') + ' s')
+    $('foamMark').hidden = $('headHint').hidden = $('centreHint').hidden = true
     if (meter.dataset.ready !== 'false') meter.dataset.ready = 'false'
   } else if (shot) {
     const pouring = n.pouring >= 0
@@ -739,19 +914,14 @@ function hud(aim = night.aim) {
     $('foamMark').hidden = $('headHint').hidden = !head
     if (head) {
       $('foamMark').style.left = shot.foamTarget * 100 + '%'
-      textIfChanged('headHint', '★ ' + shot.foamHint + '  +25')
+      const headHint = $('headHint')
+      if (headHint.dataset.head !== n.pourHead) {
+        headHint.dataset.head = n.pourHead
+        headHint.title = shot.foamHint
+        headHint.setAttribute('aria-label', shot.foamHint + ', premia 25 punktów')
+        headHint.innerHTML = picture(n.pourHead === 'tall' ? 'foamTall' : 'foamFlat') + ' +25'
+      }
     }
-    $('zone').style.left = (shot.center - shot.width) * 100 + '%'
-    $('zone').style.width = 2 * shot.width * 100 + '%'
-    $('zone').style.setProperty('--core', (shot.gold / shot.width) * 50 + '%')
-    const other = $('otherZone')
-    other.hidden = !shot.split
-    if (shot.split) {
-      other.style.setProperty('--core', (shot.other.gold / shot.other.width) * 50 + '%')
-      other.style.left = (shot.other.center - shot.other.width) * 100 + '%'
-      other.style.width = 2 * shot.other.width * 100 + '%'
-    }
-    $('needle').style.left = shot.power * 100 + '%'
     const label =
       shot.error > shot.width
         ? '↶'
@@ -781,15 +951,17 @@ function hud(aim = night.aim) {
   orders(n, room, aim)
   call(n, room, summoned)
   rituals(n, touch(), aim)
-  mentor(n, touch(), aim)
+  mentor(inRitual() ? null : n, touch(), aim)
 }
 
 const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
+const inRitual = () => answeringPage(night) || !!night?.fiducit
 const active = () =>
   mode === 'play' &&
   !paused() &&
   !camera?.active &&
   !choosingVerse() &&
+  !inRitual() &&
   !opening &&
   !eventCard &&
   night.phase === 'play'
@@ -904,6 +1076,7 @@ $('acknowledge').onclick = () => {
 let action = null
 function press(source, point, fixture) {
   if (!active()) return
+  if (garden) return useGarden()
   if (night.eks?.active) {
     night.gulp()
     return
@@ -934,6 +1107,7 @@ function press(source, point, fixture) {
   commit(chosen || night.aim, source)
 }
 function commit(chosen, source) {
+  if (chosen?.type === 'garden') return goOutside()
   if (chosen?.type === 'guestbook') {
     guestbook.enter(night)
     return
@@ -965,6 +1139,7 @@ function go(goal) {
     action = null
     night.release()
   }
+  if (trip?.toast) trip.toast.accepted = false
   trip = next
   return true
 }
@@ -976,6 +1151,12 @@ function arrive(done) {
   if (!active()) return
   if (done.result === 'blocked') night.note('Przejście zablokowane', 1.1)
   const chosen = done.result === 'arrived' && done.obj && within(night, done.obj)
+  if (done.toast) {
+    if (done.toast !== night.offer) return
+    if (chosen?.type === 'toast') { commit(chosen, 'latch'); return }
+    done.toast.accepted = false
+    return
+  }
   if (!chosen) return
   night.p.goal = Math.atan2(done.obj.x - night.p.x, night.p.z - done.obj.z)
   act(chosen, done.pointer)
@@ -1093,6 +1274,14 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
+  if (mode === 'play' && inRitual() && !['Escape', 'KeyM', 'KeyF', 'Tab'].includes(k)) {
+    e.preventDefault()
+    if (!e.repeat) {
+      if (night.fiducit) pitchKey(night, k, true)
+      else ritualKey(night, key)
+    }
+    return
+  }
   if (mode === 'play' && choosingVerse() && k !== 'Escape') {
     if (!e.repeat) ritualKey(night, key)
     if (e.key !== 'Tab' && !['Enter', ' '].includes(e.key)) e.preventDefault()
@@ -1109,7 +1298,7 @@ document.addEventListener('keydown', (e) => {
     night.gulp()
     return
   }
-  if (active() && ritualKey(night, key)) {
+  if (!garden && active() && ritualKey(night, key)) {
     e.preventDefault()
     return
   }
@@ -1117,7 +1306,8 @@ document.addEventListener('keydown', (e) => {
   if (k === 'KeyF') $('screen').click()
   if (k === 'Escape' && mode === 'play') {
     e.preventDefault()
-    pause()
+    if (garden) goInside()
+    else pause()
     return
   }
   if (!active()) return
@@ -1126,6 +1316,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'KeyE') press('use')
 })
 document.addEventListener('keyup', (e) => {
+  pitchKey(night, e.code, false)
   keys.delete(e.code)
   down.delete(e.code)
   if (night?.eks?.active && ['KeyE', 'Enter', 'Space'].includes(e.code)) night.gulp(false)
@@ -1182,6 +1373,14 @@ canvas.onpointerdown = (e) => {
   if (!active()) return
   e.preventDefault()
   const point = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  if (garden) {
+    canvas.setPointerCapture(point.id)
+    if (steeringSide(e) && !joystick) {
+      track(e)
+      plant(point.id, point.x, point.y)
+    } else if (e.button === 0 || e.button === 2) orbit = { ...point, moved: false }
+    return
+  }
   if (e.button === 1) {
     Object.assign(night.p, { elevation: 0, zoom: 1 })
     recentre = true
@@ -1244,8 +1443,9 @@ canvas.onpointermove = (e) => {
       dy = e.clientY - orbit.y
     if (!orbit.moved && Math.abs(dx) + Math.abs(dy) < 5) return
     orbit.moved = true
-    night.p.orbit = angle(night.p.orbit - 0.006 * dx)
-    night.p.elevation = clamp(night.p.elevation + dy * 0.004, -0.21, 0.32)
+    const p = (garden || night).p
+    p.orbit = angle(p.orbit - 0.006 * dx)
+    if (!garden) p.elevation = clamp(p.elevation + dy * 0.004, -0.21, 0.32)
     orbit.x = e.clientX
     orbit.y = e.clientY
     return
@@ -1272,26 +1472,31 @@ useButton.onpointerdown = (e) => {
     useButton.animate({ translate: ['0', '-5px', '5px', '0'] }, { duration: 170 })
   press(e.pointerId)
 }
-// Consume one edge, never repeat a held key or thumb. Snapshot the heading
-// here so a release or a turn before the next simulated frame cannot erase it.
+// Keep a short tap even if it ends between frames. Held bursts read the latest heading.
 function requestDash() {
-  if (!active() || dash || night.t < night.p.nextDash) return
+  const world = garden || night
+  if (!active() || dash || world.t < world.p.nextDash) return
   const direction = movement()
   if (direction.x || direction.forward) dash = direction
 }
 dashButton.onpointerdown = (e) => {
   if (e.button !== 0 || !active()) return
   e.preventDefault()
+  if (dashPointer !== null) return
+  dashPointer = e.pointerId
   dashButton.setPointerCapture(e.pointerId)
   requestDash()
 }
 useButton.oncontextmenu = dashButton.oncontextmenu = (e) => e.preventDefault()
+dashButton.onlostpointercapture = (e) => { if (dashPointer === e.pointerId) dashPointer = null }
 function endPointer(e) {
+  if (dashPointer === e.pointerId) dashPointer = null
   if (night?.eks?.active && (e.target === canvas || e.target === useButton)) night.gulp(false)
   if (e.target === useButton) useButton.classList.remove('pressed')
   if (e.pointerId === orbit?.id) {
     if (active() && !orbit.moved && e.type === 'pointerup') {
-      if (night.charge) lift(action, true)
+      if (garden) gardenTap(orbit)
+      else if (night.charge) lift(action, true)
       else if (night.pouring < 0) night.discard('set')
     }
     orbit = null
@@ -1304,7 +1509,10 @@ function endPointer(e) {
     const still = quick && !joystick.pushed && !finger.used
     joystick = null
     drawStick()
-    if (still) tapped(finger)
+    if (still) {
+      if (garden) gardenTap(finger)
+      else tapped(finger)
+    }
   } else if (quick && finger.floor) walkTo(finger)
   // A tap on a chore is the whole chore. Only a real hold ends when it lifts.
   // A toast stays a hold, so that no stray tap accepts one more glass.
@@ -1348,7 +1556,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) documen
 function blurGame() {
   // Keys let go in another window never send their keyup here.
   down.clear()
-  if ((active() || choosingVerse()) && !paused()) pause()
+  if ((active() || choosingVerse() || inRitual()) && !paused()) pause()
   mix()
 }
 window.addEventListener('blur', blurGame)
@@ -1359,17 +1567,33 @@ document.addEventListener('visibilitychange', () => {
 // The continuous clock and every challenge use 90 simulation ticks per
 // second. A slower display can batch ticks without redrawing an event.
 function simulate(dt, input) {
+  const previousRitual = inRitual()
   const step = 1 / 90
   accumulated += dt
   const staged = onStage(night),
     lead = arriving(night, staged)
   while (accumulated + 1e-10 >= step) {
     // Without input a call covers the screen. A trip still slows down behind it.
+    if (input && !input.dash && (input.x || input.forward) && (dashPointer !== null || keys.has('Space'))) input.dash = true
     night.tick(step, trip ? pilot(input || { x: 0, forward: 0 }, step) : input)
     accumulated -= step
     if (input) dash = input.dash = false
     const reply = challenge.tick(night)
     if (reply) replyCard = reply
+    if (!previousRitual && inRitual()) {
+      resetInput()
+      trip = null
+      if (night.fiducit) {
+        quietRoom()
+        quietFoley()
+        quietWall()
+        rush.reset()
+        for (const clip of Object.values(sound)) if (!clip.loop) clip.pause()
+        fx('gasp', 0.62)
+      }
+      accumulated = 0
+      break
+    }
     // A call that begins or finishes its beat gets the next frame to itself,
     // however many ticks a slow display had saved up.
     const moment = onStage(night)
@@ -1382,7 +1606,11 @@ function simulate(dt, input) {
 
 // A manual direction takes over immediately from a tapped destination.
 function pilot(manual, step) {
-  if (manual.dash || manual.x || manual.forward) halt(night, trip)
+  if (trip.toast && (trip.toast !== night.offer || !trip.toast.accepted)) halt(night, trip)
+  if (manual.dash || manual.x || manual.forward) {
+    if (trip.toast) trip.toast.accepted = false
+    halt(night, trip)
+  }
   const auto = steer(night, trip, step)
   if (auto) return auto
   landed = trip
@@ -1392,7 +1620,7 @@ function pilot(manual, step) {
 function movement() {
   const held = (a, b) => keys.has(a) || keys.has(b)
   return screenMotion(
-    night.p,
+    (garden || night).p,
     held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + (joystick?.dx || 0),
     held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - (joystick?.dy || 0),
   )
@@ -1417,6 +1645,11 @@ function frame(now) {
       lastFrame = now
       return
     }
+    if (garden) {
+      walkGarden(dt)
+      lastFrame = now
+      return
+    }
     // The keys steer relative to the camera. Swing it back at a pace a running fuks
     // can follow, as a drag would, so a reset does not wrench him into a skid.
     if (recentre) {
@@ -1431,11 +1664,17 @@ function frame(now) {
       if (!reduced) pace = leadPace(night, opening)
       simulate(dt * pace)
     } else if (eventCard && eventCard === night.eks) pace = 0
-    else if (eventCard || (night.cantus?.open && !night.eks) || choosingVerse()) simulate(dt)
+    else if (eventCard || (night.cantus?.open && !night.eks) || choosingVerse() || inRitual()) simulate(dt)
     else {
       if (action !== null && !night.charge && !night.recovery && night.pouring < 0) action = null
       heldPointers(now)
-      advance((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus ? dt * 0.52 : dt)
+      if ((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus) pace = 0.52
+      advance(dt * pace)
+    }
+    if (night.phase === 'play' && pace < 1) {
+      night.unscaled += Math.max(0, dt * (1 - pace))
+      night.closingTime()
+      if (night.phase === 'finished') replyCard = challenge.tick(night) || replyCard
     }
     // Real time, not game time: the camera and the room's voice follow the
     // summons in and out even while the beat slows or stops the clock.
@@ -1452,15 +1691,15 @@ function frame(now) {
     album.observe(night)
     const blur = reduced ? 0 : [0, 0.15, 0.22, 2.4, 4.2][night.impairment]
     // Step the room back behind a summons, the open songbook and the lyric question.
-    const aside = summoned || (night.cantus?.open && !night.eks) || choosingVerse()
+    const aside = summoned || (night.cantus?.open && !night.eks) || choosingVerse() || inRitual()
     const tone = [blur ? 'blur(' + blur + 'px)' : '', aside ? 'saturate(0.7) brightness(0.84)' : '']
     const filter = night.t > night.lostAt ? 'grayscale(1) contrast(1.25) brightness(.78)' : tone.join(' ').trim()
     if (canvas.style.filter !== filter) canvas.style.filter = filter
-    rush.update(night, audioContext, muted, reduced)
+    if (!night.fiducit) rush.update(night, audioContext, muted, reduced)
     hud(aim)
     announce()
     ambience()
-    if (night.phase === 'lost') finish()
+    if (night.phase === 'lost' || night.phase === 'finished') finish()
   } else if (mode === 'menu') {
     if (dt < 0.032) return
     room?.frame(dt, null)
@@ -1485,7 +1724,7 @@ try {
     problem('Przywracanie obrazu…')
   })
   canvas.addEventListener('webglcontextrestored', () => {
-    room.frame(0, night)
+    room.frame(0, garden || night)
     $('play').disabled = false
     $('problem').hidden = true
   })

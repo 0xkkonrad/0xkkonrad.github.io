@@ -28,9 +28,10 @@ function needsHelp(n) {
   )
 }
 
-export function startWash(n, count) {
+export function startWash(n, count, engraved = false) {
   const f = n.helper
   f.job = { dirty: count, route: 0 }
+  if (engraved) n.personalMug = f.job
   f.nextWash = n.t + 36
   f.rushUntil = n.t + 5
   n.effect('stuk', 0.52, f)
@@ -40,20 +41,21 @@ export function startWash(n, count) {
 function collectOnRoute(n) {
   if (!n.empties.length || !needsHelp(n)) return
   const f = n.helper
-  let count = 0
+  let count = 0, engraved = false
   for (let i = n.empties.length - 1; i >= 0 && count < 2; i--) {
     const e = n.empties[i]
     if (e.slide || distance(f, e) > 2.35 || (n.freeReturns && (e === n.hover || distance(n.p, e) < 2.55))) continue
     n.empties.splice(i, 1)
+    if (n.personalMug === e) engraved = true
     count++
   }
-  if (count) startWash(n, count)
+  if (count) startWash(n, count, engraved)
 }
 
-export function saveReturn(n, landing) {
+export function saveReturn(n, landing, engraved = false) {
   const f = n.helper
   if (f.job || f.eks || n.t < (f.nextWash || 0) || distance(f, landing) > 1.66) return false
-  startWash(n, 1)
+  startWash(n, 1, engraved)
   f.catches++
   n.effect('catch', 0.78, f)
   quip(n, ['Mam go! Ty leć dalej!', 'Ho, ho! O włos!', 'Cały! Aż sam się dziwię.'])
@@ -113,6 +115,11 @@ export function runHelper(n, dt) {
     f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
     return
   }
+  if (n.waterOffered && !f.job && !f.eks && distance(n.p, f) < 3.2) {
+    f.speed = 0
+    f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
+    return
+  }
   if (f.sweep) {
     const { obj, at, total } = f.sweep
     if ((obj.spill ? n.puddles : n.shards).includes(obj)) {
@@ -126,7 +133,7 @@ export function runHelper(n, dt) {
   // Walk the rectangular circuit in the two free aisles, stopping beside a customer.
   if (job?.g && distance(f, job.g) < (job.g.z < -3 ? 3.32 : 2.96)) {
     f.job = null
-    if (!n.serve(job.g, job.m, true)) startWash(n, 1)
+    if (!n.serve(job.g, job.m, true)) startWash(n, 1, job.m.engraved)
     else if (f.leadAt !== n.t) quip(n, ['Ty następny, ja łapię oddech!', 'Do usług! Kto następny?', 'W duecie raźniej!'])
   }
   if (f.eks) {
@@ -196,6 +203,7 @@ export function runHelper(n, dt) {
     if (errand) {
       if (errand.dirty && errand.route === 3) {
         n.clean += errand.dirty
+        if (n.personalMug === errand) n.personalMug = null
         f.washed += errand.dirty
         n.effect('wash', 0.46, f)
         n.note('Czyste kufle  +' + errand.dirty, 1.4)

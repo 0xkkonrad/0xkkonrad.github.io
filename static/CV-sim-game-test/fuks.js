@@ -4,6 +4,7 @@ import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
 import { balance, invite, lateralPlant } from './balance.mjs'
 import { shade } from './hall.js'
+import { monogram } from './glassware.js'
 
 const V = T.Vector3,
   up = new V(0, 1, 0),
@@ -92,7 +93,10 @@ function returnTray(parent) {
     )
   cups.frustumCulled = false
   tray.add(cups)
-  return { tray, cups }
+  const seal = monogram(tray)
+  seal.position.set(-0.29, 0, -0.108)
+  seal.scale.setScalar(0.91)
+  return { tray, cups, seal }
 }
 
 function brush(parent) {
@@ -107,7 +111,7 @@ export function fuks(scene, stein, helper = false) {
   const root = group(scene),
     bodyTurn = group(root),
     hip = group(bodyTurn)
-  const { body, head, hat, skin, suit, mouth, eyes } = person(hip, 9, helper ? 'runner' : 'hero')
+  const { body, head, hat, skin, suit, mouth, eyes, banda } = person(hip, 9, helper ? 'runner' : 'hero')
   body.scale.set(0.86, 0.76, 0.88)
   body.position.y = -0.49
   body.rotation.y = PI
@@ -149,7 +153,10 @@ export function fuks(scene, stein, helper = false) {
   if (!helper) drinks.push(stein(bodyTurn))
   const ritual = stein(bodyTurn)
   const returns = group(bodyTurn)
-  packBody(bodyTurn, [blush, delivery?.tray, broom, ritual.root, ...drinks.map((drink) => drink.root)])
+  const damp = group(body, -.16, 1.08, .178)
+  for (const [x,y,r] of [[0,0,.1],[.04,-.09,.055],[-.045,.04,.05]]) ball(damp, 0x855b36, x,y,.008,r,.72*r,.022)
+  bake(damp)
+  packBody(bodyTurn, [damp, blush, delivery?.tray, broom, ritual.root, ...drinks.map((drink) => drink.root)])
   const contact = shade(root, 0, 0.026, 0, 1.27, 0.91)
   const floorShadows = sides.map(() => shade(root, 0, 0.027, 0, 0.55, 0.69))
   function animate(n, m, dt) {
@@ -204,7 +211,6 @@ export function fuks(scene, stein, helper = false) {
     const scrub = wash + sweep
     const scrubStroke = Math.sin(t * 15)
     const prep = n.prep ? pulse(t - n.prep.at, 0, n.prep.total * 0.2, n.prep.total * 0.55, n.prep.total * 0.25) : 0
-    const shake = prep && n.prep.kind === 'milk' ? Math.sin((t - n.prep.at) * 33) * amount : 0
     const hipY =
       0.61 +
       bounce -
@@ -226,6 +232,8 @@ export function fuks(scene, stein, helper = false) {
     const stretch = m.focus
     root.position.set(mix(p.x, m.tapX - 0.47, stretch), 0, mix(p.z, 8.845, stretch))
     root.rotation.y = -p.yaw + angle(PI - 0.248 + p.yaw) * stretch
+    if (!helper) banda.rotation.z = n.crooked ? -.085 : 0
+    damp.visible = !helper && !!n.stained
     bodyTurn.rotation.y = m.pose
     const twist = -serving * 0.31 + 0.23 * windup
     hip.position.set(
@@ -297,6 +305,7 @@ export function fuks(scene, stein, helper = false) {
     contact.position.z = fall * 0.32
     if (delivery) {
       const { tray, cups } = delivery
+      delivery.seal.visible = !!n.engravedTray
       tray.visible = carryingTray
       if (carryingTray) {
         cups.count = Math.min(8, n.tray)
@@ -482,9 +491,9 @@ export function fuks(scene, stein, helper = false) {
         }
       }
       if (prep && !loaded) {
-        x = mix(x, s * 0.183 + 0.079 * shake, prep)
-        y = mix(y, 1.229 + 0.113 * shake + 0.078 * s, prep)
-        z = mix(z, -0.511 + 0.06 * shake + 0.081 * s, prep)
+        x = mix(x, s * 0.183, prep)
+        y = mix(y, 1.229 + 0.078 * s, prep)
+        z = mix(z, -0.511 + 0.081 * s, prep)
       }
       if (delivery && carrying > 0.001) {
         const tray = delivery.tray
@@ -646,6 +655,7 @@ export function helper(scene, stein) {
     if (actor.hands[0] && !f.job?.m) actor.gestures[0] = { kind: 'serve', at: state.t }
     if (!actor.tray && f.job?.dirty) actor.wobbleAt = state.t
     actor.tray = f.job?.dirty || 0
+    actor.engravedTray = state.personalMug === f.job
     actor.hands[0] = f.job?.m
     p.x = f.x
     p.z = f.z

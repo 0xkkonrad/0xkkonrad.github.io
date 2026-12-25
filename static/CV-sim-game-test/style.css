@@ -401,6 +401,22 @@ time {
   background: var(--cream);
   color: var(--ink);
 }
+.tapName[data-leak] {
+  outline: 2px solid var(--warning);
+}
+.tapName[data-leak]::before {
+  content: attr(data-leak);
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  background: var(--warning);
+  color: var(--ink);
+  font-size: 0.85em;
+  padding: 0.1em 0.4em;
+  border-radius: 0.35em 0.35em 0 0;
+  white-space: nowrap;
+}
 @media (hover: hover) {
   .tapName:hover {
     background: var(--cream);
@@ -577,11 +593,29 @@ noscript {
   background: repeating-linear-gradient(-45deg, #5e2b26 0 0.16em, #6f352c 0.16em 0.32em);
   border: 0.1em solid var(--cream);
 }
-#meter[data-fixing] #power {
-  background: linear-gradient(90deg, var(--gold) var(--fixed), var(--green) var(--fixed));
+#meter[data-fixing] #needle::after {
+  content: '✕';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  color: var(--cream);
+  background: #ad352b;
+  border: 2px solid currentColor;
+  border-radius: 50%;
 }
-#meter[data-fixing] #power > * {
-  display: none;
+#meter[data-fixing]::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--fixed);
+  height: 0.19em;
+  background: var(--gold);
 }
 #meter[data-fixing] .action {
   color: var(--warning);
@@ -1711,3 +1745,26 @@ kbd {
 .badge > strong {
   color: var(--ink);
 }
+
+#scoreLine { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--gold); line-height: 1.1 }
+#scoreGoal { color: #e7d8b8 }
+#toastBonus:not(:empty) { display: inline-block; margin-left: .4em; color: #a5edb8 }
+.clock .lastOrders { color: #ffba68 }
+.finalScore .verdict { font-size: clamp(24px, 5vw, 58px); line-height: 1.04 }
+.dekle { letter-spacing: .16em; color: #d3a443 }
+#toastMarker, #joinToast { position: absolute; z-index: 4; color: #fff3cc }
+#toastMarker { width: 44px; height: 44px; display: grid; place-items: center; transform: translate(-50%,-100%); pointer-events: none; font-size: 24px; border-radius: 50%; background: radial-gradient(closest-side, #182a26 84%, transparent 88%), conic-gradient(#f7c568 var(--time),#514c3c 0); box-shadow: 0 2px 6px #0009 }
+#joinToast { pointer-events: auto; right: max(10px,env(safe-area-inset-right)); bottom: max(20%,118px); display: grid; gap: .15em; padding: 8px 13px; border: 2px solid #e8bb67; border-radius: 12px; background: #19332f; text-align:center; font-weight: 700 }
+#joinToast small { font-size: 12px; line-height: 1.15; color: #f1d8a2 }
+#joinToast[hidden], #toastMarker[hidden] { display: none }
+@media (max-width: 700px) { #scoreLine { grid-column: span 2; font-size: 12px } #scoreGoal {font-size:11px} }
+@media (max-height: 540px) and (orientation: landscape) { #joinToast { right: 84px; bottom: 96px } }
+
+#mirrorTools { position: absolute; bottom: max(20%,118px); left:50%; transform: translateX(-50%); display: flex; padding: 5px; background:var(--ink); pointer-events:auto; border: 1px solid var(--gold); z-index:5 }
+#mirrorTools button { min-height:44px; padding:5px 10px; white-space:nowrap; }
+#mirrorTools[hidden] {display:none}
+
+.dekle { display:flex; gap:.3em; margin:.45em 0; align-items:center }
+.dekle img {width:2.1em; opacity:.28; filter:grayscale(1)}
+.dekle img.earned {opacity:1; filter:none}
+.finalScore .verdict { color:var(--gold) }

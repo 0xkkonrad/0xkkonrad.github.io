@@ -1,6 +1,176 @@
+#answer {
+  display: contents;
+}
+#hud:has(#answer.required) > :not(#answer),
+#hud:has(#fiducit:not([hidden])) > :not(#fiducit),
 #hud:has(#verse:not([hidden])) > :not(#verse),
 #hud:has(#verse:not([hidden])) ~ #tools {
   display: none;
+}
+/* The hall crossing commits the player to a page. Before that, the small
+   keypad leaves both thumbs and the walk to the book free. */
+#answer.required,
+#fiducit {
+  position: absolute;
+  inset: 0;
+  background: #04171877;
+  pointer-events: auto;
+  display: grid;
+  justify-content: center;
+  align-content: end;
+  padding: max(4dvh, env(safe-area-inset-bottom)) 0;
+  grid-template-columns: min(94vw, 22em);
+  font-size: clamp(17px, min(5vw, 3.2dvh), 26px);
+}
+#answer.required :is(#pagina, #digits) {
+  position: static;
+  width: 100%;
+  max-width: none;
+  transform: none;
+  font-size: inherit;
+}
+#answer.required #pagina {
+  border-top: 3px double var(--gold);
+}
+#answer.required #number {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  opacity: 1;
+  width: 100%;
+  padding: 0.62em 0.85em;
+  cursor: default;
+}
+#answer.required #number span {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  font-size: 1.08em;
+  text-wrap: balance;
+}
+#answer.required #number strong {
+  display: none;
+}
+#answer.required #number b {
+  text-align: center;
+  letter-spacing: 0.22em;
+  font-size: 1.45em;
+}
+#answer.required #digits {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0.6em;
+  gap: 0.4em;
+  border-bottom: 3px double var(--gold);
+}
+#answer.required #digits button {
+  height: clamp(48px, 8.5dvh, 3em);
+  font-size: 1.3em;
+  border: 1px solid #ffffff29;
+  border-radius: 0.24em;
+  font-weight: 700;
+}
+#digits button:active:enabled {
+  background: var(--mint);
+  color: var(--ink);
+}
+#fiducit {
+  grid-template-columns: min(94vw, 35em);
+}
+#fiducit > div {
+  padding: 0.7em 1em;
+  background: var(--ink);
+  border-block: 3px double var(--gold);
+}
+#fiducit header,
+#fiducit footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7em;
+}
+#fiducit h2 {
+  font-size: 1.42em;
+  color: var(--gold);
+}
+#fidTime {
+  font-size: 1.3em;
+  font-variant-numeric: tabular-nums;
+}
+#pitch {
+  position: relative;
+  margin: 1.38em 0;
+  width: 100%;
+  height: clamp(115px, 32dvh, 280px);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background: repeating-linear-gradient(#7cc9c338 0 1px, transparent 1px 12.5%), var(--green);
+}
+#pitch span {
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  color: var(--gold);
+  background: currentColor;
+  top: var(--first);
+}
+#pitch .player {
+  top: var(--second);
+  color: var(--aqua);
+}
+#fiducit:not(.singing) .player {
+  background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 13px);
+}
+#pitch b {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.2em 0.45em;
+  color: var(--ink);
+  background: var(--gold);
+}
+#pitch .player b {
+  left: auto;
+  right: 0;
+  background: var(--aqua);
+}
+#fiducit.joined #pitch :is(span,b),
+.fidTrack i {
+  background: var(--mint);
+}
+.fidTrack {
+  height: 0.36em;
+  background: #426261;
+  margin-bottom: 0.52em;
+}
+.fidTrack i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+}
+#fidKeys {
+  color: var(--gold);
+}
+#fiducit.joined #fidStatus {
+  color: var(--mint);
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  #answer.required {
+    grid-template-columns: min(34vw, 17em) min(41vw, 20em);
+    align-content: center;
+    align-items: center;
+  }
+  #answer.required #number {
+    grid-template-columns: 1fr;
+    gap: 0.7em;
+  }
+  #answer.required #digits button {
+    height: clamp(44px, 15dvh, 74px);
+  }
+  #fiducit {
+    grid-template-columns: min(75vw, 32em);
+    align-content: center;
+  }
 }
 /* The lyric question takes the foot of the screen. The room that waits to sing stays in view. */
 #verse {

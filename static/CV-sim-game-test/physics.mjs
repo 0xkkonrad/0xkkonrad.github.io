@@ -2,7 +2,7 @@ import { draw, nextOpportunity } from './rules.mjs'
 import { clamp, angle, collide, acrossWall, tables, floorMark, stopRadius } from './map.mjs'
 
 export const dashDuration = 0.16
-export const dashCooldown = 0.68
+export const dashCooldown = dashDuration
 export const walkSpeed = (level) => 4.2 * (level === 1 ? 1.1 : level === 2 || level === 3 ? 1.15 : 1)
 
 export function mug(water = false, fill = 0, kind = 'light') {
@@ -201,7 +201,10 @@ export function walk(state, input, dt) {
       p.dashUntil = 0
       p.stumbleUntil = state.t + 0.35
       if (person === helper) helper.stumbleUntil = p.stumbleUntil
+      state.crooked = true
+      if (state.hands.some((m) => m && m.fill > 0 && !m.water)) state.stained = true
       state.impactAt = state.t
+      state.effect('dashImpact')
       state.effect('stuk', 0.9)
       surge(state, incoming, incomingX / incoming, incomingZ / incoming, guest ? 0.29 : 0.23, guest)
       p.speed = p.vx = p.vz = 0

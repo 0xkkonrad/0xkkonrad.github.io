@@ -584,7 +584,9 @@ export function person(p, id, player = false) {
     panel(body, tie, [-0.021, 1.29, 0.213], [-0.045, 1.08, 0.211], [0, 1.013, 0.21], [0.045, 1.08, 0.211], [0.021, 1.29, 0.213])
   ball(body, gold, 0.19, 1.224, 0.204, 0.021, 0.022, 0.008)
   panel(body, shirt, [0.181, 1.13, 0.185], [0.229, 1.179, 0.183], [0.286, 1.128, 0.175])
-  sash(body, id)
+  const banda = player === 'hero' ? group(body) : body
+  sash(banda, id)
+  if (banda !== body) bake(banda)
   body.scale.set(f.build, f.height, 1)
   head.scale.set(f.width / f.build, (f.jaw === 'long' ? 1.09 : f.jaw === 'round' ? 0.95 : 1) / f.height, 1)
   const face = group(head, 0, 0.06, 0)
@@ -639,7 +641,7 @@ export function person(p, id, player = false) {
       rod(body, 0x424254, [s * 0.04, 1.285, -0.177], [s * 0.26, 1.215, -0.129], 0.009)
     }
     for (const part of [eyes, mouth, hat, head, body]) bake(part)
-    return { body, head, eyes, mouth, hat, suit, skin }
+    return { body, head, eyes, mouth, hat, suit, skin, banda }
   }
   const arm = group(body, 0.314, 1.26, 0.013)
   // Elbow and wrist positions are local to the raised arm.

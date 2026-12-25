@@ -1,3 +1,4 @@
+import { teaHint } from './tea.mjs'
 import { recipes, drinks, recipeHint, prepPlan } from './service.mjs'
 import { atCounter, clamp, stations } from './map.mjs'
 import { icon, iconFile, iconNames } from './icons.mjs'
@@ -181,6 +182,9 @@ const mood = $('mood'),
   bar = mood.querySelector('i')
 const stock = $('stock')
 const clean = document.createElement('span')
+clean.className = 'cleanMugs'
+clean.title = 'Czyste kufle'
+clean.innerHTML = icon('mugClean') + '<b></b>'
 stock.append(clean)
 
 // Each block represents one carried empty or one occupied place on the bar.
@@ -191,7 +195,7 @@ function capacity(label, description) {
   slots.setAttribute('aria-valuemin', '0')
   slots.setAttribute('aria-valuemax', '4')
   slots.innerHTML = label + '<span>' + '<i></i>'.repeat(4) + '</span>'
-  const marks = slots.firstElementChild.children
+  const marks = slots.lastElementChild.children
   stock.append(slots)
   return (count) => {
     if (slots.getAttribute('aria-valuenow') === String(count)) return
@@ -200,8 +204,8 @@ function capacity(label, description) {
     for (let i = 0; i < marks.length; i++) marks[i].classList.toggle('filled', i < count)
   }
 }
-const empties = capacity('Puste', 'Kufle do zlewu')
-const counter = capacity('Blat', 'Kufle na blacie')
+const empties = capacity(icon('mugDirty'), 'Kufle do zlewu')
+const counter = capacity(icon('shelf'), 'Kufle na blacie')
 
 export function orders(n, room, aim) {
   showGuestStates(n, room)
@@ -220,8 +224,12 @@ export function orders(n, room, aim) {
   }
   words(moodTitle, recentlyLost ? '−' + hit.cost : 'Cierpliwość')
   const stored = n.slots.filter((s) => s.m)
-  words(clean, 'Czyste ' + n.clean)
+  if (clean.lastElementChild.textContent !== String(n.clean)) {
+    clean.lastElementChild.textContent = n.clean
+    clean.setAttribute('aria-label', 'Czyste kufle: ' + n.clean)
+  }
   empties(n.dirty)
+  stock.classList.toggle('engraved', n.personalMug === 'dirty')
   counter(stored.length)
   stock.classList.toggle('low', n.clean <= 2)
   stock.classList.toggle('alert', n.t < n.stockAlert)
@@ -273,11 +281,15 @@ export function orders(n, room, aim) {
       tickets.set(g, item)
     }
     const remember = o.repeat && o.level === 0 && !o.revealed
-    if (item.remember !== remember) {
+    const approaching = !!g.roaming?.angry && !g.roaming.returning
+    if (item.remember !== remember || item.approaching !== approaching) {
       item.remember = remember
+      item.approaching = approaching
       item.ticket.classList.toggle('memory', remember)
       item.ticket.querySelector('strong').textContent = remember ? 'To samo' : d.label
-      item.badge.innerHTML = remember ? '<strong>?</strong>' : cup(d)
+      item.badge.classList.toggle('approaching', approaching)
+      const face = approaching ? '<span class="face" style="background-position:' + faceAt(g) + '"></span>' : ''
+      item.badge.innerHTML = face + (remember ? '<strong>?</strong>' : cup(d))
     }
     const heading = headingTo(n, g)
     if (item.heading !== heading) {
@@ -285,7 +297,7 @@ export function orders(n, room, aim) {
       item.arrow.style.transform = 'rotate(' + heading + 'deg)'
     }
     const step = plan[index]
-    const shelf = step.ready ? -1 : stored.findIndex((s) => s.m.kind === o.kind)
+    const shelf = step.ready ? -1 : stored.findIndex((s) => s.m.kind === o.kind && !!s.m.engraved === !!o.engraved)
     if (shelf >= 0) stored.splice(shelf, 1)
     words(
       item.steps,
@@ -293,10 +305,12 @@ export function orders(n, room, aim) {
         ? '+100 pkt'
         : shelf >= 0 && !o.soberOnly
           ? 'Na blacie'
-          : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
+          : o.kind === 'tea' ? teaHint(n, step.ready) : recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : ''),
     )
     item.ticket.classList.toggle('needs-juice', !remember && shelf < 0 && !!d.base && !step.ready && step.hand >= 0)
-    item.ticket.classList.toggle('wants-foam', !!o.head)
+    item.ticket.classList.toggle('wants-foam', !!o.head || !!o.engraved)
+    item.ticket.classList.toggle('engraved', !!o.engraved)
+    item.badge.classList.toggle('engraved', !!o.engraved)
     const selected = aim?.obj === g
     const { badge, ticket, line } = item
     ticket.classList.toggle('selected', selected)
@@ -312,7 +326,7 @@ export function orders(n, room, aim) {
       !point ||
       (point.y * innerHeight) / 100 < safeTop() + pillHeight() ||
       n.t < 0.5 ||
-      selected ||
+      (selected && !approaching) ||
       (g.until > n.t && g.id === n.lastCall) ||
       !!n.charge
     if (!badge.hidden) at(badge, point)
@@ -342,6 +356,12 @@ export function orders(n, room, aim) {
     at(el, { x: (x * 100) / innerWidth, y })
     el.classList.toggle('bare', bare)
     el.classList.toggle('selected', aimed)
+    if (n.leak?.tap === tap) {
+      const seconds = Math.max(1, Math.ceil(n.leak.until - n.t))
+      const alert = n.leak.overflowAt === null ? seconds + ' s' : 'Zakręć'
+      if (el.dataset.leak !== alert) el.dataset.leak = alert
+    } else if (el.dataset.leak) delete el.dataset.leak
+    el.classList.toggle('engraved', !!tap.id && !n.personalMug && plan.some((r) => r.order.engraved && r.order.kind === tap.id))
     if (tap.id === 'berry')
       el.classList.toggle(
         'needed',

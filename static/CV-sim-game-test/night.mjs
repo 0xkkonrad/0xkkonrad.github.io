@@ -36,6 +36,7 @@ import { collect, leaveEmpty, returnGlasses, returnLimit } from './returns.mjs'
 import { Director } from './director.mjs'
 import {
   requestPage,
+  answeringPage,
   answerPage,
   tickPage,
   consult,
@@ -46,6 +47,7 @@ import {
   tableBook,
 } from './pagina.mjs'
 import { tickEks, callEks, gulp } from './eks.mjs'
+import { tickFiducit } from './fiducit.mjs'
 import { warned } from './curve.mjs'
 import { arriving, onStage } from './staging.mjs'
 import {
@@ -54,6 +56,7 @@ import {
   storageHand,
   slotHint,
   alcoholic,
+  canCarry,
   riskyHand,
   drinks,
   ingredient,
@@ -65,6 +68,9 @@ import {
   requestLine,
   cheers,
 } from './service.mjs'
+import { useHousehold, tickHousehold } from './household.mjs'
+import { tickKettle, useKettle } from './tea.mjs'
+import { duration } from './evening.mjs'
 const empty = () => ({ x: 0, forward: 0 })
 export function clockText(t) {
   const mins = 1140 + Math.floor(t)
@@ -98,12 +104,23 @@ export class Night {
     this.next = 0.44
     this.phase = 'play'
     this.combo = 0
+    this.windowOpen = this.reserveUsed = this.looking = this.waterUsed = this.waterOffered = false
+    this.crooked = true
+    this.stained = false
     this.midnight = false
+    this.unscaled = 0
+    this.lastOrders = false
+    this.toastBonusUntil = 0
+    this.kettle = { phase: 'idle' }
+    this.teaOrdered = false
     this.cheerUntil = 0
     this.grace = 0
     this.patience = 100
     this.introduced = new Set()
     this.clean = inventory
+    // The monogram follows one of the eight mugs. Null puts it back on the rack.
+    this.personalMug = null
+    this.mugOwner = null
     this.dirty = 0
     this.empties = []
     this.shards = []
@@ -118,6 +135,8 @@ export class Night {
     this.hiccupAt = this.wobbleAt = this.catchAt = -20
     this.eks = this.prep = this.prepared = null
     this.singingUntil = this.stockAlert = this.ovationUntil = 0
+    this.fiducit = null
+    this.finalePending = false
     this.slowUntil = this.laughAt = 0
     this.block = null
     this.people = guests.map((g, id) => ({
@@ -150,6 +169,8 @@ export class Night {
     this.splash = { hit: false }
     this.pouring = -1
     this.pourFix = null
+    this.leak = null
+    this.leakSeen = false
     this.charge = this.hover = null
     this.drinks = 0
     this.penalties = 0
@@ -180,7 +201,7 @@ export class Night {
     this.longest = 0
     this.medals = new Set()
     this.helper.catches = this.helper.washed = 0
-    this.delegated = this.leader = this.remembered = this.milkCount = 0
+    this.delegated = this.leader = this.remembered = 0
     this.perfectRun = this.bestPerfect = 0
     this.finishAt = this.lostPerfectAt = this.perfectEksAt = this.lastRepeat = -Infinity
     this.landAt = Infinity
@@ -201,8 +222,10 @@ export class Night {
   }
   get taps() {
     const experience = Math.max(this.served, Math.floor(this.t / 21))
-    return drinks.filter((d) => d.after <= experience || (d.id === 'zero' && this.needZero))
+    return drinks.filter((d) => d.after <= experience || (d.id === 'tea' && this.teaOrdered) || (d.id === 'zero' && this.needZero))
   }
+  get elapsed() { return Math.min(duration, this.t + this.unscaled) }
+  get toastBonus() { return this.t < this.toastBonusUntil ? 2 : 1 }
   get multiplier() {
     return 1 + Math.min(4, Math.floor(this.combo / 3))
   }
@@ -228,7 +251,7 @@ export class Night {
     return target(this)
   }
   get clock() {
-    return this.lastClock ?? clockText(this.t)
+    return this.lastClock ?? clockText(this.elapsed)
   }
   note(text, seconds = 2, priority = 0) {
     if (this.notice?.until > this.t && this.notice.priority > priority) return
@@ -266,7 +289,8 @@ export class Night {
     repeat = !!repeat && !soberOnly && kind === g.kind
     const requested = soberOnly ? (kind === 'dark' ? 'dark' : 'light') : kind
     if (soberOnly) kind = 'zero'
-    if (recipes[kind].base) limit += kind === 'milkBerry' ? 7 : 5
+    if (recipes[kind].base) limit += 5
+    if (kind === 'tea') { this.teaOrdered = true; limit += 24; repeat = false }
     if (kind === 'blend') limit += 6
     const head =
       !repeat && (kind === 'light' || kind === 'dark') && this.director.foam(this, kind)
@@ -297,8 +321,14 @@ export class Night {
       this.grace = this.t + 6
     }
   }
-  deadlines(dt) {
-    if (this.t >= 300 && !this.midnight) {
+  closingTime() {
+    if (this.phase !== 'play') return
+    if (!this.lastOrders && this.elapsed >= duration - 30) {
+      this.lastOrders = true
+      this.effect('urgent', 1)
+      this.note('Ostatnie zamówienia', 2.5, 2)
+    }
+    if (this.elapsed >= duration && !this.midnight) {
       this.midnight = true
       this.cheerUntil = this.t + 1.55
       this.effect('perfect')
@@ -309,15 +339,18 @@ export class Night {
         this.medals.add('Abstynent')
         if (this.served - this.delegated > this.delegated) this.medals.add('Ja prowadzę')
       } else if (!this.drinks && (this.penalties || this.toasts)) this.medals.add('Trzeźwy jak filister')
-      this.say(this.people[0], 'Północ! Kto powiedział, że kończymy?', 3.1)
-      this.patienceChange(25)
-      this.note('Północ!  +25 cierpliwości', 2, 1)
+      this.phase = 'finished'
+      this.lastClock = '00:00'
     }
+  }
+  deadlines(dt) {
+    this.closingTime()
+    if (this.phase !== 'play') return
     // A guest waiting to sing holds the room's attention just like the page question.
-    const busy = this.singer || this.cantus?.answer === null || this.cantus?.verse?.active || this.eks
+    const busy = this.fiducit || this.singer || this.cantus?.answer === null || this.cantus?.verse?.active || this.eks
     // Nothing ages while an eks or a page call is still being announced.
     // Judge the tick by its start, so the last one of the beat is covered too.
-    const lead = arriving(this, onStage(this), this.t - dt)
+    const lead = this.fiducit || arriving(this, onStage(this), this.t - dt)
     if (busy) {
       const offset = dt * (lead ? 1 : this.eks ? (this.eks.active ? 0.74 : 0.5) : 0.8)
       if (this.eks && this.cantus) this.cantus.until += dt
@@ -347,6 +380,17 @@ export class Night {
         this.story = null
         // Like every other call during a rest, a story that ends in one asks for plain jasne.
         this.order(last.g, this.t < this.director.recoverUntil ? 'light' : last.kind)
+        const order = last.g.order
+        if (
+          this.t >= this.director.recoverUntil && this.clean && !this.personalMug &&
+          (this.mugOwner === null || this.mugOwner === last.g.id) &&
+          (order?.kind === 'light' || order?.kind === 'dark')
+        ) {
+          this.mugOwner = last.g.id
+          order.engraved = true
+          order.head = null
+          this.say(last.g, recipes[order.kind].label + ', w moim kuflu z literą F!', 3.25)
+        }
         // The gap to the next call ran out during the story. Let his request be read first.
         this.next = Math.max(this.next, this.t + 3.25)
       } else if (!last.part && this.t - last.at > 3.74) {
@@ -398,7 +442,7 @@ export class Night {
     if (this.charge?.obj === g) this.charge = null
     g.order = null
     g.cool = this.t + (g.role === 'thirsty' ? 5 : 15)
-    if (this.helper.job?.g === g) startWash(this, 1)
+    if (this.helper.job?.g === g) startWash(this, 1, this.helper.job.m.engraved)
   }
   penalty(reason) {
     if (this.pouring >= 0 || this.charge || this.prep || this.toasting) {
@@ -466,6 +510,10 @@ export class Night {
   }
   serve(g, m, byHelper = false, hand = 0, perfect = false) {
     const o = g.order
+    if (!!o?.engraved !== !!m.engraved) {
+      this.say(g, o?.engraved ? 'Poproszę mój kufel z literą F!' : 'To kufel filistra!', 2)
+      return false
+    }
     if (o?.soberOnly && alcoholic(m.kind) && !m.water && m.fill >= 0.66 && m.foam <= 0.19) {
       if (o.round) o.round.failed = true
       this.clear(g)
@@ -506,6 +554,9 @@ export class Night {
       return false
     }
     const quick = g.order.level === 0
+    const walk = g.roaming
+    if (!byHelper && walk?.angry && !walk.arrived && !walk.returning && walk.progress > 0.15)
+      this.medals.add('W pół drogi')
     const memory = o.repeat && quick && !o.revealed && !byHelper
     if (memory) {
       this.remembered++
@@ -521,6 +572,7 @@ export class Night {
       this.rounds++
       this.cheerUntil = this.t + 2
       this.medals.add('Cały stół!')
+      if (this.elapsed >= duration - 5) this.medals.add('Rzutem na taśmę')
     }
     // The points are shared, but the save and its slow beat are the player's own.
     if (rescue && !byHelper) {
@@ -545,11 +597,12 @@ export class Night {
     g.buzz = alcoholic(g.kind) ? Math.min(2, g.buzz + 1) : 0
     if (g.buzz === 2) this.needZero = true
     g.glass = this.t + 6.6
+    if (m.engraved) this.personalMug = g
     g.cool = Math.max(g.cool, g.glass + 0.4)
     this.served++
     celebratePass(this, g, byHelper, perfect && m.perfect, o)
-    toastAfterDelivery(this, g, byHelper, perfect, bonus)
     this.director.delivered(this, g, byHelper, bonus, o, perfect, m)
+    toastAfterDelivery(this, g, byHelper, perfect, bonus)
     this.chain(1 + (long || rescue ? 1 : 0))
     this.streak++
     const points =
@@ -563,11 +616,12 @@ export class Night {
         (m.perfect ? 25 : 0) +
         (quick ? 50 : 0) +
         (long ? 50 : 0)) *
-      this.multiplier
+      this.multiplier * this.toastBonus
     this.score += points
     this.patienceChange(o.level === 2 ? 2 : perfect ? 8 : 5)
     if (!this.waiting.length && Number.isFinite(this.next)) this.next = Math.min(this.next, this.t + 2.35)
     this.longest = Math.max(this.streak, this.longest)
+    if (m.kind === 'tea' && m.steepedDuringService) this.medals.add('W samą porę')
     if (perfect && m.perfect) this.medals.add('Podwójnie w punkt')
     if (foamBonus) this.medals.add('Piana na życzenie')
     if (this.streak >= 8) this.medals.add('Suum cuique')
@@ -608,13 +662,14 @@ export class Night {
   get book() {
     return this.cantus?.misplaced && !this.cantus.consulted ? borrowedBook : tableBook
   }
-  breakGlass(pos, kind) {
+  breakGlass(pos, kind, engraved = false) {
     this.broken++
     this.combo = this.streak = 0
     forgetStreak(this)
     this.patienceChange(-10)
     // A full glass leaves one obstruction. Sweeping also clears the beer beneath it.
     const mark = floorMark(pos, this.t)
+    if (engraved) this.personalMug = mark
     if (kind) mark.kind = kind
     this.shards.push(mark)
     this.note('Zamieć szkło · +1 kufel', 2.1, 2)
@@ -627,6 +682,7 @@ export class Night {
     if (index < 0) return false
     marks.splice(index, 1)
     if (!mark.spill) this.clean++
+    if (mark === this.personalMug) this.personalMug = null
     this.effect(mark.spill ? 'wipe' : 'sweep', 0.74, mark)
     return true
   }
@@ -718,6 +774,7 @@ export class Night {
   release() {
     if (this.eks?.active) this.gulp(false)
     cancelTap(this)
+    if (this.recovery?.type === 'toast' && this.offer) this.offer.accepted = false
     this.recovery = this.charge = null
   }
   // Release input is distinct from cancellation on blur, pause or a penalty.
@@ -739,8 +796,10 @@ export class Night {
     const beer = this.hands[hand]
     if (shot.error > shot.width && ingredient(g.order) === beer.kind) {
       this.spilled += beer.fill * 0.5
-      if (this.freeReturns) this.dirty++
-      else leaveEmpty(this, g)
+      if (this.freeReturns) {
+        this.dirty++
+        if (beer.engraved) this.personalMug = 'dirty'
+      } else leaveEmpty(this, g, beer.engraved)
       g.wetKind = beer.kind
       this.soak(g, true)
     } else if (!this.serve(g, beer, false, hand, shot.perfect)) return
@@ -750,6 +809,7 @@ export class Night {
   useSlot(slot) {
     if (!this.slots.includes(slot) || !canReachCounter(this.p)) return
     const taking = !!slot.m
+    if (taking && !canCarry(this.hands, slot.m.kind)) { this.note(slotHint(this, slot, ''), 1.2); return }
     const hand = taking ? this.hands.indexOf(null) : storageHand(this)
     if (hand < 0) {
       this.note(slotHint(this, slot, ''), 1.15)
@@ -784,6 +844,7 @@ export class Night {
       return
     }
     const { type, obj: g } = aim
+    if (useHousehold(this, type)) return
     if (type === 'toast') {
       if (this.toastTarget === g) this.recovery = { ...aim, at: this.t, total: 0.42 }
       return
@@ -806,6 +867,7 @@ export class Night {
       this.recovery = { ...aim, at: this.t, total: g.spill ? 0.68 : 0.85 }
       return
     }
+    if (type === 'tap' && g.id === 'tea') { useKettle(this, g); return }
     if (type === 'tap') {
       startTap(this, g)
       return
@@ -819,7 +881,7 @@ export class Night {
       return
     }
     if (type === 'helper' && this.dirty && !this.helper.job) {
-      startWash(this, this.dirty)
+      startWash(this, this.dirty, this.personalMug === 'dirty')
       this.dirty = 0
       return
     }
@@ -854,7 +916,7 @@ export class Night {
       this.helper.job = { g: customer, m }
       this.gestures[i] = { kind: 'pass', at: this.t }
       this.note('Zaniosę za ciebie!', 1.4)
-    } else if (type === 'loose' && this.hands.includes(null)) {
+    } else if (type === 'loose' && canCarry(this.hands, g.m.kind)) {
       this.hands[this.hands.indexOf(null)] = g.m
       this.loose.splice(this.loose.indexOf(g), 1)
     } else if (type === 'sink' || type === 'sofa') {
@@ -895,17 +957,19 @@ export class Night {
     this.gestures[i] = { kind, at: this.t }
     if (kind === 'throw' && m.fill > 0) {
       this.dirty++
+      if (m.engraved) this.personalMug = 'dirty'
       spray(this, i, m.fill, Math.sin(this.p.yaw), -Math.cos(this.p.yaw), 6.55, true)
       if (!m.water) this.spilled += m.fill * 0.5
       this.effect('nalewanie', 0.72)
     } else if (kind === 'drink' && m.fill > 0) {
       this.dirty++
-      if (!m.water) this.penalty('Na zdrowie!')
+      if (m.engraved) this.personalMug = 'dirty'
+      if (!m.water && alcoholic(m.kind)) this.penalty('Na zdrowie!')
     } else {
       const pos = restingPlace(this.p)
       if (this.t < this.p.dashUntil) {
         if (!m.water) this.spilled += m.fill * 0.5
-        this.breakGlass(this.p)
+        this.breakGlass(this.p, m.kind, m.engraved)
       } else {
         this.loose.push({ ...pos, m })
         if (this.loose.length > 10) this.loose.shift()
@@ -923,10 +987,34 @@ export class Night {
     }
     if (this.phase !== 'play') return
     this.t = dt === 1 / 90 ? (Math.round(this.t * 90) + 1) / 90 : this.t + dt
+    if (this.elapsed >= duration) {
+      this.t = duration - this.unscaled
+      this.closingTime()
+      return
+    }
+    if (tickFiducit(this, dt)) {
+      // The room is silent and the player cannot leave the duet to intervene.
+      if (this.kettle.phase === 'heating' || this.kettle.phase === 'ready') {
+        this.kettle.readyAt += dt
+        this.kettle.boilAt += dt
+      }
+      if (this.leak) {
+        this.leak.at += dt
+        this.leak.until += dt
+      }
+      if (this.offer) {
+        this.offer.at += dt
+        this.offer.until += dt
+      }
+      this.deadlines(dt)
+      return
+    }
+    tickKettle(this, recipes.tea)
     soundCues(this, dt)
     if (this.notice?.until <= this.t) this.notice = null
     if (this.t >= this.splash.until || !this.splash.until) this.splash = { hit: false, until: this.t + 1.28 }
     this.ambience = clamp(this.t / 305)
+    tickHousehold(this, dt, input)
     tickSobriety(this, dt)
     if (this.pendingEks && !this.toasting && !this.charge && this.pouring < 0 && !this.prep) {
       callEks(this, this.pendingEks)
@@ -960,14 +1048,19 @@ export class Night {
           acceptToast(this, rest.obj)
         } else if (rest.type === 'sweep') {
           if (this.clearFloor(rest.obj)) this.note(rest.obj.spill ? 'Droga wolna!' : '+1 czysty kufel', 1.45)
+        } else if (rest.type === 'kettleClean') {
+          this.kettle.phase = 'idle'
+          this.note('Kuchenka czysta', 1)
         } else if (rest.wash) {
           // A sink also lets you recover from two obsolete or partial orders.
           let washed = this.dirty
+          if (this.personalMug === 'dirty') this.personalMug = null
           this.dirty = 0
           if (!washed) {
             const needed = prepPlan(this)
             for (const [i, m] of this.hands.entries()) {
               if (!m || needed.some((r) => r.hand === i)) continue
+              if (m.engraved) this.personalMug = null
               this.spilled += m.fill * 0.5
               this.hands[i] = null
               washed++
@@ -989,7 +1082,7 @@ export class Night {
     }
     walk(
       this,
-      this.pourFix || this.toasting || this.drinking || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input,
+      this.pourFix || this.toasting || this.drinking || answeringPage(this) || ((this.cantus?.open || this.cantus?.verse?.active) && !this.eks) ? empty() : input,
       dt,
     )
     droplets(this, dt)

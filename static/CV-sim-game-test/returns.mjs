@@ -14,6 +14,7 @@ export function collect(n, item) {
   const batch = [item, ...nearby.slice(0, capacity - 1)]
   n.empties = n.empties.filter((e) => !batch.includes(e))
   n.dirty += batch.length
+  if (batch.includes(n.personalMug)) n.personalMug = 'dirty'
   if (!caught) {
     n.effect('pickup', 0.72, item)
     if (n.dirty === returnLimit) n.note('Do zlewu', 1)
@@ -23,7 +24,7 @@ export function collect(n, item) {
   n.catchAt = n.t
   n.catches++
   n.chain(fastCatch ? 2 : 1)
-  const points = (fastCatch ? 125 : 75) * n.multiplier
+  const points = (fastCatch ? 125 : 75) * n.multiplier * n.toastBonus
   n.score += points
   n.patienceChange(5)
   n.effect('catch', 1)
@@ -47,15 +48,21 @@ function startSlide(n, e) {
     landing: { x: e.x, z: toZ + 0.53 },
   }
 }
-export function leaveEmpty(n, g) {
+export function leaveEmpty(n, g, engraved = false) {
   const x = g.seatX + 0.25 * Math.cos(g.look) + 0.79 * Math.sin(g.look)
   const z = g.seatZ - 0.25 * Math.sin(g.look) + 0.79 * Math.cos(g.look)
-  n.empties.push({ x, z, y: 0.91, at: n.t, guest: g })
+  const item = { x, z, y: 0.91, at: n.t, guest: g }
+  n.empties.push(item)
+  if (engraved) n.personalMug = item
 }
 
 export function returnGlasses(n) {
   for (const g of n.people) {
     if (!g.glass || n.t < g.glass) continue
+    if (g.roaming?.angry) {
+      g.glass = n.t + 0.5
+      continue
+    }
     g.glass = 0
     if (g.dropped) {
       g.wetAt = n.t
@@ -67,7 +74,7 @@ export function returnGlasses(n) {
       n.note('Stłuczony kufel · Zamieć szkło', 2.6, 2)
       continue
     }
-    leaveEmpty(n, g)
+    leaveEmpty(n, g, n.personalMug === g)
     if (n.empties.length === 1 && n.clean <= 6 && n.freeReturns) n.note('Puste kufle → zlew', 2)
   }
   for (const e of [...n.empties]) {
@@ -84,7 +91,7 @@ export function returnGlasses(n) {
       collect(n, e)
     } else if (u >= 1) {
       n.empties.splice(n.empties.indexOf(e), 1)
-      if (!saveReturn(n, s.landing)) n.breakGlass(s.landing)
+      if (!saveReturn(n, s.landing, n.personalMug === e)) n.breakGlass(s.landing, null, n.personalMug === e)
     }
   }
 }

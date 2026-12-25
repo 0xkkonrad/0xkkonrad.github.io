@@ -4,6 +4,7 @@ import { shuffle, draw, choose } from './rules.mjs'
 import { nextVerse } from './verses.mjs'
 import { acrossWall, clamp, distance, passReach } from './map.mjs'
 import { leadSeconds } from './staging.mjs'
+import { sing } from './fiducit.mjs'
 // First printed page of each recorded song, Śpiewnik welecki (Warszawa, 2010).
 export const pageSeconds = 30
 export const verseSeconds = 7
@@ -180,7 +181,7 @@ export function answerPage(n, page) {
     n.release()
     q.verse = nextVerse(q.id, n)
     q.until = n.t + verseSeconds
-    q.points = q.consulted ? 150 : 300
+    q.points = (q.consulted ? 150 : 300) * n.toastBonus
     n.score += q.points
     n.patienceChange(q.consulted ? 8 : 14)
     n.effect('page')
@@ -217,15 +218,14 @@ export function answerVerse(n, choice) {
     n.effect('chuckle', 0.62)
     return
   }
-  const bonus = q.consulted ? 100 : 200
+  const bonus = (q.consulted ? 100 : 200) * n.toastBonus
   q.points += bonus
   n.score += bonus
   n.patienceChange(q.consulted ? 6 : 10)
   n.sung++
   toastAfterSong(n)
   n.songStreak++
-  n.singingUntil = n.t + 17.9
-  n.effect('choir', 1, q.id)
+  sing(n, 'choir', q.id)
   n.cheerUntil = n.t + 1.6
   if (n.songStreak === 3) {
     n.songStreak = 0
@@ -245,9 +245,17 @@ export function tickPage(n) {
     n.laughAt = 0
   }
   if (q?.grumbleUntil && !q.consulted && n.t >= q.grumbleUntil && distance(n.p, n.book) <= n.book.reach) consult(n)
+  // Only walking back with a live question commits the fuks to an answer.
+  // A memory answer before the trip stays optional.
+  if (q?.consulted && !q.open && q.answer === null && !q.required && Math.abs(n.p.z) <= 6.7) {
+    q.required = true
+    q.typed = ''
+    n.p.dashUntil = n.p.vx = n.p.vz = n.p.speed = 0
+  }
   if (q && n.t >= q.until) {
     if (q.answer === null) answerPage(n, -1)
     else if (q.verse?.active) answerVerse(n)
     else n.cantus = null
   }
 }
+export const answeringPage = (n) => !!n?.cantus?.required && n.cantus.answer === null && !n.eks

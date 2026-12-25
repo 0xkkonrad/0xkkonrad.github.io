@@ -2,7 +2,7 @@ import { draw } from './rules.mjs'
 
 // A postcard is a friendly claim. Only a fixed set of small numbers travels.
 // Refresh these versions when the envelope, scoring rules or song deck change.
-const version = '1.9.0'
+const version = '2.0.0'
 const goals = [
   'served',
   'score',
@@ -80,7 +80,7 @@ export function encodeDare(d) {
 export function decodeDare(text) {
   if (typeof text !== 'string' || text.length > 135) return null
   const raw = text.replace(/^#w=/, '')
-  const previous = raw.startsWith('1.8.0.')
+  const previous = raw.startsWith('1.8.0.') || raw.startsWith('1.9.0.')
   if (!previous && !raw.startsWith(version + '.')) return null
   const fields = raw.slice(version.length + 1).split('.')
   if (fields.length < 10 || fields.length > 14 || fields.some((x) => !/^(0|[1-9a-z][0-9a-z]{0,6})$/.test(x))) return null
@@ -107,7 +107,7 @@ export function decodeDare(text) {
   return previous && numeric(goal) ? freeDare(seed) : result
 }
 
-const elapsed = (n) => Math.round(Math.min(n.lostAt ?? Infinity, n.t) * rate)
+const elapsed = (n) => Math.round(Math.min((n.lostAt ?? Infinity) + (n.unscaled || 0), n.elapsed ?? n.t) * rate)
 const history = new WeakMap()
 function state(n) {
   let s = history.get(n)

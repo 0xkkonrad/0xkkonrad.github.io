@@ -332,3 +332,53 @@
     height: 5.45em;
   }
 }
+
+#guestbook #openLedger {
+  grid-column: 1 / -1;
+  color: var(--gold);
+  min-height: 44px;
+  font-size: 0.9em;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* Hide the writing controls from focus as well as the page while reading. */
+#guestbook:has(#oldLedger:not([hidden])) > :not(#oldLedger) {
+  display: none;
+}
+#oldLedger {
+  grid-area: 1 / 1 / -1 / -1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  color: var(--gold);
+  padding: 0.4em;
+  border: 1px solid currentColor;
+}
+#oldLedger img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+#oldLedger p {
+  margin: 0.4em 0;
+  text-align: center;
+}
+#guestbook #oldLedger nav {
+  margin: 0;
+  max-width: 28em;
+  font-size: inherit;
+}
+#guestbook #oldLedger button {
+  min-height: 44px;
+  min-width: 44px;
+}
+#guestbook #backToInk {
+  width: auto;
+  color: var(--ink);
+  background: var(--gold);
+}

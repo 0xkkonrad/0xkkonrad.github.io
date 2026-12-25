@@ -1,6 +1,6 @@
 // Positions in metres. North (negative Z) is the green room.
 import { affiliation, isFilister } from './regalia.mjs'
-import { drinks, drinkHand, riskyHand, storageHand } from './service.mjs'
+import { canCarry, drinks, drinkHand, riskyHand, storageHand } from './service.mjs'
 const PI = Math.PI
 export const rows = [-4, 0, 4]
 // Each pad has its own walk-up lane. Keep the two end positions inside
@@ -18,11 +18,15 @@ export const atCounter = (p) => p.x < -2.65 && canReachCounter(p)
 
 export const stations = {
   tap: drinks[0],
+  window: { x: -6.31, z: -4.65, y: 1.55, reach: 1.65 },
+  mirror: { x: 6.28, z: -7.76, y: 1.48, reach: 1.75 },
+  cupboard: { x: 6.11, z: 7.72, y: 1.1, reach: 1.58 },
   sink: { x: 3.86, z: 9.57, y: 1.24, reach: 2.25 },
   sofa: { x: -4.7, z: -10.51, y: 0.85, reach: 1.75 },
   guestbook: { x: -2.03, z: -10.23, y: 1.26, reach: 1.75 },
   piano: { x: 6.04, z: -3.24, y: 1.19, reach: 2.3 },
   camera: { x: 6.22, z: -1.82, y: 1.42, reach: 1.65 },
+  garden: { x: 6.23, z: 4.65, y: 1.4, reach: 1.8 },
   rapier: { x: -6.29, z: -3.35, y: 2, reach: 2.15 },
 }
 export const guests = [
@@ -55,6 +59,7 @@ export const tables = [
 ]
 export const solids = [
   ...tables,
+  [stations.cupboard.x + .21, stations.cupboard.z, .56, 1.24],
   [-1.72, -6.7, 9.82, 0.22],
   [6, -6.7, 1.3, 0.22],
   [-4.18, 6.7, 4.92, 0.22],
@@ -176,6 +181,7 @@ export function collide(p, people, helper) {
 // Mouse, keyboard and touch share the same reach and line-of-sight rules.
 export const passReach = 3.45
 export function reachFor(p, g, level = 0) {
+  if (g.roaming?.angry) return passReach
   const bonus = level === 2 ? 1.45 : 0
   // A clear line down a table lets the server skip a trip down the aisle.
   if (g.id < 3 && Math.abs(p.z + 4.4) < 1.32) return 5.85 + bonus
@@ -222,6 +228,7 @@ function counterSlot(n, pointed) {
     let best
     for (const slot of n.slots) {
       if (occupied !== undefined && !!slot.m !== occupied) continue
+      if (occupied && !canCarry(n.hands, slot.m.kind)) continue
       if (!best || Math.abs(slot.x - x) < Math.abs(best.x - x)) best = slot
     }
     return best
@@ -235,7 +242,7 @@ function counterSlot(n, pointed) {
     const next = (last.taking ? take : deposit) && nearest(x, last.taking)
     if (next) return next
   }
-  if (here.m ? take : deposit) return here
+  if (here.m ? canCarry(n.hands, here.m.kind) : deposit) return here
   return (deposit && nearest(x, false)) || (take && nearest(x, true)) || here
 }
 export function offers(state, hover = state.hover) {
@@ -262,12 +269,13 @@ export function offers(state, hover = state.hover) {
     }
   }
   const taps = state.taps
-  for (const tap of taps) add(tap, 'tap', tap.reach, taps.length === 1 && p.x < 1.6 ? -1.3 : 0)
+  for (const tap of taps)
+    add(tap, 'tap', tap.reach, state.leak?.tap === tap ? -1.6 : taps.length === 1 && p.x < 1.6 ? -1.3 : 0)
   if (state.freeReturns) for (const item of state.empties) if (!item.slide) add(item, 'empty', 2.5, carrying ? 0.72 : -1.35)
   for (const [name, item] of Object.entries(stations)) {
     if (name === 'tap') continue
     if (name === 'camera' && !canPhotograph(state)) continue
-    if (name === 'guestbook' && !canSign(state)) continue
+    if ((name === 'guestbook' || name === 'garden') && !canSign(state)) continue
     if ((name === 'piano' && state.pianoUsed) || (name === 'rapier' && state.rapierUsed)) continue
     add(item, name, item.reach, name === 'sink' && state.dirty && p.x > 3 ? -1 : 0)
   }
@@ -286,9 +294,10 @@ export function offers(state, hover = state.hover) {
     } else add(person, 'person', carrying ? reachFor(p, person, state.impairment) : 1.55, carrying ? 0 : 0.75)
     if (list.at(-1)?.obj === person) list.at(-1).ready = ready
   }
+  if (state.waterOffered && state.drinks >= 3 && !helper.job && !helper.eks) add(helper, 'water', 1.95, -2)
   if ((carrying || state.dirty) && !helper.job && !helper.eks)
     add(helper, 'helper', 1.85, state.dirty && !carrying ? -0.5 : 0.78)
-  if (hands.includes(null)) for (const item of loose) add(item, 'loose', 1.94, -0.44)
+  for (const item of loose) if (canCarry(hands, item.m.kind)) add(item, 'loose', 1.94, -0.44)
   return list
 }
 // The guest to hand a mug to: a ready mug before a settling one, then the
