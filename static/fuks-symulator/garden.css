@@ -1,9 +1,12 @@
 #backInside,
 .approaching #hud > :not(#touch, #arrivalCall),
-.approaching #use[data-state='idle'],
 .inGarden #hud > :not(#pocket, #touch, #backInside, #arrivalCall),
 .inGarden #pocket > :not(.clock) {
   display: none;
+}
+/* Keep the old control's hit area measurable across the scene change. */
+.approaching #use[data-state='idle'] {
+  visibility: hidden;
 }
 .inGarden #pocket {
   width: auto;

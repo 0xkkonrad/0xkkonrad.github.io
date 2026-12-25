@@ -23,7 +23,7 @@ import { createScene } from './scene.js'
 import { dashCooldown, walk } from './physics.mjs'
 import { startLesson, lessonCue } from './lesson.mjs'
 import { Night } from './night.mjs'
-import { acrossWall, clamp, angle, distance, firstCaller, stations, target } from './map.mjs'
+import { acrossWall, clamp, angle, distance, firstCaller, foyerRug, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
 import { fullHandsHint, pourHand, stockHint } from './kitchen.mjs'
@@ -58,6 +58,7 @@ let room,
   camera,
   garden,
   foyer,
+  crossing = false,
   night,
   opening,
   eventCard,
@@ -490,6 +491,7 @@ function resetInput() {
 }
 function show(next) {
   garden = foyer = null
+  crossing = false
   midnightBeat = 0
   resetCeremony()
   document.body.classList.toggle('afterparty', !!night?.afterparty && next === 'play')
@@ -588,15 +590,20 @@ function goInside() {
   }
   night.snowball = garden.snowball
   resetInput()
+  trip = null
+  crossing = true
+  // Both the opening walk and later garden visits enter through the same
+  // recessed door. Discard momentum from the last indoor step or dash.
+  const yaw = -Math.PI / 2
+  Object.assign(night.p, {
+    x: 7.12, z: foyerRug.z, yaw, goal: yaw, spin: 0, speed: 0,
+    vx: 0, vz: 0, intendedX: 0, intendedZ: 0,
+  })
   garden = null
   document.body.classList.remove('inGarden', 'arriving')
   $('arrivalCall').hidden = true
   if (arrival) {
     rememberArrival()
-    // The doorway is recessed beyond the collision boundary. Walk onto the
-    // rug before handing movement back to the regular hall solver.
-    const yaw = -Math.PI / 2
-    Object.assign(night.p, { x: 7.12, z: stations.garden.z, yaw, goal: yaw })
     // Only the walk and the room animation have a clock until the first call.
     foyer = Object.create(night, { elapsed: { value: 0 }, aim: { value: null } })
     // Keep untimed reactions and collisions off the service timeline.
@@ -618,10 +625,27 @@ $('arrivalCall').onclick = () => {
 function approachGuest() {
   go({ x: foyer.greeter.x, z: foyer.greeter.z + 2.2 })
 }
+function crossThreshold(dt) {
+  const { p } = night
+  const step = Math.min(p.x - foyerRug.x, dt * 3.4)
+  p.x -= step
+  p.stride += step * 2.2
+  crossing = p.x > foyerRug.x
+  p.speed = crossing ? 3.4 : 0
+  p.vx = -p.speed
+  if (!crossing) down.clear()
+  room.frame(dt, foyer || night)
+}
 function foyerTap(point) {
+  // The garden action button disappears over the kitchen. A second tap
+  // there or a regrip of the stick must never turn into a floor route.
+  if (touch() && (buttonBeside(point) || outside(point.x, point.y, $('stickHome').getBoundingClientRect()) < 12)) return
   if (canThrow(foyer)) return throwAt(point)
   if (room.pick(foyer, point) === foyer.greeter) approachGuest()
-  else walkTo(point)
+  else if (!point.touch) {
+    const spot = room.floorPoint(point)
+    if (spot && !acrossWall(foyer.p, spot)) go(spot)
+  }
 }
 function walkFoyer(dt) {
   const { p, greeter } = foyer
@@ -630,13 +654,6 @@ function walkFoyer(dt) {
   for (let left = dt; left > 0; left -= 1 / 90) {
     const step = Math.min(left, 1 / 90)
     foyer.t += step
-    if (p.x > 6.14) {
-      p.x = Math.max(6.14, p.x - step * 3.4)
-      p.speed = 3.4
-      p.vx = -p.speed
-      p.stride += p.speed * step * 2.2
-      continue
-    }
     const auto = trip && steer(foyer, trip, step)
     if (!auto) trip = null
     input.dash = dash || (dashPointer !== null || keys.has('Space'))
@@ -663,7 +680,7 @@ function walkFoyer(dt) {
   touchPad(foyer, null)
   const call = $('arrivalCall')
   const pos = room.project(greeter, 2.26, true)
-  call.hidden = p.x > 6.14
+  call.hidden = false
   const margin = Math.max(16, 7200 / innerWidth)
   const x = clamp(pos.x, margin, 100 - margin)
   const y = clamp(pos.y, (x > 50 ? 110 : 80) / innerHeight * 100, 70)
@@ -1194,6 +1211,7 @@ const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks
 const inRitual = () => answeringPage(night) || !!night?.fiducit
 const active = () =>
   mode === 'play' &&
+  !crossing &&
   $('countIn').hidden &&
   !night?.looking &&
   !paused() &&
@@ -1478,7 +1496,7 @@ function lift(source, cancel = false) {
 const moveKeys = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 const steering = (k) => moveKeys.includes(k)
 document.addEventListener('keydown', (e) => {
-  down.add(e.code)
+  if (!e.repeat) down.add(e.code)
   if (e.metaKey || e.ctrlKey || e.altKey || paused() || camera?.active) return
   const k = e.code
   if (!$('countIn').hidden && ['Enter', 'Space', 'KeyE'].includes(k)) {
@@ -1917,8 +1935,9 @@ function frame(now) {
       lastFrame = now
       return
     }
-    if (garden || foyer) {
-      if (garden) walkGarden(dt)
+    if (garden || foyer || crossing) {
+      if (crossing) crossThreshold(dt)
+      else if (garden) walkGarden(dt)
       else walkFoyer(dt)
       lastFrame = now
       return

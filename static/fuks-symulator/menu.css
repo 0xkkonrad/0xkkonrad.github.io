@@ -132,26 +132,18 @@ h1 span {
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
 }
-#ranking {
-  position: fixed;
-  inset: auto var(--pad) var(--pad) auto;
-  min-height: 44px;
+#ranking span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
   text-align: left;
-  background: var(--ink);
-  color: var(--gold);
-  font-weight: 700;
-  padding: 0.38em 0.9em;
-  font-variant-numeric: tabular-nums;
-  border-block: 1px solid #d4ae69;
 }
-#ranking svg {
-  fill: currentColor;
-  width: 1.15em;
-}
+#ranking svg { stroke: none; }
 #record {
-  display: block;
-  color: var(--cream);
-  font-size: .76em;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  font-size: max(10px, .7em);
 }
 
 /* Pause and how to play */
@@ -353,10 +345,6 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   .poster {
     width: min(86%, 43dvh);
   }
-  #ranking {
-    inset: var(--pad) auto auto var(--pad);
-    font-size: 16px;
-  }
 }
 @media (max-aspect-ratio: 1/1), (max-height: 540px) {
   .crown img {
@@ -369,7 +357,7 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
     margin: 2.4cqw 0;
   }
   #home nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     font-size: clamp(11px, 4cqw, 26px);
     margin-inline: 0;
   }
@@ -390,14 +378,34 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   #home nav button:not(#play) {
     min-height: 44px;
   }
+  #home nav > button { grid-column: span 2; }
+  #home nav :is(#ranking, #challenge) {
+    grid-column: span 3;
+    flex-direction: row;
+    gap: .5em;
+    font-size: max(11px, 4.7cqw);
+    border-bottom: 1px solid #d6aa635c;
+  }
+  #ranking span {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    line-height: 1.12;
+  }
+  #record { display: block; text-wrap: balance; }
   #home nav .icon {
     width: max(24px, 2em);
     height: max(24px, 2em);
   }
 }
+@media (max-aspect-ratio: 1/1) and (max-height: 650px) {
+  .crown img { width: 30%; }
+  h1 { font-size: 24cqw; }
+  .signature { margin: 1.4cqw 0; }
+}
 @media (max-height: 540px) and (orientation: landscape) {
   .poster {
-    width: min(88%, 70dvh);
+    width: min(88%, 65dvh);
   }
   #home nav button {
     font-size: clamp(10px, min(3.8vh, 4cqw), 19px);

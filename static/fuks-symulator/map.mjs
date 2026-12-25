@@ -17,6 +17,7 @@ export const stations = {
   garden: { x: 6.84, z: 4.65, y: 1.4, reach: 1.8 },
   rapier: { x: -6.29, z: -3.35, y: 2, reach: 2.15 },
 }
+export const foyerRug = { x: 5.6, z: stations.garden.z }
 export const guests = [
   { x: -1.61, z: -5.68, look: 0, model: 0, role: 'olderman' },
   { x: 0, z: -5.68, look: 0, model: 1, role: 'filister' },

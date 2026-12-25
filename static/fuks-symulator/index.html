@@ -69,6 +69,20 @@
             <button id="challenge">
               <img class="icon" src="./assets/icons/trophy.webp" alt="" draggable="false" />Wyzwania
             </button>
+            <button id="ranking" type="button" aria-haspopup="dialog" aria-controls="board">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 48 48" stroke="none">
+                <path fill="#d89e4a" d="M2 40h44v3H2zM24 2l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/>
+                <path fill="#ffe5a0" d="M24 2l3 7 8 1-11 3-7 10 2-8-6-5 8-1z"/>
+                <path fill="#a2c6c7" d="M3 29h12v10H3z"/>
+                <path fill="#e1f4ec" d="M3 29h12v3H3z"/>
+                <path fill="#db9149" d="M33 33h12v6H33z"/>
+                <path fill="#ffb965" d="M33 33h12v2H33z"/>
+                <path fill="#efb351" d="M17 24h14v15H17z"/>
+                <path fill="#fff0b5" d="M17 24h14v3H17z"/>
+                <path fill="#624024" d="M21 31l4-3h1v8h2v1h-7v-1h2v-5l-2 2z"/>
+              </svg>
+              <span>Ranking<small id="record" hidden></small></span>
+            </button>
             <button id="tips">
               <img class="icon" src="./assets/icons/guidebook.webp" alt="" draggable="false" />Poradnik
             </button>
@@ -80,10 +94,6 @@
             </button>
           </nav>
         </div>
-        <button id="ranking" type="button">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20V10h6v10M9 20V4h6v16M16 20v-7h6v7Z"/></svg>
-          <span>Ranking<small id="record" hidden></small></span>
-        </button>
       </section>
       <section id="hud" hidden>
         <button id="skipLesson" hidden>Pomiń <svg aria-hidden="true"><use href="#nextIcon" /></svg></button>
@@ -226,7 +236,7 @@
       <p id="boardStatus" role="status"></p>
       <button id="refreshBoard" hidden>Spróbuj ponownie</button>
       <div id="periods">
-        <button data-period="daily" aria-pressed="true">Dzisiaj</button>
+        <button data-period="daily" aria-pressed="true">Dodane dziś</button>
         <button data-period="all" aria-pressed="false">Wszech czasów</button>
       </div>
       <ol id="standings"></ol>

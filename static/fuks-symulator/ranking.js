@@ -1,7 +1,7 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.1.1'
+export const version = '1.1.2'
 const season = 1
 // Public web app. Only the script has access to the private workbook.
 const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'
@@ -28,6 +28,68 @@ function top(rows) {
     if (!best.has(key) || best.get(key).score < row.score) best.set(key, row)
   }
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 20)
+}
+
+// Only v1.1.0 collected named playtest scores before the public board opened.
+// The general high score also includes failed rounds and has no nickname.
+function playtestScore(row) {
+  return row.version === '1.1.0' && row.published === false && /^[a-f0-9]{32}$/.test(row.id) &&
+    Number.isSafeInteger(row.day) && Number.isSafeInteger(row.served) && row.served >= 0 &&
+    row.served <= 150 && row.score > 0 && row.score <= Math.min(100000, 7000 + 2000 * row.served)
+}
+
+function markPublished(row) {
+  // Another tab or a new finish may have edited the list during the POST.
+  const rows = JSON.parse(localStorage.getItem(storageKey) || '[]')
+  const saved = rows.find(r => r?.id === row.id && r.name === row.name && r.score === row.score)
+  if (!saved || !playtestScore(saved)) return
+  saved.published = true
+  localStorage.setItem(storageKey, JSON.stringify(rows))
+}
+
+async function syncPlaytest(updated) {
+  if (!endpoint) return
+  const queue = deviceScores().filter(playtestScore).sort((a, b) => b.score - a.score)
+  if (!queue.length) return
+  // Send the highest scores first. Leave room for a new live score under
+  // the script's three-per-minute nickname limit.
+  const sent = new Map()
+  let failures = 0
+  while (queue.length) {
+    if (!navigator.onLine) await new Promise(resolve => window.addEventListener('online', resolve, { once: true }))
+    const now = Date.now()
+    const index = queue.findIndex(row => (sent.get(row.name.toLowerCase()) || 0) <= now)
+    if (index < 0) {
+      const next = Math.min(...queue.map(row => sent.get(row.name.toLowerCase())))
+      await new Promise(resolve => setTimeout(resolve, next - now))
+      continue
+    }
+    const row = queue[index]
+    if (!deviceScores().some(r => r.id === row.id && playtestScore(r))) {
+      queue.splice(index, 1)
+      continue
+    }
+    let data
+    try {
+      data = await request(row)
+    } catch (error) {
+      if (error.message === 'invalid' || error.message === 'duplicate') {
+        queue.splice(index, 1)
+        continue
+      }
+      // Reuse the same round ID after a lost response. Unconfirmed rows
+      // remain in storage for the next launch even if the tab closes.
+      if (++failures > 3) return
+      const delay = error.message === 'limit' ? 61000 : 5000 * failures
+      await new Promise(resolve => setTimeout(resolve, delay))
+      continue
+    }
+    failures = 0
+    queue.splice(index, 1)
+    sent.set(row.name.toLowerCase(), Date.now() + 31000)
+    try { markPublished(row) } catch { /* The server deduplicates retries by ID. */ }
+    updated(data)
+  }
 }
 
 async function request(entry) {
@@ -68,6 +130,15 @@ export function rankings(changed) {
   $('ranking').onclick = () => show()
   $('refreshBoard').onclick = () => load()
   for (const button of periods) button.onclick = () => render(button.dataset.period)
+  syncPlaytest(data => {
+    if (!dialog.open || entry) return
+    // A GET started before this upload can arrive after it.
+    sequence++
+    scores = data
+    status.textContent = ''
+    $('refreshBoard').hidden = true
+    render(period)
+  })
 
   function render(next) {
     period = next
@@ -118,8 +189,7 @@ export function rankings(changed) {
 
   function show(run) {
     const rows = deviceScores()
-    // A device-only score is never sent automatically when the public board opens.
-    entry = run || (endpoint && top(rows.filter(r => !r.published && r.day === dayInWarsaw()))[0])
+    entry = run || (endpoint && top(rows.filter(r => !r.published && r.version !== '1.1.0' && r.day === dayInWarsaw()))[0])
     scores = null
     status.textContent = ''
     form.hidden = !entry || !!entry.saved

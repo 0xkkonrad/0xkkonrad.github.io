@@ -1,5 +1,5 @@
 import { shield } from './shield.js'
-import { rows, guests, clamp, stations } from './map.mjs'
+import { rows, guests, clamp, stations, foyerRug } from './map.mjs'
 import { heatSeconds, boilSeconds, potFor, secondPot } from './tea.mjs'
 import { drinks } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
@@ -351,7 +351,7 @@ function gardenFoyer(side, floor) {
       ball(doors, gold, 1.08 * s, 1.91, d, 0.047)
     }
   }
-  const rug = group(floor, 5.6, 0.034, z)
+  const rug = group(floor, foyerRug.x, 0.034, foyerRug.z)
   rug.scale.x = 0.82
   const green = 0x11634c
   box(rug, green, 0, 0, 0, 2.42, 0.016, 1.74)
