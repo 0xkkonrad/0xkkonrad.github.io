@@ -16,6 +16,7 @@ const hand = new V(),
   origin = new V()
 export function guest(scene, g) {
   const actor = person(scene, g.model)
+  actor.body.userData.guestModel = g.model
   actor.body.position.set(g.x, 0, g.z)
   actor.body.rotation.y = g.look
   actor.home = new V(

@@ -430,5 +430,5 @@ export function gardenScene(stein, reduced) {
     if (season.holiday) season.holiday(walk, camera, wind)
     dome.position.copy(camera.position)
   }
-  return { scene, frame }
+  return { scene, frame, hero, dome }
 }

@@ -1,4 +1,5 @@
 import { stepParty } from './afterparty.mjs'
+import { stepSnow, throwSnow } from './snowball.mjs'
 import {
   aisleClear,
   floorMark,
@@ -840,10 +841,7 @@ export class Night {
     }
     const { type, obj: g } = aim
     if (type === 'snow' && this.snowball && g.present && !acrossWall(this.p, g) && distance(this.p, g) <= 6) {
-      this.snowball = false
-      this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
-      this.gestures[0] = { kind: 'throw', at: this.t }
-      this.snowShot = { guest: g, at: this.t, x: this.p.x, z: this.p.z, duration: .32 + .065 * distance(this.p, g) }
+      throwSnow(this, { guest: g })
       return
     }
     if (useHousehold(this, type)) return
@@ -983,16 +981,7 @@ export class Night {
     }
     if (this.phase !== 'play') return
     this.t = dt === 1 / 90 ? (Math.round(this.t * 90) + 1) / 90 : this.t + dt
-    if (this.snowShot) {
-      const { at, duration, guest } = this.snowShot
-      if (this.t >= at + duration && !this.snowShot.hit) {
-        this.snowShot.hit = true
-        guest.snowHitAt = this.t
-        this.say(guest, ['Brrr!', 'Śnieg za kołnierzem!', 'Rozejm!', 'Oddam w maju!'][guest.id % 4], 1.65)
-        this.effect('chuckle', .9, guest)
-      }
-      if (this.t >= at + duration + .42) this.snowShot = null
-    }
+    stepSnow(this)
     if (this.afterparty) {
       if (this.notice?.until <= this.t) this.notice = null
       tickHousehold(this, dt, input)

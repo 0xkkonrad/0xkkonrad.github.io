@@ -1,4 +1,5 @@
 import { ball, group, bake } from './models.js'
+import { ground } from './garden.mjs'
 
 // One projectile and a small burst of snow, reused on each throw.
 export function snowFlight(scene) {
@@ -16,16 +17,17 @@ export function snowFlight(scene) {
     shot.visible = dust.visible = false
     if (!s) return
     const age = state.t - s.at
-    const { x, z, guest } = s
+    const { x, y, z, target, guest } = s
+    const height = guest ? (guest.stand ? 1.82 : 1.49) + (state.outside ? ground(guest.z) : 0) : target.y
     if (age < s.duration) {
       const u = age / s.duration
       shot.visible = true
-      shot.position.set(x + (guest.x - x) * u, 1.24 + (guest.stand ? .58 : .25) * u + 4.9 * s.duration ** 2 * u * (1 - u), z + (guest.z - z) * u)
+      shot.position.set(x + (target.x - x) * u, y + (height - y) * u + 4.9 * s.duration ** 2 * u * (1 - u), z + (target.z - z) * u)
     } else {
       const u = (age - s.duration) / .42
       dust.visible = u < 1
       dust.scale.setScalar(.24 + u * 1.35)
-      dust.position.set(guest.x, (guest.stand ? 1.86 : 1.54) - u * u, guest.z)
+      dust.position.set(target.x, height + .07 - .63 * u * u, target.z)
     }
   }
 }

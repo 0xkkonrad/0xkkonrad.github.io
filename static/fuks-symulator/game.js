@@ -8,6 +8,7 @@ import { createGuestbook } from './guestbook.js'
 import { createCamera } from './camera.js'
 import { bench, discover, door, fixtures, gardenRoute, ground, rest, stepGarden, stroll, tripod, visibleFixture } from './garden.mjs'
 import { gardenSound } from './garden-sound.js'
+import { canThrow, stepSnow, throwSnow } from './snowball.mjs'
 import { postcards, renderEnding } from './postcards.js'
 import { points } from './moments.mjs'
 import { mentor } from './olderman.js'
@@ -620,6 +621,7 @@ function walkGarden(dt) {
     }
   }
   stepGarden(garden, night, dt, input)
+  stepSnow(garden)
   if (garden.afterparty) stepParty(garden, dt)
   chaseFox(garden, dt)
   const speech = $('foxSpeech')
@@ -636,6 +638,8 @@ function walkGarden(dt) {
     }
   }
   touchPad(garden, garden.aim)
+  const cursorStyle = canThrow(garden) ? 'crosshair' : 'default'
+  if (canvas.style.cursor !== cursorStyle) canvas.style.cursor = cursorStyle
   drinkHud(night)
   gardenSound(muted ? null : audioContext, garden)
   if (goal?.reach && goal === garden.aim?.obj) {
@@ -643,7 +647,17 @@ function walkGarden(dt) {
     if (goal !== garden.fox) useGarden()
   }
 }
+function throwAt(point) {
+  const world = garden || night
+  if (!canThrow(world)) return
+  const hit = room.snowTarget(world, point)
+  if (!hit) return
+  if (garden) garden.goal = null
+  else trip = null
+  throwSnow(world, hit)
+}
 function gardenTap(point) {
+  if (canThrow(garden)) return throwAt(point)
   const near = pos => pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52
   for (const obj of [...fixtures, garden.fox]) {
     if (!visibleFixture(garden.p, obj)) continue
@@ -881,7 +895,7 @@ function touchPad(n, aim) {
   if (dashButton.disabled !== unavailable) dashButton.disabled = unavailable
   const ready = (1 - cooldown).toFixed(2)
   if (dashButton.style.getPropertyValue('--done') !== ready) dashButton.style.setProperty('--done', ready)
-  const act = actionFor(n, aim)
+  const act = !aim && canThrow(n) ? { verb: 'Rzuć' } : actionFor(n, aim)
   const [verb, how] = useButton.children
   const label = act?.verb || ''
   if (n.pourFix) {
@@ -1006,7 +1020,7 @@ function hud(aim = night.aim) {
   // A guest with an order, a guest calling for a song and every fixture can be clicked from anywhere.
   const h = n.hover
   const clickable = h && (aim?.obj === h || h.order || h === n.singer?.g || !n.people.includes(h))
-  const cursorStyle = n.charge ? 'grabbing' : aim?.type === 'person' || clickable ? 'pointer' : 'default'
+  const cursorStyle = canThrow(n) ? 'crosshair' : n.charge ? 'grabbing' : aim?.type === 'person' || clickable ? 'pointer' : 'default'
   if (canvas.style.cursor !== cursorStyle) canvas.style.cursor = cursorStyle
   const going = trip?.phase === 'go' ? trip : null
   const bound = going ? (going.obj ? 'thing' : 'floor') : ''
@@ -1191,6 +1205,8 @@ $('acknowledge').onclick = () => {
 let action = null
 function press(source, point, fixture) {
   if (!active()) return
+  const world = garden || night
+  if (!world.aim && canThrow(world)) return throwAt({ x: innerWidth / 2, y: innerHeight * .42 })
   if (garden) return useGarden()
   if (night.eks?.active) {
     night.gulp()
@@ -1479,6 +1495,7 @@ $('tags').onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId)
   cursor = null
   const fixture = stationFor(e.target)
+  if (canThrow(night)) return throwSnow(night, { point: fixture })
   if (steeringSide(e)) steerOrPoint(track(e), fixture, fixture)
   else pointAt(track(e), fixture, fixture)
 }
@@ -1530,6 +1547,13 @@ canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(point.id)
   if (night.eks?.active) {
     night.gulp()
+    return
+  }
+  // Wait for release so a steering thumb never throws on contact.
+  if (canThrow(night)) {
+    const finger = track(e)
+    if (steeringSide(e) && !joystick) openStick(finger)
+    finger.snow = outside(finger.x, finger.y, $('stickHome').getBoundingClientRect()) >= 12 || !finger.touch
     return
   }
   if (steeringSide(e)) {
@@ -1643,9 +1667,11 @@ function endPointer(e) {
     drawStick()
     if (still) {
       if (garden) gardenTap(finger)
+      else if (finger.snow) throwAt(finger)
       else tapped(finger)
     }
-  } else if (quick && finger.floor) walkTo(finger)
+  } else if (quick && finger.snow) throwAt(finger)
+  else if (quick && finger.floor) walkTo(finger)
   // A tap on a chore is the whole chore. Only a real hold ends when it lifts.
   // A toast stays a hold, so that no stray tap accepts one more glass.
   const chore = quick && action === e.pointerId && night.recovery

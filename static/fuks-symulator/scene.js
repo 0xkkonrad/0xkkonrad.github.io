@@ -220,6 +220,8 @@ export function createScene(canvas) {
       garden.frame(dt, state, camera, lens)
       garden.guests ??= gardenGuests(garden.scene)
       garden.guests(state, dt, reduced)
+      garden.snow ??= snowFlight(garden.scene)
+      garden.snow(state)
       renderer.render(garden.scene, camera)
       return state.aim
     }
@@ -518,10 +520,33 @@ export function createScene(canvas) {
     for (const item of n.loose) test(item, item.y + 0.18, r * 0.56)
     return selected
   }
-  // Where the pointer lands on the floor, for walking to that spot.
-  function floorPoint(cursor) {
+  function pointRay(cursor) {
     pointerNdc.set((cursor.x / innerWidth) * 2 - 1, 1 - (cursor.y / innerHeight) * 2)
     pointerRay.setFromCamera(pointerNdc, camera)
+  }
+  // Only raycast on a throw. Ignore the player's back, sky, cutaways and HUD.
+  function snowTarget(n, cursor) {
+    if (lastState !== n) return null
+    pointRay(cursor)
+    const meshes = []
+    function collect(obj) {
+      if (!obj.visible || obj === markers || obj === hero.root || obj === garden?.hero.root || obj === garden?.dome) return
+      if (obj.isMesh && obj.material.depthWrite && obj.material.visible) meshes.push(obj)
+      for (const child of obj.children) collect(child)
+    }
+    collect(n.outside ? garden.scene : scene)
+    const hit = pointerRay.intersectObjects(meshes, false)[0]
+    if (!hit) return null
+    for (let obj = hit.object; obj; obj = obj.parent) {
+      if (obj.userData.guestModel == null) continue
+      const guest = (n.outside ? n.visitors : n.people).find(g => g.model === obj.userData.guestModel)
+      return { point: hit.point, guest }
+    }
+    return { point: hit.point }
+  }
+  // Where the pointer lands on the floor, for walking to that spot.
+  function floorPoint(cursor) {
+    pointRay(cursor)
     const { origin, direction } = pointerRay.ray
     const slope = lastState?.outside ? ground(1) : 0
     const vertical = direction.y - direction.z * slope
@@ -581,5 +606,5 @@ export function createScene(canvas) {
     resize()
     frame(0, lastState, null, lastLens)
   })
-  return { frame, screenPoint, aimPoint, floorPoint, pick, project, snapshot, develop, lookTo }
+  return { frame, screenPoint, aimPoint, floorPoint, snowTarget, pick, project, snapshot, develop, lookTo }
 }
