@@ -569,9 +569,10 @@ export function createScene(canvas) {
     return project(obj, height)
   }
   const projected = new V()
-  function project(g, y) {
+  function project(g, y, offscreen = false) {
     const v = projected.set(g.x, y, g.z).project(camera)
-    if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 0.99 || v.y < -0.99 || v.y > 1.08) return null
+    if (offscreen && v.z > 1) return { x: v.x > 0 ? 0 : 100, y: 100 }
+    if (!offscreen && (v.z > 1 || v.z < -1 || Math.abs(v.x) > 0.99 || v.y < -0.99 || v.y > 1.08)) return null
     return { x: (1 + v.x) * 50, y: (1 - v.y) * 50 }
   }
   function screenPoint(g) {

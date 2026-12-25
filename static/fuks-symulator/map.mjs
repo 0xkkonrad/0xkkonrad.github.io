@@ -3,6 +3,7 @@ import { affiliation, isFilister } from './regalia.mjs'
 import { canCarry, drinks, drinkHand, riskyHand } from './service.mjs'
 const PI = Math.PI
 export const rows = [-4, 0, 4]
+export const firstCaller = n => n.people[2]
 export const stations = {
   tap: drinks[0],
   window: { x: -6.31, z: -4.65, y: 1.55, reach: 1.65 },

@@ -132,15 +132,26 @@ h1 span {
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
 }
-#record {
+#ranking {
   position: fixed;
   inset: auto var(--pad) var(--pad) auto;
+  min-height: 44px;
+  text-align: left;
   background: var(--ink);
   color: var(--gold);
   font-weight: 700;
   padding: 0.38em 0.9em;
   font-variant-numeric: tabular-nums;
   border-block: 1px solid #d4ae69;
+}
+#ranking svg {
+  fill: currentColor;
+  width: 1.15em;
+}
+#record {
+  display: block;
+  color: var(--cream);
+  font-size: .76em;
 }
 
 /* Pause and how to play */
@@ -342,7 +353,7 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   .poster {
     width: min(86%, 43dvh);
   }
-  #record {
+  #ranking {
     inset: var(--pad) auto auto var(--pad);
     font-size: 16px;
   }

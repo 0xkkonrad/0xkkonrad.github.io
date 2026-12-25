@@ -1,0 +1,198 @@
+import { dayInWarsaw } from './challenge.mjs'
+import { points } from './moments.mjs'
+
+export const version = '1.1.0'
+const season = 1
+// Set this to the public Apps Script /exec deployment. No sheet credentials in the client.
+const endpoint = ''
+const storageKey = 'fuks.ranking.' + season
+
+function cleanName(value) {
+  const name = value.normalize('NFC').trim().replace(/ +/g, ' ')
+  return /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._’'-]{0,15}$/u.test(name) ? name : ''
+}
+
+function deviceScores() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(storageKey) || '[]')
+    return rows.filter(r => typeof r?.name === 'string' && cleanName(r.name) && Number.isSafeInteger(r.score))
+  } catch {
+    return []
+  }
+}
+
+function top(rows) {
+  const best = new Map()
+  for (const row of rows) {
+    const key = row.name.toLowerCase()
+    if (!best.has(key) || best.get(key).score < row.score) best.set(key, row)
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 20)
+}
+
+async function request(entry) {
+  const abort = new AbortController()
+  const timeout = setTimeout(() => abort.abort(), 15000)
+  try {
+    const options = { credentials: 'omit', cache: 'no-store', signal: abort.signal }
+    if (entry) {
+      const { id, name, score, served, version } = entry
+      options.method = 'POST'
+      options.body = new URLSearchParams({ id, name, score, served, version, season, mode: 'normal', seconds: 300 })
+    }
+    const response = await fetch(endpoint, options)
+    if (!response.ok) throw new Error()
+    const result = await response.json()
+    if (result.error) throw new Error(result.error)
+    if (result.season !== season || !Array.isArray(result.daily) || !Array.isArray(result.all)) throw new Error()
+    return result
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+export function rankings(changed) {
+  const $ = id => document.getElementById(id)
+  const dialog = $('board'), list = $('standings'), form = $('scoreForm')
+  const submit = form.querySelector('button'), input = $('nickname'), status = $('boardStatus')
+  const periods = [...$('periods').children]
+  let entry, scores, period, sequence = 0
+  const invalidName = 'Zacznij od litery lub cyfry. Do 16 znaków.'
+  input.oninput = () => {
+    if (status.textContent === invalidName) status.textContent = ''
+  }
+  $('boardScope').textContent = endpoint ? 'Publiczny · 5 min' : 'Na tym urządzeniu · 5 min'
+  $('closeBoard').onclick = () => dialog.close()
+  dialog.onclose = () => { sequence++; changed() }
+  dialog.onkeydown = dialog.onkeyup = e => e.stopPropagation()
+  $('ranking').onclick = () => show()
+  $('refreshBoard').onclick = () => load()
+  for (const button of periods) button.onclick = () => render(button.dataset.period)
+
+  function render(next) {
+    period = next
+    for (const button of periods) button.setAttribute('aria-pressed', button.dataset.period === period)
+    list.replaceChildren()
+    if (!scores) return
+    const rows = scores[period]
+    if (!rows.length) list.textContent = 'Brak wyników'
+    for (const { name, score } of rows) {
+      const item = document.createElement('li')
+      const who = document.createElement('span')
+      const value = document.createElement('strong')
+      who.textContent = name
+      value.textContent = points(score)
+      if (entry?.saved && entry.name === name && entry.score === score) item.className = 'mine'
+      item.append(who, value)
+      list.append(item)
+    }
+    list.scrollTop = 0
+  }
+
+  function localBoard() {
+    const rows = deviceScores()
+    const today = dayInWarsaw()
+    return { daily: top(rows.filter(r => r.day === today)), all: top(rows) }
+  }
+
+  async function load() {
+    const id = ++sequence
+    $('refreshBoard').hidden = true
+    if (!endpoint) {
+      scores = localBoard()
+      return render(period)
+    }
+    status.textContent = 'Wczytywanie…'
+    try {
+      const data = await request()
+      if (id !== sequence) return
+      scores = data
+      if (status.textContent !== invalidName) status.textContent = ''
+      render(period)
+    } catch {
+      if (id !== sequence) return
+      status.textContent = 'Ranking niedostępny'
+      $('refreshBoard').hidden = false
+    }
+  }
+
+  function show(run) {
+    const rows = deviceScores()
+    // A device-only score is never sent automatically when the public board opens.
+    entry = run || (endpoint && top(rows.filter(r => !r.published && r.day === dayInWarsaw()))[0])
+    scores = null
+    status.textContent = ''
+    form.hidden = !entry || !!entry.saved
+    submit.textContent = endpoint ? 'Opublikuj' : 'Zapisz'
+    submit.disabled = input.disabled = false
+    input.value = entry?.name || rows[0]?.name || ''
+    if (entry) $('entryScore').textContent = points(entry.score)
+    render('daily')
+    dialog.showModal()
+    changed()
+    if (!form.hidden) {
+      input.focus()
+      input.select()
+    }
+    load()
+  }
+
+  form.onsubmit = async e => {
+    e.preventDefault()
+    if (!entry || entry.saved || submit.disabled) return
+    const name = cleanName(input.value)
+    if (!name) {
+      status.textContent = invalidName
+      return input.focus()
+    }
+    const id = ++sequence
+    $('refreshBoard').hidden = true
+    const { score, served, version, day } = entry
+    const row = { id: entry.id, name, score, served, version, day, published: !!endpoint }
+    submit.disabled = input.disabled = true
+    status.textContent = 'Zapisywanie…'
+    try {
+      const data = endpoint && await request(row)
+      let stored = true
+      try {
+        const previous = deviceScores().filter(r => r.id !== row.id)
+        localStorage.setItem(storageKey, JSON.stringify([row, ...previous].slice(0, 100)))
+      } catch {
+        stored = false
+        if (!endpoint) throw new Error('storage')
+      }
+      if (id !== sequence) return
+      scores = data || localBoard()
+      entry.name = name
+      entry.saved = true
+      if (entry.button) entry.button.textContent = 'Ranking'
+      form.hidden = true
+      status.textContent = endpoint ? 'Opublikowano' : 'Zapisano'
+      if (!stored) status.textContent += ' · Brak zapisu na urządzeniu'
+      render('daily')
+    } catch (error) {
+      if (id !== sequence) return
+      status.textContent = ({
+        limit: 'Za dużo prób. Odczekaj minutę.',
+        invalid: 'Odrzucono wynik',
+        duplicate: 'Ta runda jest już zamknięta',
+        storage: 'Brak zapisu na urządzeniu',
+      })[error.message] || 'Nie udało się potwierdzić. Spróbuj ponownie.'
+      submit.disabled = input.disabled = false
+    }
+  }
+
+  return {
+    get open() { return dialog.open },
+    offer(n, target) {
+      if (n.phase !== 'finished' || n.score <= 0 || n.lesson || n.challenge || n.preset || n.coaching) return
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
+      const button = document.createElement('button')
+      const run = { id, score: n.score, served: n.served, version, day: dayInWarsaw(), button }
+      button.id = 'addScore'
+      button.textContent = 'Dodaj wynik'
+      button.onclick = () => show(run)
+      target.append(button)
+    },
+  }
+}

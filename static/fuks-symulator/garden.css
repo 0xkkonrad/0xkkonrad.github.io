@@ -1,4 +1,6 @@
 #backInside,
+.approaching #hud > :not(#touch, #arrivalCall),
+.approaching #use[data-state='idle'],
 .inGarden #hud > :not(#pocket, #touch, #backInside, #arrivalCall),
 .inGarden #pocket > :not(.clock) {
   display: none;
@@ -54,6 +56,12 @@
   left: calc(50% - 0.48em);
   border: 0.48em solid transparent;
   border-top-color: var(--cream);
+}
+.approaching #arrivalCall.distant::after { display: none }
+.approaching #arrivalCall.distant::before {
+  content: '➤';
+  transform: rotate(var(--bearing));
+  color: var(--green);
 }
 .inGarden.touch #backInside kbd,
 .inGarden:not(.touch) :is(#stickHome, #dash, #use[data-state='idle']) {

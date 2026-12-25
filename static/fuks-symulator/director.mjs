@@ -1,7 +1,7 @@
 import { wantsRepeat } from './service-beats.mjs'
 import { duration, shifts } from './evening.mjs'
 import { ServicePace, excitement } from './pace.mjs'
-import { clamp } from './map.mjs'
+import { clamp, firstCaller } from './map.mjs'
 import { inviteCatch } from './returns.mjs'
 import { choose } from './rules.mjs'
 import { pick } from './service.mjs'
@@ -543,7 +543,7 @@ export class Director {
     const newDrink = calm && this.eligible(n).some(([id]) => !n.introduced.has(id))
     const inviteTipsy = !resting && (this.hasServedZero ? !newDrink : calm && n.introduced.has('zero'))
     const returning = available.filter((a) => a.buzz > 0 && (a.buzz < 2 || inviteTipsy))
-    if (!n.spawned) g = n.people[2]
+    if (!n.spawned) g = firstCaller(n)
     else if (n.spawned === 1) g = guest(available.filter((a) => a.corporation !== 'welecja' && a.rank === 'barwiarz')) || g
     else if (n.spawned >= 3 && canTellStory && this.lastStory === -Infinity)
       g = available.find((a) => a.rank === 'filister') || g

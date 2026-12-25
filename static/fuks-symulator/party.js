@@ -342,7 +342,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const yaw = posing ? g.look + cameraAngle * 0.44 : a.body.rotation.y + angle(look - a.body.rotation.y) * glide
   const flourish =
     social && !shock && !wipe && !g.glass && !g.buzz ? (posing ? 1 : pulse((t + i * 3.1) % 12, 1, 0.38, 0.84, 0.42) * sway) : 0
-  const wait = (!!o || calling) && !eks
+  const wait = (!!o || calling || state?.greeter === g) && !eks
   const stand = g.stand || (ovation && !b.cup) || (closing && state.closing >= (i * .23) % 1.85)
   a.height = lerp(a.height, stand ? 0.307 : wait ? 0.095 : 0, glide)
   a.lift = lerp(a.lift, !b.cup && (wait || ovation || shock > 0.25) ? 1 : hostMug ? 0 : hosting, quick)

@@ -11,6 +11,7 @@ import { gardenSound } from './garden-sound.js'
 import { canThrow, stepSnow, throwSnow } from './snowball.mjs'
 import { postcards, renderEnding } from './postcards.js'
 import { points } from './moments.mjs'
+import { rankings, version as release } from './ranking.js'
 import { mentor } from './olderman.js'
 import { rush } from './rush.js'
 import { showGuide } from './guidebook.js'
@@ -19,10 +20,10 @@ import { consult, answeringPage } from './pagina.mjs'
 import { songSeconds } from './fiducit.mjs'
 import { prepareVoices, singVoices } from './duet-sound.js'
 import { createScene } from './scene.js'
-import { dashCooldown } from './physics.mjs'
+import { dashCooldown, walk } from './physics.mjs'
 import { startLesson, lessonCue } from './lesson.mjs'
 import { Night } from './night.mjs'
-import { acrossWall, clamp, angle, distance, target } from './map.mjs'
+import { acrossWall, clamp, angle, distance, firstCaller, stations, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
 import { fullHandsHint, pourHand, stockHint } from './kitchen.mjs'
@@ -56,6 +57,7 @@ let pan, audioContext, hallTone, lastLevel
 let room,
   camera,
   garden,
+  foyer,
   night,
   opening,
   eventCard,
@@ -86,7 +88,7 @@ document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches)
 // Label the code actually loaded by the browser, including cached copies.
 const version = document.createElement('small')
 version.id = 'version'
-version.textContent = 'v1.0.0'
+version.textContent = 'v' + release
 $('home').append(version)
 
 function overlayChanged() {
@@ -95,6 +97,7 @@ function overlayChanged() {
   mix()
 }
 const album = postcards(overlayChanged)
+const board = rankings(overlayChanged)
 const guestbook = createGuestbook({
   onChange: overlayChanged,
   save: (n, entry) => album.guestbook(n, entry),
@@ -103,7 +106,7 @@ const guestbook = createGuestbook({
   prompt: (n) => n.challenge?.prompt,
 })
 const gallery = () => album.show(mode)
-const paused = () => modal.open || album.open || guestbook.open || challenge.open
+const paused = () => modal.open || album.open || guestbook.open || challenge.open || board.open
 
 let passing
 function problem(text) {
@@ -486,12 +489,12 @@ function resetInput() {
   if (night) night.p.dashUntil = 0
 }
 function show(next) {
-  garden = null
+  garden = foyer = null
   midnightBeat = 0
   resetCeremony()
   document.body.classList.toggle('afterparty', !!night?.afterparty && next === 'play')
   document.body.classList.remove('inMirror')
-  document.body.classList.remove('inGarden', 'arriving')
+  document.body.classList.remove('inGarden', 'arriving', 'approaching')
   $('arrivalCall').hidden = true
   mode = document.body.dataset.view = next
   trip = null
@@ -559,6 +562,7 @@ function aimCamera() {
   if (camera.enter(garden || night)) mix()
 }
 function goOutside(arrival = false) {
+  $('arrivalCall').setAttribute('aria-label', 'Fuksie! Podejdź do drzwi')
   $('serviceSignal').hidden = true
   resetInput()
   garden = stroll(winterEnabled && winterSeason(), arrival)
@@ -578,6 +582,10 @@ function goOutside(arrival = false) {
 function goInside() {
   if (!garden) return
   const arrival = garden.arrival
+  if (arrival && !garden.entered) {
+    garden.goal = gardenRoute(garden.p, door)
+    return
+  }
   night.snowball = garden.snowball
   resetInput()
   garden = null
@@ -585,7 +593,19 @@ function goInside() {
   $('arrivalCall').hidden = true
   if (arrival) {
     rememberArrival()
-    lineUp(night)
+    // The doorway is recessed beyond the collision boundary. Walk onto the
+    // rug before handing movement back to the regular hall solver.
+    const yaw = -Math.PI / 2
+    Object.assign(night.p, { x: 7.12, z: stations.garden.z, yaw, goal: yaw })
+    // Only the walk and the room animation have a clock until the first call.
+    foyer = Object.create(night, { elapsed: { value: 0 }, aim: { value: null } })
+    // Keep untimed reactions and collisions off the service timeline.
+    foyer.people = night.people.map(g => ({ ...g }))
+    foyer.helper = { ...night.helper }
+    foyer.gestures = [null, null]
+    foyer.greeter = firstCaller(foyer)
+    document.body.classList.add('approaching')
+    $('arrivalCall').setAttribute('aria-label', 'Fuksie! Podejdź do gościa')
   }
   lastFrame = performance.now()
   mix()
@@ -593,6 +613,65 @@ function goInside() {
 $('backInside').onclick = goInside
 $('arrivalCall').onclick = () => {
   if (garden?.arrival && active()) garden.goal = gardenRoute(garden.p, door)
+  if (foyer && active()) approachGuest()
+}
+function approachGuest() {
+  go({ x: foyer.greeter.x, z: foyer.greeter.z + 2.2 })
+}
+function foyerTap(point) {
+  if (canThrow(foyer)) return throwAt(point)
+  if (room.pick(foyer, point) === foyer.greeter) approachGuest()
+  else walkTo(point)
+}
+function walkFoyer(dt) {
+  const { p, greeter } = foyer
+  const input = movement()
+  if (input.x || input.forward) trip = null
+  for (let left = dt; left > 0; left -= 1 / 90) {
+    const step = Math.min(left, 1 / 90)
+    foyer.t += step
+    if (p.x > 6.14) {
+      p.x = Math.max(6.14, p.x - step * 3.4)
+      p.speed = 3.4
+      p.vx = -p.speed
+      p.stride += p.speed * step * 2.2
+      continue
+    }
+    const auto = trip && steer(foyer, trip, step)
+    if (!auto) trip = null
+    input.dash = dash || (dashPointer !== null || keys.has('Space'))
+    dash = false
+    walk(foyer, auto || input, step)
+    stepSnow(foyer)
+    if (distance(p, greeter) <= 2.85) {
+      resetInput()
+      night.snowball = foyer.snowball
+      if (foyer.snowShot) {
+        const shot = foyer.snowShot
+        const guest = shot.guest && night.people[shot.guest.id]
+        night.snowShot = { ...shot, guest, target: guest || shot.target, at: shot.at - foyer.t }
+      }
+      trip = foyer = null
+      Object.assign(p, { nextDash: 0, stumbleUntil: 0, vx: 0, vz: 0, speed: 0 })
+      document.body.classList.remove('approaching')
+      $('arrivalCall').hidden = true
+      lineUp(night)
+      return
+    }
+  }
+  room.frame(dt, foyer)
+  touchPad(foyer, null)
+  const call = $('arrivalCall')
+  const pos = room.project(greeter, 2.26, true)
+  call.hidden = p.x > 6.14
+  const margin = Math.max(16, 7200 / innerWidth)
+  const x = clamp(pos.x, margin, 100 - margin)
+  const y = clamp(pos.y, (x > 50 ? 110 : 80) / innerHeight * 100, 70)
+  call.style.left = x + '%'
+  call.style.top = y + '%'
+  call.classList.toggle('distant', x !== pos.x || y !== pos.y)
+  const bearing = Math.atan2((pos.y - 50) * innerHeight, (pos.x - 50) * innerWidth)
+  call.style.setProperty('--bearing', bearing + 'rad')
 }
 function useGarden() {
   const obj = garden.aim?.obj
@@ -666,7 +745,7 @@ function walkGarden(dt) {
   }
 }
 function throwAt(point) {
-  const world = garden || night
+  const world = garden || foyer || night
   if (!canThrow(world)) return
   const hit = room.snowTarget(world, point)
   if (!hit) return
@@ -745,6 +824,7 @@ function finish() {
   show(night.phase)
   const roll = album.finish(night, previous)
   renderEnding(ending, night, previous, roll, { play, menu, gallery, roam })
+  board.offer(night, ending.querySelector('.bestScore'))
 }
 
 // Free roam has its own simulation. No service timers, pending rituals or score
@@ -1223,8 +1303,9 @@ $('acknowledge').onclick = () => {
 let action = null
 function press(source, point, fixture) {
   if (!active()) return
-  const world = garden || night
+  const world = garden || foyer || night
   if (!world.aim && canThrow(world)) return throwAt({ x: innerWidth / 2, y: innerHeight * .42 })
+  if (foyer) return
   if (garden) return useGarden()
   if (night.eks?.active) {
     night.gulp()
@@ -1540,7 +1621,7 @@ canvas.onpointerdown = (e) => {
   if (!active()) return
   e.preventDefault()
   const point = { id: e.pointerId, x: e.clientX, y: e.clientY }
-  if (garden) {
+  if (garden || foyer) {
     canvas.setPointerCapture(point.id)
     if (steeringSide(e) && !joystick) {
       track(e)
@@ -1648,7 +1729,7 @@ useButton.onpointerdown = (e) => {
 }
 // Keep a short tap even if it ends between frames. Held bursts read the latest heading.
 function requestDash() {
-  const world = garden || night
+  const world = garden || foyer || night
   if (!active() || dash || world.t < world.p.nextDash) return
   const direction = movement()
   if (direction.x || direction.forward) dash = direction
@@ -1670,6 +1751,7 @@ function endPointer(e) {
   if (e.pointerId === orbit?.id) {
     if (active() && !orbit.moved && e.type === 'pointerup') {
       if (garden) gardenTap(orbit)
+      else if (foyer) foyerTap(orbit)
       else if (night.charge) lift(action, true)
       else if (night.pouring < 0) night.discard('set')
     }
@@ -1685,6 +1767,7 @@ function endPointer(e) {
     drawStick()
     if (still) {
       if (garden) gardenTap(finger)
+      else if (foyer) foyerTap(finger)
       else if (finger.snow) throwAt(finger)
       else tapped(finger)
     }
@@ -1834,8 +1917,9 @@ function frame(now) {
       lastFrame = now
       return
     }
-    if (garden) {
-      walkGarden(dt)
+    if (garden || foyer) {
+      if (garden) walkGarden(dt)
+      else walkFoyer(dt)
       lastFrame = now
       return
     }
