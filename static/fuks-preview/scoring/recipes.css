@@ -1,0 +1,31 @@
+/* Use the same porcelain stein on the order, the guest and the tap. */
+:is(.badge, .tapName).porcelain::after {
+  content: '';
+  background: #19304b url('./assets/porcelain.png') center / 90% no-repeat;
+  border-radius: 50%;
+  width: 1.65em;
+  height: 1.65em;
+  position: absolute;
+  top: -0.85em;
+  right: -0.5em;
+  border: 1px solid var(--gold);
+}
+.ticket.needs-juice small,
+.ticket.wants-foam small {
+  color: #84243e;
+  font-weight: 800;
+}
+.tapName.needed {
+  background: #ad1140;
+  color: #fff8eb;
+}
+.tapName.needed.selected {
+  background: #fff0ef;
+  color: #841032;
+}
+@media (hover: hover) {
+  .tapName.needed:hover {
+    background: #fff0ef;
+    color: #841032;
+  }
+}

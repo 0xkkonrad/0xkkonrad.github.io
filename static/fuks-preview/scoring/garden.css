@@ -1,0 +1,106 @@
+#backInside,
+.approaching #hud > :not(#touch, #arrivalCall),
+.inGarden #hud > :not(#pocket, #touch, #backInside, #arrivalCall, #call, #aim),
+.inGarden:not(.afterparty) :is(#call, #aim),
+.inGarden #pocket > :not(.clock) {
+  display: none;
+}
+/* Keep the old control's hit area measurable across the scene change. */
+.approaching #use[data-state='idle'] {
+  visibility: hidden;
+}
+.inGarden #pocket {
+  width: auto;
+}
+.inGarden .clock::before {
+  content: '';
+  width: 0.22em;
+  height: 0.86em;
+  border-inline: 0.22em solid var(--gold);
+}
+.inGarden #backInside {
+  display: inline-flex;
+  position: absolute;
+  top: calc(var(--pad) + 60px);
+  left: var(--pad);
+  font-size: 15px;
+  background: var(--ink);
+  color: var(--cream);
+  font-weight: 700;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--gold);
+  border-radius: 2em;
+}
+.inGarden #backInside kbd {
+  color: var(--gold);
+}
+.arriving #pocket,
+.arriving #backInside span {
+  display: none;
+}
+.arriving #backInside {
+  top: var(--pad);
+}
+#arrivalCall {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: var(--cream);
+  color: var(--ink);
+  border: none;
+  border-radius: 0.8em;
+  font-size: clamp(18px, 2.8vmin, 26px);
+  font-weight: 800;
+  padding: 0.5em 0.85em;
+  box-shadow: 0 3px 12px #29140144;
+}
+#arrivalCall::after {
+  content: '';
+  position: absolute;
+  top: 98%;
+  left: calc(50% - 0.48em);
+  border: 0.48em solid transparent;
+  border-top-color: var(--cream);
+}
+.approaching #arrivalCall.distant::after { display: none }
+.approaching #arrivalCall.distant::before {
+  content: '➤';
+  transform: rotate(var(--bearing));
+  color: var(--green);
+}
+.inGarden.touch #backInside kbd,
+.inGarden:not(.touch) :is(#stickHome, #dash, #use[data-state='idle']) {
+  display: none;
+}
+.inGarden:not(.touch) #touch {
+  display: block;
+  --action: 92px;
+  --edge-r: 4vw;
+  --edge-b: 4vh;
+}
+.inGarden:not(.touch) #use::before {
+  content: 'E';
+  font-size: 0.85em;
+  border: 1px solid;
+  padding: 0.16em 0.34em;
+  border-radius: 0.25em;
+}
+#foxSpeech {
+  display: none;
+}
+body.inGarden:not(.photographing) #foxSpeech:not([hidden]) {
+  display: block;
+  position: fixed;
+  z-index: 3;
+  top: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 62vw;
+  padding: .55em 1em;
+  border-radius: 1em 1em 1em .12em;
+  background: var(--cream);
+  color: #693319;
+  font-weight: 700;
+  box-shadow: 0 3px 12px #29140144;
+  pointer-events: none;
+}

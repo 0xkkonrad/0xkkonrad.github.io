@@ -1,0 +1,231 @@
+/* One steady row, including when a guest leaves or a singer joins. */
+#tickets {
+  --tile: min((100vw - 27px) / 6, 14vh, clamp(59px, 5vw, 88px));
+  position: absolute;
+  top: var(--orders-top, 51px);
+  left: max(6px, env(safe-area-inset-left));
+  right: max(6px, env(safe-area-inset-right));
+  width: max-content;
+  margin-inline: auto;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 3px;
+  font-size: var(--tile);
+}
+/* Free the middle of the hall for the guest and drink on wide cameras. */
+@media (orientation: landscape) {
+  #tickets { margin-left: 0; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #tickets { --tile: clamp(42px, 12vh, 58px); top: var(--orders-top, 46px); }
+}
+#tickets .ticket {
+  flex: 0 1 1em;
+  width: 1em;
+  min-width: 0;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: .136em;
+  border: 1px solid #062627;
+  background: var(--cream);
+  box-shadow: 0 2px 3px #20140a4d, 0 1.7px #071e20;
+  color: var(--ink);
+  text-align: center;
+  font-weight: 700;
+  padding: 1.39em 0 max(9px, .17em);
+}
+#tickets .ticket.round { border-color: var(--aqua); }
+#tickets .ticket.selected {
+  background: #ffcf6a;
+  border-color: #fff1b1;
+}
+#tickets .ticket .face {
+  position: absolute;
+  top: -.034em;
+  left: 0;
+  width: 100%;
+  height: calc(1em - 2px);
+  border: 0;
+  border-radius: 0;
+  background-color: #e3c9a1;
+  clip-path: inset(0 0 .085em);
+}
+#tickets .ticket .direction {
+  font-size: max(12px, .22em);
+  right: 2px;
+  bottom: .55em;
+}
+.ticket:not(.guided, .song) .direction { visibility: hidden; }
+.ticket .cup {
+  position: absolute;
+  width: .627em;
+  height: .627em;
+  top: .796em;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: url(#card-outline);
+}
+.ticket:is(.ready, .bonus, .runner, .porcelain, :has(.zeroSeal)) .cup {
+  left: auto;
+  right: .05em;
+  transform: none;
+}
+.ticket:has(.zeroSeal) .cup { right: 1px; }
+.ticket .zeroSeal {
+  position: absolute;
+  left: 2px;
+  top: calc(var(--tile) * 1.13);
+  border: 1px solid #062627;
+  border-radius: 4px;
+  color: #081d27;
+  background: #a1e2ff;
+  font-size: max(9px, .17em);
+  line-height: 1.1;
+  padding: 1px 2px;
+  letter-spacing: -.03em;
+  box-shadow: 0 0 0 1px var(--cream);
+}
+/* A carried mug covers just one order. A star stays until its foam matches. */
+.orderMark, #tickets .ticket.runner::before {
+  position: absolute;
+  top: calc(var(--tile) * 1.13);
+  left: 4px;
+  transform: translateY(-50%);
+  width: .27em;
+  height: .27em;
+  border-radius: 50%;
+  color: #fffbdf;
+  background: #0d5840;
+  box-shadow: 0 0 0 1px var(--cream);
+}
+.orderMark, .orderMark svg { display: none; }
+.ticket:is(.ready, .bonus, .porcelain):not(:has(.zeroSeal), .runner) .orderMark {
+  display: grid;
+  place-items: center;
+}
+.ticket.ready:not(.bonus, .porcelain) .orderMark svg:first-child,
+.ticket.bonus .orderMark svg:last-child {
+  display: block;
+  width: 80%;
+  height: 80%;
+}
+.ticket.bonus .orderMark { background: #982b28; }
+.ticket.porcelain .orderMark { background: #19304b url('./assets/porcelain.png') center / 90% no-repeat; }
+#tickets .ticket.runner::before {
+  width: .33em;
+  height: .33em;
+  background: var(--cream) url('./assets/faces.webp') 100% 33.333% / 500% 400% no-repeat;
+}
+#tickets .ticket.runner { border-color: #139571; }
+#tickets .ticket.cover { border-color: #db5b2f; }
+#tickets .ticket.cover::before {
+  width: 1.5em;
+  height: 1.5em;
+  background: var(--warning);
+  color: var(--ink);
+  font-size: .22em;
+}
+#tickets .ticket::after, .ticket > b {
+  position: absolute;
+  inset: auto .085em max(3px, .068em);
+  height: max(4px, .068em);
+  border-radius: 4px;
+}
+#tickets .ticket::after { content: ''; background: #563d1e39; }
+.ticket > b {
+  z-index: 1;
+  transform-origin: left center;
+  background: #137a64;
+}
+.ticket.draining > b { background: #c66c1d; }
+.ticket.urgent > b { background: #bd321d; }
+.practice #tickets .ticket::after { display: none; }
+
+/* Keep the accessible name and steps. Show the next step at the taps, and
+   active cues (e.g. a boiling kettle) even on the way back through the room. */
+#tickets .ticket > div, #tickets .ticket.song > div { display: block; }
+.ticket strong, .ticket small {
+  display: block;
+  padding-inline: 1px;
+  font-size: max(10px, .2em);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ticket small { font-weight: 650; }
+#tickets.atBar .ticket:not(.song, .memory), #tickets .ticket.cue:not(.memory) { padding-top: 1.49em; }
+#tickets .ticket:is(.song, .cue), #tickets.atBar .ticket { padding-bottom: max(12px, .21em); }
+#tickets:not(.atBar) .ticket:not(.cue, .song) small,
+#tickets:not(.atBar) .ticket:not(.memory, .song) strong,
+#tickets.atBar .ticket:not(.memory, .song):has(small:not(:empty)) strong,
+#tickets.atBar .ticket.sober strong {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(50%);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #tickets.atBar .ticket:not(.cue, .song, .memory) { padding-block: 1.39em max(9px, .17em); }
+  #tickets.atBar .ticket:not(.cue, .song, .memory) :is(strong, small) {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(50%);
+  }
+}
+#tickets .ticket.song {
+  display: block;
+  max-width: none;
+  padding-top: .94em;
+  background: var(--green);
+  color: var(--cream);
+  border-color: var(--gold);
+}
+#tickets .ticket.song strong::before { content: none; }
+#tickets .ticket.memory { padding-top: .9em; }
+#tickets .ticket.memory strong { white-space: normal; }
+
+/* The selected drink has a chevron and the selected tap has a highlighted
+   name. Only show the fallback arrow when the marker is out of sight. */
+#tags:has(:is(.badge, .tapName).selected:not([hidden])) ~ #aim { opacity: 0; }
+.badge:not(.song) {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: clamp(27px, 2.3vw, 44px);
+  transform: translate(-50%, calc(-100% - .33em));
+  filter: drop-shadow(0 1px 1px #21170d8a);
+}
+.badge .cup {
+  width: 1em;
+  height: 1em;
+  filter: url(#drink-outline) drop-shadow(0 1.5px 1.5px #0f191782);
+}
+.badge.approaching .face {
+  width: 1em;
+  height: 1em;
+  border: 2px solid #b52e19;
+}
+.badge:not(.song) > strong {
+  width: 1em;
+  border-radius: 50%;
+  background: var(--cream);
+  line-height: 1;
+  text-align: center;
+}
+.badge > svg { display: none; }
+.badge.selected {
+  padding-bottom: .7em;
+  transform: translate(-50%, calc(-100% - 1px));
+}
+.badge.selected > svg {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: .667em;
+  height: .667em;
+}
+.badge.porcelain::after { top: -.2em; width: .6em; height: .6em; }

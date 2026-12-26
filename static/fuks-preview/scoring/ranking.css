@@ -1,0 +1,101 @@
+#signature {
+  margin: .65em 0;
+  padding: .35em .8em .75em;
+  background: var(--green);
+  border-top: 2px solid var(--gold);
+}
+#addScore {
+  float: right;
+  min-height: max(42px, 2.4em);
+  color: var(--gold);
+  gap: .2em;
+}
+#signScore label, #signedName {
+  min-height: max(42px, 2em);
+  display: flex;
+  align-items: center;
+  font-size: 1.2em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#signedName:empty { display: none }
+#signedName { color: var(--mint) }
+#signScore div {
+  display: flex;
+  gap: .35em;
+  font-size: max(16px, 1.14em);
+  min-height: max(50px, 2.8em);
+}
+#signScore button { padding: .5em .9em; font-weight: 750 }
+#signatureStatus:not(:empty) { margin-top: .35em; color: var(--gold) }
+#signature:has(#signScore[hidden]) { padding-bottom: .35em }
+.finalSpread:has(#signScore:not([hidden])) #again {
+  background: var(--green);
+  color: var(--cream);
+}
+#board {
+  width: min(94vw, 26em);
+  padding: clamp(14px, 3.2vmin, 32px);
+  font-size: clamp(16px, 2.2vmin, 24px);
+  font-variant-numeric: tabular-nums;
+}
+#board header, #standings li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#board h2 {
+  font: 400 2.1em/1 var(--display);
+  color: var(--gold);
+}
+#board button { min-height: 44px }
+#closeBoard { width: 44px; font-size: 1.8em }
+#boardScope, #boardStatus {
+  color: var(--gold);
+  font-size: .9em;
+}
+#boardStatus:not(:empty), #scoreForm { margin-top: .9em }
+#scoreForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .4em;
+}
+#scoreForm label { grid-column: 1 / -1 }
+#scoreForm button { padding: .5em .8em; font-weight: 700; background: var(--gold); color: var(--ink) }
+#nickname, #resultName {
+  width: 100%;
+  min-width: 0;
+  background: var(--cream);
+  color: var(--ink);
+  padding: .5em;
+  font: inherit;
+  border: none;
+  user-select: text;
+}
+#resultName::placeholder { color: #53605e }
+#resultName:focus { outline: 3px solid var(--aqua) }
+#standings {
+  margin: 0;
+  padding: .5em 0;
+  counter-reset: place;
+  max-height: 45dvh;
+  overflow: auto;
+}
+#standings li {
+  padding: .65em .2em;
+  gap: .55em;
+  counter-increment: place;
+  border-bottom: 1px solid #435957;
+}
+#standings li::before {
+  content: counter(place);
+  text-align: center;
+  min-width: 1.6em;
+}
+#standings li:nth-child(-n+3)::before {
+  color: var(--gold);
+  font-weight: 800;
+}
+#standings .mine { background: var(--green) }
+#standings span { flex: 1; overflow-wrap: anywhere }
+#standings strong { white-space: nowrap }

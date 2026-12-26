@@ -1,0 +1,102 @@
+#rushEdges {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 78% at center, transparent 62%, #b3371217 79%, #ff713580 100%);
+}
+#rushEdges::before,
+#rushEdges::after {
+  content: '';
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  width: min(4vw, 58px);
+  background: #ffaf62;
+  clip-path: polygon(0 0, 88% 26%, 0 5%, 0 20%, 62% 36%, 0 25%, 0 75%, 62% 64%, 0 80%, 0 95%, 88% 74%, 0 100%);
+}
+#rushEdges::after {
+  right: 0;
+  transform: scaleX(-1);
+}
+#rushEdges::before {
+  left: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  #rushEdges::before,
+  #rushEdges::after {
+    display: none;
+  }
+}
+/* Badges rise behind the fixed score and ticket strip. */
+#pocket,
+#tickets {
+  z-index: 1;
+}
+.ticket .face {
+  position: relative;
+}
+.ticket .direction {
+  position: absolute;
+  bottom: -0.14em;
+  right: -0.16em;
+  display: grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--gold);
+  border: 1px solid var(--cream);
+}
+.ticket .direction::before {
+  content: '';
+  width: 0.79em;
+  height: 0.87em;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 50% 73%, 0 100%);
+}
+.runnerCall {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border-radius: 0.6em;
+  padding: 0.36em 0.58em;
+  max-width: min(34vw, 14em);
+  background: var(--mint);
+  color: var(--ink);
+  text-align: center;
+  font-weight: 680;
+  font-size: clamp(15px, 1.3vw, 24px);
+}
+.runnerCall::after {
+  content: '';
+  position: absolute;
+  left: 48%;
+  top: 99%;
+  border: 0.46em solid transparent;
+  border-top-color: var(--mint);
+  border-left-color: var(--mint);
+}
+
+.ticket.runner { box-shadow: inset 0 0 0 3px #139571; }
+.ticket.runner::before {
+  content: '';
+  position: absolute;
+  right: -0.22em;
+  bottom: -0.5em;
+  width: clamp(22px, 1.7em, 40px);
+  aspect-ratio: 1;
+  border: 2px solid var(--mint);
+  border-radius: 50%;
+  background: var(--cream) url('./assets/faces.webp') 100% 33.333% / 500% 400% no-repeat;
+  box-shadow: 0 0 0 1px var(--ink);
+  z-index: 1;
+}
+.ticket.cover { box-shadow: inset 0 0 0 3px #db5b2f; }
+.ticket.cover::before {
+  content: '!';
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  border-color: var(--cream);
+  background: var(--warning);
+}
