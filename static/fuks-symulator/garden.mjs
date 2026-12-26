@@ -7,6 +7,8 @@ export const bench = { x: -0.5, z: 16.4, y: 1, reach: 2, verb: 'Odpocznij' }
 export const tripod = { x: 3.65, z: 12.6, y: 1.42, reach: 2.1, verb: 'Aparat' }
 export const fountain = { x: 0, z: -17.5, y: 1.65, reach: 3.45, verb: 'Wrzuć grosz' }
 export const bell = { x: 0, z: -25.4, y: 1.5, reach: 2.05, verb: 'Zadzwoń' }
+export const concertBeat = .21
+export const concertSeconds = 40 * concertBeat
 export const bust = { x: 7.52, z: -12.65 }
 export const snowdrift = { x: 1.39, z: 4.35, y: 0.35, reach: 2.01, verb: 'Ulep śnieżkę', winter: true }
 export const snowmen = [[-2.75, 1.66], [-7.5, -15.3]].map(([x, z]) => ({
@@ -113,9 +115,33 @@ export function discover(walk, obj) {
     walk.effect?.('flourish', 3)
     return
   }
-  if (obj === fountain) walk.coin = { at: walk.t, x: p.x, z: p.z, toss: (walk.coin?.toss || 0) + 1 }
-  else walk.bellAt = walk.t
-  walk.effect?.(obj === bell ? 'flourish' : 'ready', obj === bell ? 4 : 1)
+  if (obj === fountain) {
+    walk.coin = { at: walk.t, x: p.x, z: p.z, toss: (walk.coin?.toss || 0) + 1 }
+    walk.effect?.('ready', 1)
+    return
+  }
+  walk.bellAt = walk.concertAt = walk.t
+  walk.rings = (walk.rings || 0) + 1
+  if (walk.rings === 3) {
+    walk.rings = 0
+    walk.conductAt = walk.t
+    walk.windowShot = true
+  }
+  if (!walk.afterparty) return
+  // Only walkers on this side of the house can hear the pavilion.
+  const singers = (walk.visitors || []).filter(g => g.present && distance(g, bell) <= 14).sort((a, b) => a.x - b.x)
+  for (const [i, guest] of singers.entries()) {
+    walk.choirUntil = guest.chorusUntil = walk.t + concertSeconds
+    if (guest.roaming.approach) continue
+    const side = i ? 1 : -1
+    // Enter through the side bays, leaving the central path for the fuks.
+    const spot = { x: side * 1.55, z: bell.z - .48 }
+    if (guest.z < -23) guest.roaming.approach = spot
+    else {
+      const post = { x: side * 2.04, z: -22.86, next: spot }
+      guest.roaming.approach = guest.z > -17.5 ? { x: side * 3.65, z: -17.5, next: post } : post
+    }
+  }
 }
 
 // Floor taps can land across a basin or beyond the corner of the house.
@@ -242,6 +268,8 @@ export function stepGarden(walk, n, dt, input) {
     lowerDrink(n)
     walk.recovery = null
   }
+  if (walk.rings && distance(p, bell) > 5.5) walk.rings = 0
+  if (walk.windowShot && (walk.t - walk.conductAt >= 3.2 || input.x || input.forward || burst)) walk.windowShot = false
   // The character rig expects a blend weight for his answering wave.
   if (walk.snowSalute) {
     const age = walk.t - walk.snowSalute.at

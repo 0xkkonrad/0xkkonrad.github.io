@@ -4,8 +4,8 @@ import { liquidColor, porcelain, porcelainFoam } from './glassware.js'
 import { recipes } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import { rapier, shade } from './hall.js'
-import { ground } from './garden.mjs'
-import { person, bake, tankard, group, rod, PI } from './models.js'
+import { concertBeat, concertSeconds, ground } from './garden.mjs'
+import { person, bake, tankard, group, rod, ball, box, gold, PI } from './models.js'
 import { angle, clamp, distance, slidePoint } from './map.mjs'
 import { smooth, pulse, ease, passOrigin } from './motion.mjs'
 import { attending, towards } from './attention.mjs'
@@ -320,7 +320,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const chat = social ? pulse(turn, 0, 0.32, 0.96, 0.48) * energy * evening : 0
   const gesture = chat * (0.65 + 0.35 * Math.sin(turn * 7))
   // Share the downbeat, with a slight delay between neighbouring singers.
-  const cadence = 4.81 * t - (i % 5) * 0.12
+  const cadence = (g.roaming?.approach ? PI * (t - state.concertAt) / (2 * concertBeat) : 4.81 * t) - (i % 5) * 0.12
   const songSway = singing && !o && !g.blocking ? Math.sin(cadence) * energy * (0.89 + 0.44 * evening) : 0
   const downbeat = singing && !o ? Math.max(0, Math.cos(cadence * 2)) ** 4 : 0
   const knock = applause ? Math.max(0, Math.cos((g.applaudUntil - t) * 13.6 - (i % 4) * 0.13)) ** 5 : 0
@@ -586,12 +586,57 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   if (!photo || !g.toastFrom || toastAge >= g.toastFrom.duration || !a.frozenBeer) toast(a, g, toastAge, a.cheer, time, sway)
 }
 
+// The back window is a baked part of the house. Dress its opening only
+// when the Olderman is called, and reuse the hall's animated sleeve joints.
+function conductor(scene) {
+  const bay = group(scene, -1.5, 5.08, -7.69)
+  bay.rotation.y = PI
+  box(bay, 0x51241f, 0, 1.07, 0, 1.5, 2.01, .04)
+  box(bay, 0xf6a545, 0, 1.09, .04, 1.36, 1.9, .04)
+  for (const sign of [-1, 1]) {
+    for (let j = 0; j < 3; j++) {
+      const top = sign * (.43 + j * .102)
+      const loop = [sign * .69, .79, .16]
+      const silk = j === 1 ? 0x8e2533 : 0xb33832
+      rod(bay, silk, [top, 1.96, .12], loop, .104, .054)
+      rod(bay, silk, loop, [sign * (.55 + j * .066), .1, .14], .05, .095)
+    }
+    box(bay, gold, sign * .67, .82, .18, .18, .058, .14)
+  }
+  box(bay, 0xffebbe, 0, .03, .29, 1.93, .165, .62)
+  bake(bay)
+  const a = person(bay, 0)
+  for (const limb of [...a.thighs, ...a.legs]) limb.scale.setScalar(.001)
+  const baton = group(a.hand, 0, .04, .045)
+  rod(baton, gold, [0, -.16, 0], [0, .13, 0], .033)
+  rod(baton, 0xfff5cc, [0, .13, 0], [0, .72, 0], .024, .012)
+  ball(baton, gold, 0, .72, 0, .028)
+  bake(baton)
+  return (age, reduced) => {
+    bay.visible = age >= 0 && age < concertSeconds
+    if (!bay.visible) return
+    const phase = age * PI / (2 * concertBeat)
+    const accent = .5 + .5 * Math.cos(phase * 2)
+    const sweep = Math.sin(phase) * (reduced ? .24 : 1)
+    a.body.position.set(0, -.52, .28)
+    a.body.rotation.set(.16, -.09 * sweep, -.04 * sweep)
+    a.head.rotation.set(.08 + .13 * accent, .16 * sweep, .055 * sweep)
+    a.eyes.scale.y = age % 2.95 < .09 ? .1 : 1
+    a.mouth.scale.y = 1.3 + .8 * accent
+    a.other.rotation.set(-.86 - .34 * sweep, -.5, .15)
+    rightArm(a, .19 + .2 * sweep, .36 - .45 * accent, .55, .28 + .96 * accent, -.24 - .75 * sweep, 1, .04)
+  }
+}
+
 // Keep outdoor people in the garden scene, so cameras and postcards
 // include the same walkers. A subsequent timed night has an empty garden.
 export function gardenGuests(scene) {
   const crowd = group(scene)
   const visitors = []
+  let conduct
   return (walk, dt, reduced) => {
+    if (walk.conductAt != null) conduct ??= conductor(scene)
+    conduct?.(walk.t - walk.conductAt, reduced)
     crowd.visible = !!walk.afterparty
     if (!crowd.visible || !walk.visitors) return
     for (const [i, g] of walk.visitors.entries()) {

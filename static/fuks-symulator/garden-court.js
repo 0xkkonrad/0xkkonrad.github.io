@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, gold } from './models.js'
-import { basins, bell, bust, fountain, ground } from './garden.mjs'
+import { basins, bell, bust, concertBeat, concertSeconds, fountain, ground } from './garden.mjs'
 import { clamp, angle } from './map.mjs'
 import { shade } from './hall.js'
 
@@ -297,7 +297,8 @@ function pavilion(scene, matte, winter) {
     roof.visible = lens || dist > 5.35
     for (const [section, a] of sections)
       section.visible = lens || dist > 4.65 || Math.cos(a + facet / 2 - walk.p.orbit) < 0
-    chime.rotation.z = age < 3.25 ? Math.sin(age * 11) * Math.exp(-age * 0.7) * 0.84 : 0
+    const tick = age / concertBeat
+    chime.rotation.z = age < concertSeconds ? Math.cos(tick * Math.PI / 2) * (0.46 + .32 * Math.exp(-age * 3)) * clamp((40 - tick) / 5) : 0
     const awake = clamp(1 - Math.abs(age - 4.4) / 4.4)
     swarm.visible = awake > 0
     if (!swarm.visible) return

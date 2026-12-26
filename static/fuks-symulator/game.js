@@ -800,6 +800,10 @@ function throwAt(point) {
   throwSnow(world, hit)
 }
 function gardenTap(point) {
+  if (garden.windowShot) {
+    garden.windowShot = false
+    return
+  }
   if (touch() && outside(point.x, point.y, $('stickHome').getBoundingClientRect()) < 12) return
   if (canThrow(garden)) return throwAt(point)
   const near = pos => pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52
@@ -1777,6 +1781,7 @@ canvas.onpointermove = (e) => {
       dy = e.clientY - orbit.y
     if (!orbit.moved && Math.abs(dx) + Math.abs(dy) < 5) return
     orbit.moved = true
+    if (garden) garden.windowShot = false
     recentre = false
     const p = (garden || night).p
     p.orbit = angle(p.orbit - 0.006 * dx)

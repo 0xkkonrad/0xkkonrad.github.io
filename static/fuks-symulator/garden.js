@@ -2,13 +2,14 @@ import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, cyl, gold, welecja, rod, panel, ball, bake, screenPass } from './models.js'
 import { plateCamera, shade } from './hall.js'
 import { house, fence } from './dom-welecki.js'
-import { bell, bench, tripod, trees, ground, footHeight, path, cameraDistance } from './garden.mjs'
+import { bell, bench, concertBeat, concertSeconds, tripod, trees, ground, footHeight, path, cameraDistance } from './garden.mjs'
 import { court } from './garden-court.js'
 import { christmas } from './winter.js'
 import { motion, smooth } from './motion.mjs'
 import { foxModel } from './fox.js'
 import { fuks } from './fuks.js'
 import { clamp } from './map.mjs'
+import { procession } from './squirrels.mjs'
 
 const matte = new T.MeshLambertMaterial({ vertexColors: true })
 const slope = Math.atan(-ground(1))
@@ -186,7 +187,7 @@ function planting(scene, winter) {
 
 // A red squirrel bounds across each walk, noses about for acorns, then
 // turns back to its tree. The tail has its own delayed counter-swing.
-function reds(scene) {
+function reds(scene, reduced) {
   const russet = 0xc35528, flame = 0xed8335, cream = 0xffd49b
   // The first squirrel digs on the east edge of the path if followed there.
   const stash = group(scene, 4.52, ground(5.84), 5.84)
@@ -234,8 +235,59 @@ function reds(scene) {
       shadow.rotation.x += slope
       return { x, z, reach, root, body, tail, shadow }
     })
-  return (time, walk) => {
+  // The little ones share the baked meshes and acorns of the adults.
+  const kits = Array.from({ length: 5 }, () => {
+    const root = group(scene)
+    const body = squirrels[0].body.clone(), tail = squirrels[0].tail.clone()
+    root.add(body, tail)
+    const shadow = shade(root, 0, .014, 0, .8, .65)
+    return { root, body, tail, shadow }
+  })
+  return (time, walk, lens) => {
     const { p } = walk
+    const parade = !lens && procession(walk)
+    kits.forEach(({ root, body, tail, shadow }, i) => {
+      const drummer = i >= 3
+      const age = drummer ? walk.t - walk.concertAt : walk.t - parade?.at - i * .38
+      root.visible = age > 0 && (!drummer || age < concertSeconds)
+      if (!root.visible) return
+      const enter = smooth(age / .55)
+      let x, z, yaw, hop, nod, size, floor
+      if (drummer) {
+        const beat = age / concertBeat
+        const side = i === 3 ? 1 : -1
+        const out = enter * smooth((concertSeconds - age) / .66)
+        const hit = beat >= 3.5 && beat <= 34.5 ? Math.max(0, Math.cos(beat * PI)) : 0
+        x = bell.x + side * (.28 + out * .8)
+        z = bell.z + .36 + out * .28
+        // Make room for a fuks ringing from the side of the pavilion.
+        const gap = Math.hypot(p.x - x, p.z - z)
+        if (gap < .68) z += .68 - gap
+        yaw = -side * .46
+        hop = Math.sin(PI * out)
+        nod = .08 + hit * .66
+        size = .89 * out
+        floor = .084
+      } else {
+        const follower = parade.line[i]
+        x = follower.x
+        z = follower.z
+        yaw = follower.yaw
+        hop = Math.max(Math.sin(PI * enter), Math.abs(Math.sin(age * 10)) * clamp(p.speed / 2))
+        nod = .08 + .36 * hop + .086 * Math.sin(age * 4)
+        size = enter * (.82 - i * .055)
+        floor = Math.hypot(x - bell.x, z - bell.z) < 3.28 ? .084 : 0
+      }
+      const rise = (reduced ? .04 : .2) * hop
+      root.position.set(x, ground(z) + floor + .023 + rise, z)
+      root.rotation.y = yaw
+      root.scale.setScalar(size)
+      body.rotation.x = nod * (reduced ? .25 : 1)
+      tail.rotation.x = -.52 * nod
+      tail.rotation.z = .24 * Math.sin(time * 6 + i)
+      shadow.position.y = .012 - rise / size
+      shadow.rotation.set(-PI / 2 + slope * Math.cos(yaw), slope * Math.sin(yaw), 0)
+    })
     squirrels.forEach(({ x, z, reach, root, body, tail, shadow }, i) => {
       const age = time * (0.95 + i * 0.024) + i * 3.7
       const t = age % 5.8
@@ -298,9 +350,8 @@ function wildlife(scene) {
     still = clamp(still + (lens || walk.p.speed > 0.1 ? -dt * 10 : dt), 0, 6)
     birds.forEach((bird, i) => {
       if (i >= 2) {
-        const age = walk.t - walk.bellAt
-        const singing = age > 0.65 && age < 4.3
-        const trill = singing ? Math.max(0, Math.sin((age - 0.65) * PI / 0.185 + i * PI)) : 0
+        const tick = (walk.t - walk.bellAt) / concertBeat
+        const trill = tick >= 4 && tick < 36 ? Math.max(0, Math.sin((tick / 2 + i) * PI)) : 0
         bird.position.set(i === 2 ? -0.47 : 0.47, ground(bell.z) + 2.21 + 0.15 * trill, bell.z)
         bird.rotation.set(-trill * 0.72, i === 2 ? 0.74 : -0.74, 0)
         return
@@ -382,7 +433,7 @@ export function gardenScene(stein, reduced) {
     colors.needsUpdate = true
   }
   const animals = wildlife(scene)
-  const squirrels = reds(scene)
+  const squirrels = reds(scene, reduced)
   const rig = group(scene, 0, ground(tripod.z), 0)
   const apparatus = plateCamera(rig, rig, tripod)
   apparatus.rotation.y = PI + 0.27
@@ -400,7 +451,7 @@ export function gardenScene(stein, reduced) {
     hero.root.visible = rig.visible = !lens
     wind += reduced ? dt * 0.15 : dt
     season.flag(wind)
-    squirrels(wind, walk)
+    squirrels(wind, walk, lens)
     season.court(wind, walk, !!lens)
     if (lens) {
       camera.position.set(lens.x, ground(lens.z) + lens.y, lens.z)
@@ -422,6 +473,13 @@ export function gardenScene(stein, reduced) {
       const lead = Math.max(0, 1.75 - offset)
       camera.lookAt(p.x - Math.sin(p.orbit) * lead, height + 0.72 + (walk.arrival ? 2.11 : 1.8) * panorama + 1.04 * approach, p.z - Math.cos(p.orbit) * lead)
       camera.fov = 52 + 11 * narrow + 9 * approach + (walk.arrival ? 10 * panorama : 0)
+      // The window faces the pavilion behind the player's usual view.
+      // Cut on the third strike without changing the walking camera's orbit.
+      if (walk.windowShot) {
+        camera.position.set(-1.06, 5.38, -11.85)
+        camera.lookAt(-1.5, 6.05, -7.88)
+        camera.fov = Math.max(39, 2 * Math.atan(.326 / camera.aspect) * 180 / PI)
+      }
     }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()

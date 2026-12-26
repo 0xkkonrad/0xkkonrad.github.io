@@ -1,5 +1,5 @@
 import { angle, bearing, chatReach, collide, distance, guests } from './map.mjs'
-import { gardenBounds } from './garden.mjs'
+import { bell, gardenBounds } from './garden.mjs'
 import { pulse } from './motion.mjs'
 
 // A few guests have gone out for air by the time the scorecard closes.
@@ -126,7 +126,7 @@ export function greet(state, g) {
   else state.p.goal = yaw
   if (kind === 'sing') {
     for (const other of state.outside ? state.visitors : state.people)
-      if (other.present && distance(g, other) < 3.2) other.chorusUntil = state.t + 2.3
+      if (other.present && distance(g, other) < 3.2) other.chorusUntil = Math.max(other.chorusUntil || 0, state.t + 2.3)
     state.effect?.('flourish', 4)
   } else state.effect?.(kind === 'bow' ? 'applause' : 'chuckle', .65)
 }
@@ -153,24 +153,35 @@ export function stepParty(state, dt) {
   for (const g of people) {
     if (!g.present) continue
     const trip = g.roaming
-    const [x, z] = trip.path[trip.next]
+    // The two walkers by the fountain come up opposite sides of the bell.
+    // Rejoin their circuit on the pavilion side of the water.
+    if (trip.approach && state.t >= state.choirUntil) {
+      trip.approach = null
+      trip.next = trip.path.findIndex(([, z]) => z < -20)
+    }
+    const cue = trip.approach
+    const x = cue ? cue.x : trip.path[trip.next][0]
+    const z = cue ? cue.z : trip.path[trip.next][1]
     const dx = x - g.x, dz = z - g.z
     const gap = Math.hypot(dx, dz)
     const fromX = g.x, fromZ = g.z
     const hit = state.t - (g.snowHitAt ?? -Infinity) < 1.2
     let look = Math.atan2(dx, dz)
     const chatting = g.until > state.t && distance(state.p, g) < 3
-    if (trip.pause > 0 || hit || chatting) {
+    if ((!cue && trip.pause > 0) || hit || chatting) {
       trip.pause -= dt
       look = hit || chatting ? Math.atan2(state.p.x - g.x, state.p.z - g.z) : trip.facing ?? g.look
-    } else if (gap < .4 || (gap < 1.05 && Math.hypot(x - state.p.x, z - state.p.z) < .91)) {
+    } else if (cue && gap < .24) {
+      if (cue.next) trip.approach = cue.next
+      else look = Math.atan2(bell.x - g.x, bell.z + 1.7 - g.z)
+    } else if (!cue && (gap < .4 || (gap < 1.05 && Math.hypot(x - state.p.x, z - state.p.z) < .91))) {
       if (trip.next >= trip.loop && (trip.visits++ + g.id) % 3 === 0) {
         trip.pause = 1.3 + ((g.id + trip.visits) % 5) * 0.55
         trip.facing = Math.atan2(-g.x, (state.outside ? (g.z < 0 ? -17.5 : 9) : 0) - g.z)
       }
       if (++trip.next === trip.path.length) trip.next = trip.loop
     } else {
-      const rate = (g.rank === 'filister' ? .69 : .91) + (g.id % 4) * .057
+      const rate = cue ? 2.5 : (g.rank === 'filister' ? .69 : .91) + (g.id % 4) * .057
       const step = Math.min(1, dt * rate / gap)
       g.x += dx * step
       g.z += dz * step
