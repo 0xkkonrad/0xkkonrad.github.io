@@ -57,13 +57,12 @@
   text-transform: uppercase;
   color: var(--gold);
 }
-#endLedger { font-size: .9em; gap: .35em }
-#endPrompt { margin: 0 0 .6em }
-#endPrivacy {
+#endPrivacy { color: #b4d7c6 }
+#endLimit {
   margin-right: auto;
-  gap: .45em;
+  padding-inline: .5em;
   font-size: max(.88em, 13px);
-  color: #b4d7c6;
+  color: var(--warning);
 }
 .finalBook .inkSheet {
   position: relative;
@@ -427,6 +426,7 @@
 }
 /* Keep the guest's order legible. The card stays in the pause album. */
 #call:not([hidden]) ~ #albumNotice,
+#notice:not([hidden]) ~ #albumNotice,
 #run:not([hidden]) ~ #albumNotice,
 #hud.mentoring #albumNotice {
   display: none;
@@ -440,11 +440,11 @@
   color: var(--gold);
   font-weight: 700;
   right: var(--pad);
-  top: 24%;
+  top: max(calc(var(--ticket-bottom, 50px) + 10px), 12%);
   padding: 0.4em 0.6em;
   font-size: 0.87em;
 }
-/* On a phone held sideways the tools stand in a column at the right edge, so the card goes below them. */
+/* Leave the station labels clear on a short screen. */
 @media (max-height: 540px) and (orientation: landscape) {
   #albumNotice {
     top: 146px;
@@ -488,7 +488,6 @@
   .finalLinks button { min-height: 40px }
   .finalSpread #rematch { margin: .28em 0 }
   .finalBook .inkSheet { margin: auto; width: min(100%, 42dvh) }
-  #endPrompt { margin-bottom: .35em }
 }
 @media (orientation: landscape) and (max-height: 610px) {
   .finalSpread { font-size: clamp(12px, min(1.94vw, 3.25dvh), 18px) }
@@ -502,7 +501,6 @@
   .finalSpread { padding: .2em 0; gap: .2em }
   .finalScore .wasted { margin: 0; font-size: 1.5em }
   .finalScore .nextGoal, .finalScore .bestScore { display: none }
-  #endPrompt { font-size: .94em }
   .finalSpread #bookTitle { font-size: 1.24em }
   .finalLinks button { font-size: .85em }
 }

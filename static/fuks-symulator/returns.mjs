@@ -23,9 +23,7 @@ export function collect(n, item) {
   const fastCatch = n.p.speed > 5.1
   n.catchAt = n.t
   n.catches++
-  n.chain(fastCatch ? 2 : 1)
-  const points = (fastCatch ? 125 : 75) * n.multiplier * n.toastBonus
-  n.score += points
+  const points = n.award('catch', fastCatch ? ['fastCatch'] : [], fastCatch ? 125 : 75)
   n.patienceChange(5)
   n.effect('catch', 1)
   n.effect('perfect')

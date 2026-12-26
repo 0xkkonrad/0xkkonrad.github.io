@@ -7,19 +7,46 @@ export function starsMarkup(count) {
   return '<span class="stars" role="img" aria-label="Gwiazdki ' + count + ' z 3">' + icons.join('') + '</span>'
 }
 
-let score, preset
-export function updateRating(n) {
-  if (score === n.score && preset === n.preset) return
+const numerals = new Intl.NumberFormat('pl-PL', { useGrouping: 'always' })
+export function scoreGoal(n) {
   const { stars, target } = rating(n)
-  const goal = document.getElementById('scoreGoal')
-  const live = document.getElementById('livePoints')
-  live.textContent = n.score
-  live.setAttribute('aria-label', n.score + ' pkt')
-  if (goal.dataset.target !== String(target) || preset !== n.preset) {
-    goal.dataset.target = target
-    const next = target === null ? '<img src="./assets/dekiel.svg" alt="Fuchsmajor">' : '<span> / ' + target + '</span>'
-    goal.innerHTML = next + starsMarkup(stars)
+  const next = target === null ? 'Fuchsmajor' : numerals.format(target)
+  return '<div id="scoreGoal" data-target="' + target + '">' + starsMarkup(stars) + next + '</div>'
+}
+
+let lastNight, lastScore, lastCombo, lastFactor
+export function updateRating(n, reduced, celebrate) {
+  const fresh = lastNight !== n
+  const factor = n.multiplier * n.toastBonus
+  const changed = fresh || lastCombo !== n.combo || lastFactor !== factor
+  if (fresh || n.score !== lastScore) {
+    document.getElementById('livePoints').textContent = numerals.format(n.score)
+    lastScore = n.score
   }
-  score = n.score
-  preset = n.preset
+  if (n.toastBonus === 2) {
+    const toast = document.getElementById('toastBonus')
+    const left = Math.ceil(n.toastBonusUntil - n.t)
+    if (toast.dataset.seconds !== String(left)) {
+      toast.dataset.seconds = left
+      toast.style.setProperty('--time', left / 20)
+      toast.setAttribute('aria-label', 'Toast · ' + left + ' s')
+    }
+  }
+  if (!changed) return
+  const chain = document.getElementById('chain')
+  const progress = n.multiplier === 5 ? 3 : n.combo % 3
+  chain.hidden = !n.combo && n.toastBonus === 1
+  chain.dataset.level = n.multiplier
+  chain.querySelector('b').textContent = '×' + factor
+  chain.setAttribute('aria-label', 'Mnożnik ×' + factor + (progress < 3 ? ' · do następnego ' + (3 - progress) : ''))
+  for (const [i, step] of [...document.getElementById('chainSteps').children].entries())
+    step.classList.toggle('earned', i < progress)
+  document.getElementById('toastBonus').hidden = n.toastBonus === 1
+  if (!fresh && factor > lastFactor && !n.lesson && !n.afterparty) {
+    celebrate(n, factor)
+    if (!reduced) chain.animate([{ scale: '.85' }, { scale: '1.22' }, { scale: '1' }], { duration: 330 })
+  }
+  lastNight = n
+  lastCombo = n.combo
+  lastFactor = factor
 }

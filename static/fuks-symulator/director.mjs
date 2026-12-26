@@ -25,7 +25,6 @@ const timing = (n) => !!(n.charge || n.recovery || n.prep || n.pouring >= 0)
 const occupied = (n) => n.hands.some(Boolean)
 const readyDrink = (m) => m && m.fill >= 0.66
 const sliding = (n) => n.empties.some((e) => e.slide)
-const names = ['Brawo!', 'Znakomicie!', 'Fuks nad fuksy!']
 
 export class Director {
   constructor() {
@@ -192,7 +191,7 @@ export class Director {
     if (count >= 2) {
       const points = [75, 150, 300][Math.min(2, count - 2)] * n.toastBonus
       n.score += points
-      n.run = { count, points, text: names[Math.min(2, count - 2)], until: n.t + 1.85 }
+      n.run = { count, points, until: n.t + 1.85 }
       if (count >= 4) n.medals.add('Fuks nad fuksy')
     }
     const left = n.waiting.length

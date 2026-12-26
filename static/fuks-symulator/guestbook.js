@@ -1,5 +1,5 @@
 import { portrait } from './olderman.js'
-import { atLectern, entryCaption, firstSubject, guestbookDares, hasDrawing, inkPoint, maxStrokes, nibPosition } from './guestbook.mjs'
+import { atLectern, hasDrawing, inkPoint, maxStrokes, nibPosition } from './guestbook.mjs'
 import * as shared from './public-book.js'
 
 const css = document.createElement('link')
@@ -8,8 +8,10 @@ css.href = new URL('./guestbook.css', import.meta.url)
 document.head.append(css)
 
 const label = ['Na trzeźwo', 'Po piwie']
-const reply = '„Za moich czasów dało się to przeczytać.”'
-const subjectArrow = '<svg aria-hidden="true"><use href="#nextIcon"/></svg>'
+function publicIcon(id, label) {
+  return `<span id="${id}" role="img" aria-label="${label}" title="${label}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span>`
+}
 const paperWidth = 960,
   paperHeight = 720
 
@@ -32,7 +34,6 @@ function paper(ctx, strokes) {
   for (const stroke of strokes) ctx.stroke(stroke.path)
 }
 
-// Fit the existing postcard window. Leave its clock and postmark clear.
 // Save just a flattened image to IndexedDB, never the player's pen movements.
 function printPage(pair) {
   const page = document.createElement('canvas')
@@ -46,14 +47,14 @@ function printPage(pair) {
   ctx.lineWidth = 2
   for (const inset of [12, 19]) ctx.strokeRect(inset, inset, page.width - inset * 2, page.height - inset * 2)
   ctx.textAlign = 'center'
+  ctx.fillStyle = '#93381e'
+  ctx.font = '400 38px limelight'
+  ctx.fillText('Księga Gości', 497, double ? 146 : 82)
   for (const [i, leaf] of pair.entries()) {
     if (!leaf.signed) continue
     const width = double ? 425 : 780
     const center = double ? 260 + 474 * i : 497
     const y = double ? 221 : 109
-    ctx.fillStyle = '#93381e'
-    ctx.font = '600 35px jost'
-    ctx.fillText(label[i] + '  ·  ' + leaf.clock, center, y - 25)
     ctx.save()
     ctx.translate(center - width / 2, y)
     ctx.scale(width / paperWidth, width / paperWidth)
@@ -62,13 +63,7 @@ function printPage(pair) {
   }
   if (double) {
     ctx.fillStyle = '#885020'
-    ctx.fillRect(496, 130, 2, 425)
-    ctx.fillStyle = '#183e39'
-    ctx.font = '600 36px jost'
-    ctx.fillText(reply, 497, 654, 866)
-    ctx.fillStyle = '#93381e'
-    ctx.font = '400 27px limelight'
-    ctx.fillText('FILISTER', 497, 705)
+    ctx.fillRect(496, 190, 2, 384)
   }
   return page.toDataURL('image/png')
 }
@@ -79,28 +74,22 @@ function makeDialog() {
   dialog.setAttribute('aria-labelledby', 'guestTitle')
   dialog.innerHTML = `
     <div class="bindingLeft">
-      <h2 id="guestTitle">Księga gości</h2>
+      <h2 id="guestTitle">Księga Gości</h2>
       <div class="keeper">${portrait}
         <figure hidden><canvas width="960" height="720"></canvas><figcaption></figcaption></figure>
       </div>
-      <div class="subject"><strong>Olderman</strong><p id="guestDare"></p></div>
-      <nav aria-label="Temat wpisu">
-        <button id="prevDare" aria-label="Poprzedni temat">${subjectArrow}</button>
-        <span id="guestSubject" role="img">${'<i></i>'.repeat(guestbookDares.length)}</span>
-        <button id="nextDare" aria-label="Następny temat">${subjectArrow}</button>
-      </nav>
       <div class="guestLinks">
         <button id="openLedger" aria-controls="oldLedger" hidden>Moje wpisy</button>
         <button id="publicLedger" aria-controls="oldLedger" hidden>Wpisy gości</button>
       </div>
     </div>
     <div class="bindingRight">
-      <div class="inkHead"><span id="guestMood"></span><time></time>
+      <div class="inkHead">${publicIcon('guestPrivacy', 'Wpis publiczny po zapisaniu')}
         <button id="closeGuestbook" aria-label="Zamknij księgę"><svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></svg></button>
       </div>
       <div class="inkWell">
         <div class="inkSheet">
-          <canvas id="guestInk" width="960" height="720" aria-label="Pisz lub rysuj" aria-describedby="guestHint guestDare"></canvas>
+          <canvas id="guestInk" width="960" height="720" aria-label="Pisz lub rysuj" aria-describedby="guestPrivacy guestHint"></canvas>
           <svg id="guestNib" aria-hidden="true" viewBox="0 0 40 44" hidden>
             <circle cx="7" cy="37" r="6" fill="#c6371c" stroke="#fff9dc" stroke-width="2"/>
             <path d="M7 37l4-21 12-6 10 10-6 13z" fill="#ffce72" stroke="#122d46"/>
@@ -134,7 +123,7 @@ function makeDialog() {
   return dialog
 }
 
-export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
+export function createGuestbook({ onChange, save, view, pastEntries }) {
   const dialog = makeDialog()
   const $ = (selector) => dialog.querySelector(selector)
   const canvas = $('#guestInk'),
@@ -147,7 +136,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
   const rewrite = $('#rewriteInk'),
     show = $('#viewEntry'),
     publish = $('#publishInk')
-  let night, pages, subject, side, pair, current, pointer, last, stroke
+  let night, side, pair, current, pointer, last, stroke
   let final
   const sheet = $('.inkSheet')
   const well = $('.inkWell')
@@ -159,23 +148,21 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
 
   function update() {
     if (final) {
-      const prompt = final.querySelector('#endPrompt')
-      const text = current.draft.length >= maxStrokes ? `Limit ${maxStrokes} kresek. Cofnij ostatnią.` : guestbookDares[subject]
-      if (prompt.textContent !== text) prompt.textContent = text
+      const limit = final.querySelector('#endLimit')
+      const text = current.draft.length >= maxStrokes ? `Limit ${maxStrokes} kresek. Cofnij ostatnią.` : ''
+      if (limit.textContent !== text) limit.textContent = text
       final.querySelector('#endUndo').disabled = final.querySelector('#endClear').disabled = !current.draft.length
       return
     }
     const signed = !!current.signed && !current.editing
     dialog.classList.toggle('inkSaved', signed)
-    $('#guestMood').textContent = label[side]
-    $('time').textContent = signed ? current.clock : night.clock
     undo.hidden = discard.hidden = sign.hidden = signed
     rewrite.hidden = !signed
     show.hidden = !signed || !view || !pair.card
     publish.hidden = !signed || !current.retry
     undo.disabled = sign.disabled = !current.draft.length
     discard.disabled = !current.draft.length && !current.editing
-    hint.textContent = signed ? current.status || reply : side ? 'Wpis publiczny · pióro na odwrót' : 'Wpis publiczny'
+    hint.textContent = signed ? current.status || '' : ''
   }
 
   async function send(page) {
@@ -183,7 +170,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     page.status = 'Publikowanie…'
     update()
     try {
-      await shared.publish(page, subject, side)
+      await shared.publish(page, side)
       page.status = 'Opublikowano'
     } catch (error) {
       page.retry = !['size', 'local'].includes(error.message)
@@ -218,7 +205,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     leaf = (index + archive.length) % archive.length
     const saved = archive[leaf]
     image.src = saved.image
-    title.textContent = saved.title + ' · ' + (leaf + 1) + '/' + archive.length
+    title.textContent = 'Księga Gości · ' + (leaf + 1) + '/' + archive.length
     prev.disabled = next.disabled = archive.length === 1
   }
 
@@ -238,7 +225,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     }
     paper(publicInk.getContext('2d'), shared.paths(entry.ink))
     const date = entry.day.split('-').reverse().join('.')
-    title.textContent = [entryCaption(entry.prompt).title, label[entry.side], date].join(' · ')
+    title.textContent = ['Księga Gości', label[entry.side], date].join(' · ')
   }
 
   async function loadBatch(stack, backwards = false) {
@@ -294,15 +281,9 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     nib.setAttribute('hidden', '')
   }
 
-  function turn(delta) {
+  function renderPage() {
     release()
-    subject = (subject + delta + guestbookDares.length) % guestbookDares.length
-    pair = pages[subject] ??= [{ draft: [] }, { draft: [] }]
     current = pair[side]
-    $('#guestDare').textContent = guestbookDares[subject]
-    const markers = $('#guestSubject')
-    markers.setAttribute('aria-label', 'Temat ' + (subject + 1) + ' z ' + guestbookDares.length)
-    for (const [i, mark] of [...markers.children].entries()) mark.classList.toggle('current', i === subject)
     const previous = pair[1 - side]
     $('.keeper figure').hidden = !previous.signed
     $('.keeper .elder').toggleAttribute('hidden', !!previous.signed)
@@ -383,11 +364,11 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
       update()
       return
     }
-    turn(0)
+    renderPage()
   }
   rewrite.onclick = () => {
     current.editing = true
-    turn(0)
+    renderPage()
   }
   sign.onclick = () => {
     release()
@@ -396,18 +377,15 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     const next = pair.slice()
     next[side] = signed
     try {
-      const entry = entryCaption(subject, !!pair[1 - side].signed)
-      pair.card = save(night, { ...entry, image: printPage(next) })
+      pair.card = save(night, { double: !!pair[1 - side].signed, image: printPage(next) })
     } catch {
       hint.textContent = 'Nie udało się zapisać. Spróbuj jeszcze raz.'
       return
     }
     pair[side] = signed
-    turn(0)
+    renderPage()
     if (hasDrawing(signed.signed)) send(signed)
   }
-  $('#nextDare').onclick = () => turn(1)
-  $('#prevDare').onclick = () => turn(-1)
   $('#closeGuestbook').onclick = close
   show.onclick = () => {
     close()
@@ -443,21 +421,23 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
   // result screen. An unfinished lectern page must never be published here.
   function result(n, panel) {
     night = n
-    subject = firstSubject(n, prompt?.(n))
     side = 0
     current = { draft: [] }
     final = panel
     panel.innerHTML = `
-      <header><h3 id="bookTitle">Księga gości</h3>
-        <button id="endLedger">Przeglądaj ${subjectArrow}</button></header>
-      <p id="endPrompt" role="status"></p>
+      <header><h3 id="bookTitle">Księga Gości</h3>
+        <button id="endLedger" aria-label="Przeglądaj wpisy gości" title="Przeglądaj wpisy gości">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+        </button>
+      </header>
       <footer>
-        <span id="endPrivacy"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Wpis publiczny po wyjściu</span>
+        ${publicIcon('endPrivacy', 'Wpis publiczny po wyjściu')}
+        <span id="endLimit" role="status"></span>
         <button id="endUndo" aria-label="Cofnij">${undo.querySelector('svg').outerHTML}</button>
         <button id="endClear" aria-label="Wyczyść"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
       </footer>`
     panel.querySelector('footer').before(sheet)
-    canvas.setAttribute('aria-describedby', 'endPrompt endPrivacy')
+    canvas.setAttribute('aria-describedby', 'endPrivacy endLimit')
     panel.querySelector('#endUndo').onclick = undo.onclick
     panel.querySelector('#endClear').onclick = discard.onclick
     panel.querySelector('#endLedger').onclick = () => {
@@ -474,14 +454,14 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
     if (!final) return
     release()
     well.append(sheet)
-    canvas.setAttribute('aria-describedby', 'guestHint guestDare')
+    canvas.setAttribute('aria-describedby', 'guestPrivacy guestHint')
     final = null
     if (hasDrawing(current.draft)) {
       const page = { signed: current.draft, clock: night.clock }
-      shared.publish(page, subject, side).catch(() => { /* Retried from the public outbox. */ })
+      shared.publish(page, side).catch(() => { /* Retried from the public outbox. */ })
       try {
         const image = printPage([page, {}])
-        save(night, { ...entryCaption(subject, false), final: true, image })
+        save(night, { final: true, image })
       } catch { /* A local postcard failure should never block the next round. */ }
     }
     night = null
@@ -499,8 +479,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
       if (dialog.open || !atLectern(n)) return false
       if (night !== n) {
         night = n
-        subject = firstSubject(n, prompt?.(n))
-        pages = []
+        pair = [{ draft: [] }, { draft: [] }]
       }
       write()
       $('#openLedger').hidden = true
@@ -510,7 +489,7 @@ export function createGuestbook({ onChange, save, view, prompt, pastEntries }) {
         $('#openLedger').hidden = !entries.length
       })
       side = Number(n.impairment > 0)
-      turn(0)
+      renderPage()
       dialog.showModal()
       connect()
       onChange()

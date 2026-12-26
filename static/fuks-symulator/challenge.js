@@ -17,7 +17,6 @@ import {
 import { icon } from './icons.mjs'
 import { presets, beginPreset } from './presets.mjs'
 import { collection, badgeCount, sections } from './honours.mjs'
-import { guestbookDares } from './guestbook.mjs'
 
 const $ = (id) => document.getElementById(id)
 const dailyKey = 'czarny-konwent.daily.v1'
@@ -54,7 +53,7 @@ function rememberDaily(d) {
 }
 
 function describe(d) {
-  if (d.goal === 'drawing') return guestbookDares[d.prompt] + ' Księga czeka w sali klubowej.'
+  if (d.goal === 'drawing') return ''
   if (d.goal === 'photo') return 'Aparaty stoją przy fortepianie i na ścieżce w ogrodzie.'
   if (d.goal === 'free') return 'Ci sami goście, te same pieśni.'
   if (d.required) return 'Podania drugiego fuksa też się liczą.'

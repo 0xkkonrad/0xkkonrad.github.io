@@ -69,6 +69,15 @@ import {
 import { useHousehold, tickHousehold } from './household.mjs'
 import { tickKettle, useKettle, potFor, secondPot } from './tea.mjs'
 import { duration, shiftAt } from './evening.mjs'
+const comboProgress = {
+  perfectPour: 1,
+  perfectPass: 1,
+  long: 2,
+  fastCatch: 2,
+  rescue: 3,
+  drunk: 2,
+  table: 3,
+}
 const empty = () => ({ x: 0, forward: 0 })
 function clockText(t) {
   const mins = 1140 + Math.floor(t)
@@ -102,6 +111,7 @@ export class Night {
     this.next = 0.44
     this.phase = 'play'
     this.combo = 0
+    this.lastAward = null
     this.windowOpen = this.reserveUsed = this.looking = this.waterUsed = this.waterOffered = false
     this.crooked = true
     this.stained = false
@@ -468,6 +478,21 @@ export class Night {
       this.effect('flourish', this.multiplier)
     }
   }
+  award(kind, risks, base = 0, { flat = 0, before = this.score } = {}) {
+    // Every delivery advances the chain. For catches the fast value replaces
+    // the ordinary one. A perfect pour earns its step at the tap only.
+    const ordinary = kind === 'delivery' || (kind === 'catch' && !risks.length)
+    const progress = risks.reduce((sum, risk) => sum + comboProgress[risk], Number(ordinary))
+    const previous = this.multiplier
+    this.chain(progress)
+    const points = base * this.multiplier * this.toastBonus
+    this.score += points + flat
+    this.lastAward = {
+      at: this.t, kind, risks, points: this.score - before, progress,
+      combo: this.combo, multiplier: this.multiplier, previous,
+    }
+    return points
+  }
   startRound(available, host, seatsToServe = 3, familiar = null) {
     // One table shares one deadline. Reserve enough space in the ticket row.
     const seats = [
@@ -514,6 +539,7 @@ export class Night {
     }
   }
   serve(g, m, byHelper = false, hand = 0, perfect = false) {
+    if (byHelper) perfect = false
     const o = g.order
     if (o?.soberOnly && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19) {
       if (o.round) o.round.failed = true
@@ -567,7 +593,7 @@ export class Night {
     const long = !byHelper && distance(this.p, g) > passReach
     if (long) this.longSlide = Math.max(this.longSlide, distance(this.p, g))
     const foamBonus = o.head && m.head === o.head ? (perfect ? 50 : 25) : 0
-    const rescue = o.end - this.t <= 2
+    const rescue = o.end >= this.t && o.end - this.t <= 2
     const round = o.round
     const bonus = round && --round.left === 0 && !round.failed
     if (bonus) {
@@ -607,26 +633,36 @@ export class Night {
       this.effect('toast', 0.7, g)
       return true
     }
+    const before = this.score
     celebratePass(this, g, byHelper, perfect && m.perfect, o)
     this.director.delivered(this, g, byHelper, bonus, o, perfect, m)
     toastAfterDelivery(this, g, byHelper, perfect, bonus)
-    this.chain(1 + (long || rescue ? 1 : 0))
+    const risks = []
+    if (!byHelper) {
+      if (perfect) risks.push('perfectPass')
+      if (long) risks.push('long')
+      if (rescue) risks.push('rescue')
+      if (this.impairment >= 3) risks.push('drunk')
+    }
+    if (bonus) risks.push('table')
     this.streak++
-    const points =
-      (100 +
-        (memory ? 100 : 0) +
-        (bonus ? 400 : 0) +
-        (rescue ? 150 : 0) +
-        (recipes[o.kind].base ? 100 : 0) +
-        foamBonus +
-        (perfect ? 50 : 0) +
-        (m.perfect ? 25 : 0) +
-        (quick ? 50 : 0) +
-        (long ? 50 : 0)) *
-      this.multiplier * this.toastBonus
+    // Keep difficult combinations worth attempting even at the ×5 cap.
+    const stackBonus = risks.length >= 3 ? 50 : 0
+    const base =
+      100 +
+      stackBonus +
+      (memory ? 100 : 0) +
+      (bonus ? 400 : 0) +
+      (rescue ? 150 : 0) +
+      (recipes[o.kind].base ? 100 : 0) +
+      foamBonus +
+      (perfect ? 50 : 0) +
+      (m.perfect ? 25 : 0) +
+      (quick ? 50 : 0) +
+      (long ? 50 : 0)
     const teamwork = teamBonus(this, o, byHelper)
     const stein = o.porcelain && m.porcelain ? porcelainBonus : 0
-    this.score += points + teamwork + stein
+    const points = this.award('delivery', risks, base, { flat: teamwork + stein, before })
     this.patienceChange(o.level === 2 ? 2 : perfect ? 8 : 5)
     if (!this.waiting.length && Number.isFinite(this.next)) this.next = Math.min(this.next, this.t + 2.35)
     this.longest = Math.max(this.streak, this.longest)

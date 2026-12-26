@@ -2,7 +2,7 @@ import { meetFox, chaseFox, visitFox } from './fox.js'
 import { napSeconds, soberSeconds } from './sobriety.mjs'
 import { foley, quietFoley } from './foley.mjs'
 import { prepareWall, quietWall, wallSound } from './wall-sound.js'
-import { crowd, quietRoom } from './applause.js'
+import { crowd, quietRoom, tableBeat } from './applause.js'
 import { challenge } from './challenge.js'
 import { createGuestbook } from './guestbook.js'
 import { createCamera } from './camera.js'
@@ -104,7 +104,6 @@ const guestbook = createGuestbook({
   save: (n, entry) => album.guestbook(n, entry),
   view: (card) => album.show('play', card),
   pastEntries: () => album.pastEntries(),
-  prompt: (n) => n.challenge?.prompt,
 })
 const gallery = () => album.show(mode)
 const paused = () => modal.open || album.open || guestbook.open || challenge.open || board.open
@@ -1033,12 +1032,21 @@ let shownSecond
 let lastRun
 function runBanner(n) {
   const panel = $('run')
-  const run = n.run
-  panel.toggleAttribute('hidden', !run || run.until <= n.t || !!n.eks || !!n.cantus || n.phase !== 'play')
-  if (panel.hidden || run === lastRun) return
-  lastRun = run
-  panel.firstElementChild.textContent = run.text
-  panel.lastElementChild.textContent = run.count + ' z rzędu  ·  +' + run.points
+  const award = n.lastAward
+  const run = n.run?.until > n.t && n.director.lastPass === award?.at ? n.run : null
+  // Show a single total, including the speed bonus. A warning or the next
+  // interaction always takes precedence over this short celebration.
+  const show = award?.kind === 'delivery' && n.t - award.at < 1.3 && n.combo === award.combo &&
+    (run || award.risks.length >= 2) && n.notice?.text.startsWith('+') && !n.eks && !n.cantus && n.phase === 'play'
+  panel.toggleAttribute('hidden', !show)
+  if (!show || award === lastRun) return
+  lastRun = award
+  panel.firstElementChild.textContent = '+' + points(award.points)
+  const risk = award.risks.length >= 3 ? 'Brawura!' : award.risks.includes('table') ? 'Cały stół!' :
+    award.risks.includes('rescue') ? 'W ostatniej chwili!' : award.risks.includes('long') ? 'Z dystansu!' : 'W punkt!'
+  panel.lastElementChild.textContent = run && award.risks.length < 3
+    ? run.count + ' z rzędu · +' + run.points
+    : risk + (award.previous < 5 ? ' · seria +' + award.progress : '')
   if (!reduced)
     panel.animate(
       [
@@ -1114,14 +1122,27 @@ $('joinToast').onclick = () => {
     night.note('Przejście zablokowane', 1.1)
   }
 }
+function celebrateRisk(n, factor) {
+  if (factor === 2) fx('toast', .85)
+  if (factor >= 3) fx('cheer', factor >= 5 ? .95 : .65)
+  if (factor < 4) return
+  const until = n.t + (factor >= 10 ? 1.8 : 1.2)
+  for (const guest of n.people) {
+    if (guest.present && !guest.roaming && !guest.order && guest.sleepUntil <= n.t)
+      guest.applaudUntil = Math.max(guest.applaudUntil || 0, until)
+  }
+  if (!muted && !document.hidden && !paused()) tableBeat(audioContext, factor)
+}
 function drinkHud(n) {
   const drinks = $('drinks')
   if (drinks.dataset.count !== String(n.drinks)) {
     drinks.dataset.count = n.drinks
-    drinks.innerHTML = n.drinks ? picture('tankard') + '<b>×' + n.drinks + '</b>' : ''
+    drinks.innerHTML = n.drinks ? picture('tankard') + '<b>' + n.drinks + '/5</b>' : ''
+    drinks.dataset.until = n.t + 3
     drinks.setAttribute('aria-label', 'Wypite kufle ' + n.drinks + ' z 5')
   }
   if (drinks.dataset.level !== String(n.impairment)) drinks.dataset.level = n.impairment
+  drinks.toggleAttribute('hidden', !n.drinks || (n.drinks < 3 && !garden && n.t >= Number(drinks.dataset.until)))
   if (n.drinks) {
     const left = (1 - n.soberTime / soberSeconds).toFixed(2)
     if (drinks.style.getPropertyValue('--left') !== left) drinks.style.setProperty('--left', left)
@@ -1168,8 +1189,7 @@ function hud(aim = night.aim) {
   const left = clockLeft(n.elapsed)
   if (time.textContent !== left) time.textContent = left
   time.classList.toggle('lastOrders', n.lastOrders)
-  updateRating(n)
-  textIfChanged('toastBonus', n.toastBonus === 2 ? '×2 · ' + Math.ceil(n.toastBonusUntil - n.t) + ' s' : '')
+  updateRating(n, reduced, celebrateRisk)
   toastHud(n)
   document.body.classList.toggle('inMirror', !!n.looking)
   $('mirrorTools').toggleAttribute('hidden', !n.looking)

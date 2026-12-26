@@ -153,6 +153,7 @@ function commitPour(n, shot, corrected) {
   m.perfect = !corrected && shot.perfect
   m.ready = !shot.half
   m.head = !corrected && n.pourHead && Math.abs(shot.power - shot.foamTarget) <= 0.05 ? n.pourHead : null
+  if (m.perfect && !n.lesson) n.award('pour', ['perfectPour'])
   if (shot.half) {
     m.kind = 'half'
     n.effect('toast', 0.5)
@@ -163,10 +164,7 @@ function commitPour(n, shot, corrected) {
     m.kind = n.mixture
     m.fill = Math.min(0.94, m.fill + 0.045)
   } else if (m.mixing) m.kind = 'blend'
-  if (m.perfect) {
-    n.chain()
-    n.effect('perfect')
-  }
+  if (m.perfect) n.effect('perfect')
   if (!syrup && syrupStep(n)?.hand === i) n.note('Dolej sok', 1.65)
   else if (m.head) n.note('★ ' + foamNames[m.head] + '!', 1.2)
   else if (!n.lesson && (corrected || syrup)) n.note('✓ ' + recipes[m.kind].label, 1)

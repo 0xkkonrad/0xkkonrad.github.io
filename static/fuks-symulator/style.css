@@ -190,16 +190,6 @@ dialog footer button,
     background: var(--aqua);
   }
 }
-#pocket,
-#chain {
-  position: absolute;
-  top: var(--pad);
-  left: var(--pad);
-  background: var(--ink);
-  padding: 0.5em 0.68em;
-  font-size: clamp(15px, 1.24vw, 25px);
-  width: 10.45em;
-}
 .clock {
   display: flex;
   align-items: center;
@@ -275,85 +265,6 @@ time {
 .ticket.urgent > b,
 #number.urgent + i {
   background: #f76450;
-}
-#chain {
-  top: auto;
-  bottom: var(--pad);
-  width: max-content;
-  color: var(--gold);
-  font-weight: 800;
-}
-#chain small {
-  font-size: 1em;
-  margin-right: 0.45em;
-}
-#tickets {
-  display: flex;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: 0;
-  gap: clamp(3px, 0.5vw, 10px);
-  width: 64%;
-  justify-content: center;
-  align-items: flex-start;
-  font-size: clamp(16px, 1.37vw, 28px);
-}
-.ticket {
-  background: var(--cream);
-  color: var(--ink);
-  display: flex;
-  position: relative;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4em;
-  max-width: 24%;
-  min-width: 20%;
-  padding: 0.46em 0.38em 0.74em;
-  font-weight: 700;
-  text-align: center;
-  border: 2px solid var(--ink);
-  border-top: 0;
-}
-.ticket.selected {
-  background: #ffcf6d;
-  border-color: #ffe8b7;
-}
-.ticket.selected:after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  border: 10px solid transparent;
-  border-top-color: var(--gold);
-}
-.ticket.urgent:not(.selected) {
-  background: #ffc5ac;
-}
-.ticket > b {
-  position: absolute;
-  inset: auto 0 0;
-  height: 0.38em;
-  background: #098259;
-}
-.ticket.draining > b {
-  background: #d17706;
-}
-.ticket > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25em;
-  line-height: 1.04;
-}
-.ticket small {
-  flex: 1 0 100%;
-  font-size: 0.84em;
-  font-weight: 600;
-  line-height: 1.12;
-}
-.ticket.round:not(.selected) {
-  border-color: var(--aqua);
 }
 .face {
   display: block;
@@ -677,9 +588,10 @@ noscript {
 #run {
   position: absolute;
   left: 50%;
-  top: 29%;
-  transform: translateX(-50%) rotate(-3deg);
-  font-size: clamp(20px, 2.4vw, 44px);
+  bottom: 4vh;
+  transform: translateX(-50%);
+  border-radius: .4em;
+  font-size: clamp(17px, 1.65vw, 30px);
   text-align: center;
   width: max-content;
   max-width: 94vw;
@@ -696,10 +608,10 @@ noscript {
   font-size: 0.82em;
   font-weight: 800;
 }
-#hud:has(#run:not([hidden])) #call,
+#hud:has(#run:not([hidden])) :is(#notice, #hint),
 #hud:has(#notice:not([hidden])) #hint,
-#hud:has(#meter:not([hidden])) :is(#call, #hint, #notice, #way, #run, #aim, #dest, #chain),
-#hud:has(#way:not([hidden])) :is(#hint, #notice) {
+#hud:has(#meter:not([hidden])) :is(#call, #hint, #notice, #way, #run, #aim, #dest),
+#hud:has(#way:not([hidden])) :is(#hint, #notice, #run) {
   display: none;
 }
 #touch {
@@ -795,15 +707,15 @@ body.touch #touch {
   bottom: calc(var(--edge-b) + (var(--action) - var(--dash)) / 2);
   width: var(--dash);
   height: var(--dash);
-  border: 2px solid var(--cream);
-  background: var(--ink);
-  font-size: clamp(14px, 4vmin, 17px);
+  border: 2px solid #fbe4b7df;
+  background: #08272be6;
+  color: #ffefc9;
   flex-direction: column;
   gap: 0.1em;
 }
 #dash svg {
-  width: 1.65em;
-  height: 1em;
+  width: 31px;
+  height: 19px;
   pointer-events: none;
 }
 #touch[data-dash='idle'] #dash::after {
@@ -828,13 +740,6 @@ body.touch #touch {
   }
   #dash {
     bottom: calc(var(--edge-b) + var(--action) + 10px);
-  }
-  body.touch #chain {
-    bottom: calc(var(--edge-b) + var(--action) + 10px);
-  }
-  .touch.leftHanded #chain {
-    left: auto;
-    right: var(--edge-r);
   }
 }
 #stick,
@@ -1264,23 +1169,6 @@ kbd {
   }
 }
 @media (max-width: 1000px) {
-  #tickets {
-    width: min(63%, 100% - 2 * (var(--pad) + 140px));
-    font-size: 16px;
-  }
-  .ticket {
-    flex-direction: column;
-    gap: 0.24em;
-  }
-  .ticket .face {
-    width: 2.35em;
-    height: 2.35em;
-  }
-  #pocket,
-  #chain {
-    font-size: 14px;
-    width: 10em;
-  }
   #tools button {
     width: 44px;
     font-size: 18px;
@@ -1294,55 +1182,9 @@ kbd {
   }
 }
 @media (max-width: 740px) and (orientation: portrait) {
-  #tickets {
-    width: 100%;
-    top: 74px;
-    font-size: clamp(14px, 3.7vw, 18px);
-    gap: 2px;
-  }
-  .ticket {
-    flex: 1;
-    max-width: 31%;
-    padding: 0.32em 0.1em 0.61em;
-    border-top: 2px solid;
-    min-width: 0;
-  }
-  .ticket small {
-    font-size: 0.87em;
-  }
   .face {
     width: 2.4em;
     height: 2.4em;
-  }
-  #pocket {
-    top: 0;
-    left: 0;
-    padding: 5px 8px;
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 3px 8px;
-    width: auto;
-    max-width: calc(100% - 142px);
-    height: 72px;
-  }
-  #mood {
-    min-width: 76px;
-    text-align: right;
-  }
-  #mood > div {
-    height: 6px;
-  }
-  #stock {
-    grid-column: span 2;
-    text-wrap: balance;
-  }
-  #chain {
-    left: auto;
-    top: 50px;
-    bottom: auto;
-    right: 0;
-    padding: 2px;
-    width: auto;
   }
   #tools {
     right: 4px;
@@ -1360,7 +1202,7 @@ kbd {
   #way {
     font-size: 17px;
   }
-  body.touch :is(#hint, #notice, #way, #meter) {
+  body.touch :is(#hint, #notice, #way, #meter, #run) {
     bottom: calc(var(--edge-b) + var(--action) + 10px);
     max-width: 91vw;
   }
@@ -1418,25 +1260,6 @@ kbd {
     font-size: 14px;
   }
 }
-/* Keep the drink count and patience bar beside the tools on narrow phones. */
-@media (max-width: 350px) and (orientation: portrait) {
-  #pocket {
-    padding: 5px 6px;
-    column-gap: 4px;
-  }
-  .clock {
-    gap: 0.25em;
-  }
-  #pocket time {
-    font-size: 1.3em;
-  }
-  #mood {
-    min-width: 64px;
-  }
-  #mood span {
-    font-size: 12px;
-  }
-}
 /* A phone held sideways puts its notch on one side and its home bar below. */
 @media (max-height: 540px) and (orientation: landscape) {
   #tools {
@@ -1447,30 +1270,6 @@ kbd {
   #tools button {
     width: 44px;
     font-size: 17px;
-  }
-  #pocket,
-  #chain {
-    font-size: 13px;
-    width: 9.55em;
-    padding: 0.35em 0.44em;
-    left: max(5px, env(safe-area-inset-left));
-    top: 4px;
-  }
-  #chain {
-    top: auto;
-    bottom: max(var(--pad), env(safe-area-inset-bottom));
-  }
-  #tickets {
-    font-size: 14px;
-    width: min(63%, 100% - 2 * max(145px, 140px + env(safe-area-inset-left), 140px + env(safe-area-inset-right)));
-  }
-  .ticket {
-    flex-direction: row;
-    padding: 0.26em 0.16em 0.5em;
-  }
-  .ticket .face {
-    width: 2.27em;
-    height: 2.27em;
   }
   #number {
     padding: 0.18em 0.5em;
@@ -1506,10 +1305,6 @@ kbd {
   }
   #power {
     height: 7.8vh;
-  }
-  #run {
-    font-size: 4.8vh;
-    top: 25%;
   }
   #closeBook,
   .pageTabs button {
@@ -1575,9 +1370,6 @@ kbd {
   #power {
     height: min(6vh, 12vw);
   }
-  #run {
-    top: 34%;
-  }
 }
 .zeroSeal {
   color: #093044;
@@ -1589,43 +1381,6 @@ kbd {
   border: 1px solid #164861;
   border-radius: 1em;
   white-space: nowrap;
-}
-.fizz,
-.fizz::before,
-.fizz::after {
-  content: '';
-  position: absolute;
-  width: 0.43em;
-  height: 0.43em;
-  border-radius: 50%;
-  border: 1px solid #194961;
-  background: #abe9ff;
-}
-.fizz {
-  left: -0.13em;
-  top: 0.44em;
-}
-.fizz::before {
-  left: -0.22em;
-  top: -0.49em;
-  width: 0.26em;
-  height: 0.26em;
-}
-.fizz::after {
-  left: 0.22em;
-  top: -0.78em;
-  width: 0.17em;
-  height: 0.17em;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .fizz {
-    animation: fizzLift 1.8s ease-in-out infinite alternate;
-  }
-  @keyframes fizzLift {
-    to {
-      translate: 0 -0.21em;
-    }
-  }
 }
 .state {
   position: absolute;
@@ -1711,12 +1466,6 @@ kbd {
     transform: translate(0.35em, -0.21em) rotate(-8deg);
   }
 }
-@media (min-width: 741px) and (max-width: 1000px) {
-  .ticket {
-    flex-direction: row;
-    min-width: 22%;
-  }
-}
 .ticket.memory .cup {
   display: none;
 }
@@ -1737,18 +1486,6 @@ kbd {
   color: var(--ink);
 }
 
-#scoreLine {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .05em .26em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--gold);
-  line-height: 1.1;
-}
-#scoreGoal { display: inline-flex; gap: .4em; align-items: center; color: #e7d8b8 }
-#scoreGoal img { width: 1.4em }
 .stars { display: inline-flex; gap: .08em; color: var(--gold) }
 .stars svg { width: 1em; height: 1em; opacity: .7 }
 .stars svg.earned { opacity: 1; fill: currentColor }
@@ -1761,7 +1498,6 @@ kbd {
   from { transform: scale(.65) }
   60% { transform: scale(1.25) }
 }
-#toastBonus:not(:empty) { display: inline-block; color: #a5edb8 }
 .clock .lastOrders { color: #ffba68 }
 .finalScore .verdict { font-size: clamp(24px, 5vw, 58px); line-height: 1.04 }
 #toastMarker, #joinToast { position: absolute; z-index: 4; color: #fff3cc }
@@ -1769,10 +1505,6 @@ kbd {
 #joinToast { pointer-events: auto; right: max(10px,env(safe-area-inset-right)); bottom: max(20%,118px); display: grid; gap: .15em; padding: 8px 13px; border: 2px solid #e8bb67; border-radius: 12px; background: #19332f; text-align:center; font-weight: 700 }
 #joinToast small { font-size: 12px; line-height: 1.15; color: #f1d8a2 }
 #joinToast[hidden], #toastMarker[hidden] { display: none }
-@media (max-width: 740px) and (orientation: portrait) {
-  #scoreLine { grid-column: span 2; font-size: 12px }
-  #scoreGoal, #toastBonus { font-size: 11px }
-}
 @media (max-height: 540px) and (orientation: landscape) { #joinToast { right: 84px; bottom: 96px } }
 .touch.leftHanded #joinToast {
   left: var(--edge-l);
@@ -1811,8 +1543,6 @@ kbd {
 .finalScore .verdict { color:var(--gold) }
 
 #play .sessionLength { margin-left:auto; font:600 .53em/1 jost,sans-serif; white-space:nowrap; }
-.shiftClock { display:grid; line-height:1; }
-#shiftName { font:600 10px/1 jost,sans-serif; color:var(--gold); white-space:nowrap; }
 #nightTimeline { position:absolute; inset:auto 0 0; height:3px; background:#716553; }
 #nightTimeline i { display:block; height:100%; background:var(--gold); transform:scaleX(var(--remaining,1)); transform-origin:left; }
 #nightTimeline::after { content:''; position:absolute; inset:0; background:linear-gradient(to right,transparent 9.7%,var(--ink) 9.7% 10.4%,transparent 10.4% 39.7%,var(--ink) 39.7% 40.4%,transparent 40.4% 72.9%,var(--ink) 72.9% 73.6%,transparent 73.6%); }

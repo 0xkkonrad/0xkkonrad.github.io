@@ -1,21 +1,4 @@
-import { draw } from './rules.mjs'
 import { acrossWall, canSign, clamp, distance, stations } from './map.mjs'
-
-// Stable indices are shared with friends. Only the subject goes in the link.
-export const guestbookDares = [
-  'Narysuj filistra. Wąsy obowiązkowe.',
-  'Narysuj fuksa z sześcioma kuflami.',
-  'Podpisz się pseudonimem.',
-  'Narysuj oldermana bez brody.',
-  'Narysuj lisa w deklu.',
-]
-const subjects = ['Portret filistra', 'Sześć kufli', 'Mój podpis', 'Bez brody', 'Lis w deklu']
-
-export function firstSubject(n, requested = n.challenge?.prompt) {
-  return Number.isInteger(requested) && requested >= 0 && requested < guestbookDares.length
-    ? requested
-    : Math.floor(draw(n, 'guestbook', 0) * guestbookDares.length)
-}
 
 export function atLectern(n) {
   const desk = stations.guestbook
@@ -28,16 +11,6 @@ export function nibPosition(rect, x, y, reversed) {
   const u = clamp((x - rect.left) / rect.width)
   const v = clamp((y - rect.top) / rect.height)
   return reversed ? [1 - u, 1 - v] : [u, v]
-}
-
-export function entryCaption(prompt, double) {
-  return {
-    prompt,
-    double,
-    title: subjects[prompt],
-    line: guestbookDares[prompt],
-    dare: 'Teraz Twoja kolej, fuksie!',
-  }
 }
 
 // Keep native paths at full precision. Only sample a copy for publication.
@@ -76,7 +49,7 @@ export function compactInk(strokes) {
 
 export function validDrawing(entry) {
   const { ink, prompt, side, day } = entry || {}
-  if (!Number.isInteger(prompt) || !guestbookDares[prompt] || (side !== 0 && side !== 1) ||
+  if (!Number.isInteger(prompt) || prompt < 0 || prompt > 4 || (side !== 0 && side !== 1) ||
       typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
       !Array.isArray(ink) || !ink.length || ink.length > maxStrokes) return false
   let count = 0

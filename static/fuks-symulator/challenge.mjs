@@ -248,7 +248,7 @@ export function challengeProgress(n) {
   const d = n.challenge
   if (!d) return ''
   if (n.challengeResult) return n.challengeResult.card.title
-  if (d.goal === 'drawing') return 'Księga gości'
+  if (d.goal === 'drawing') return 'Księga Gości'
   if (d.goal === 'photo') return 'Aparat przy fortepianie'
   if (d.goal === 'free') return seedCode(n.seed)
   if (d.goal === 'tidy') return 'Podane ' + n.served + '/' + d.required + ' · ' + (n.broken < d.best ? 'Stłuczone ' + n.broken : 'Limit stłuczeń!')
@@ -283,7 +283,7 @@ export function challengeTarget(d) {
     case 'bestChain':
       return 'Dociągnij serię do ' + count
     case 'drawing':
-      return 'Narysuj odpowiedź'
+      return 'Księga Gości'
     case 'photo':
       return 'Zrób lepsze zdjęcie'
     case 'free':

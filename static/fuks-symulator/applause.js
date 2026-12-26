@@ -60,3 +60,34 @@ export function crowd(ctx, cue, tables) {
     }
   }
 }
+
+// A short, synchronised beat on the tables. The low notes and the crowd
+// share the pause/mute cleanup with the existing applause.
+export function tableBeat(ctx, factor) {
+  if (ctx?.state !== 'running') return
+  const beats = factor >= 10 ? 6 : factor >= 5 ? 4 : 3
+  for (let i = 0; i < beats; i++) {
+    const at = ctx.currentTime + 0.06 + i * (factor >= 10 ? 0.22 : 0.31)
+    const knock = ctx.createOscillator(), gain = ctx.createGain()
+    knock.type = 'triangle'
+    knock.frequency.setValueAtTime(i % 2 ? 167 : 132, at)
+    knock.frequency.exponentialRampToValueAtTime(74, at + 0.085)
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.linearRampToValueAtTime(i % 2 ? 0.11 : 0.16, at + 0.004)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.13)
+    play(knock, gain, at, at + 0.14)
+    if (factor < 5 || i % 2) continue
+    for (const hz of [145, 149, 220]) {
+      const voice = ctx.createOscillator(), swell = ctx.createGain(), vowel = ctx.createBiquadFilter()
+      voice.type = 'sawtooth'
+      voice.frequency.setValueAtTime(hz, at)
+      voice.frequency.linearRampToValueAtTime(hz * .94, at + .26)
+      vowel.type = 'bandpass'
+      vowel.frequency.value = 530
+      swell.gain.setValueAtTime(0, at)
+      swell.gain.linearRampToValueAtTime(.055, at + .06)
+      swell.gain.exponentialRampToValueAtTime(.0001, at + .32)
+      play(voice, swell, at, at + .33, vowel)
+    }
+  }
+}

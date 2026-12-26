@@ -10,8 +10,22 @@ const words = (el, text) => {
 }
 // Fetch every picture before the first ticket or tap tag needs it.
 for (const name of iconNames) new Image().src = iconFile(name)
-// recipes.css stacks a narrow ticket by the drink named here.
 const cup = (d) => icon(d.id, 'cup ' + d.id)
+// Stroke the cut-out itself, with a second, pale edge where it floats over the room.
+const outline = (id, dark, light) => `
+  <filter id="${id}" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="${dark}" result="outer"/>
+    <feFlood flood-color="#062728"/><feComposite in2="outer" operator="in" result="pine"/>
+    <feMorphology in="SourceAlpha" operator="dilate" radius="${light}" result="inner"/>
+    <feFlood flood-color="#fff5ce"/><feComposite in2="inner" operator="in" result="cream"/>
+    <feMerge><feMergeNode in="pine"/><feMergeNode in="cream"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>`
+document.body.insertAdjacentHTML('beforeend', `<svg aria-hidden="true" style="position:absolute;width:0;height:0">
+  <defs>${outline('drink-outline', 2.45, 1.3)}${outline('card-outline', .99, .1)}</defs>
+</svg>`)
+const chevron = '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#ffd46a" stroke="#05282a" stroke-width="2.3" d="M1 6 12 9 23 6 12 20z"/></svg>'
+const check = '<svg aria-hidden="true" viewBox="0 0 16 16"><path stroke-width="2.5" d="M3 8l3.5 3.5L13 4"/></svg>'
+const star = '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1L15.3 8.3 23 9.1 17.4 14.6 18.9 22.3 12 18.4 5.1 22.3 6.6 14.6 1 9.1 8.7 8.3Z"/></svg>'
 // Where a guest's portrait sits on the shared sheet of faces.
 export const faceAt = (g) => (g.model % 5) * 25 + '% ' + (Math.floor(g.model / 5) * 100) / 3 + '%'
 function portrait(g) {
@@ -33,15 +47,24 @@ $('tags').append(runner)
 // out the page again for each label. Refresh them together on resize.
 let width = innerWidth, height = innerHeight
 // Keep projected bubbles below the HUD even as long recipes wrap on phones.
-let ticketBottom = 0
-const row = $('tickets')
-new ResizeObserver(() => {
-  ticketBottom = row.getBoundingClientRect().bottom
-  document.documentElement.style.setProperty('--ticket-bottom', Math.ceil(ticketBottom) + 'px')
-}).observe(row)
-const safeTop = () => Math.max(ticketBottom + 6, height <= 500 ? 70 : 102)
-// A pill stands on its point over a guest: a drink of 2em in 0.2em of padding and a 2px border (icons.css).
-const pillHeight = () => 2.4 * clamp(width * 0.0152, 18, 30) + 4
+let rail = { left: 0, right: 0, top: 0, bottom: 0 }
+const strip = $('tickets')
+const measureStrip = new ResizeObserver(() => {
+  rail = strip.getBoundingClientRect()
+  document.documentElement.style.setProperty('--ticket-bottom', Math.ceil(rail.bottom) + 'px')
+})
+measureStrip.observe(strip)
+measureStrip.observe(document.documentElement)
+const safeTop = () => Math.max(rail.bottom + 6, height <= 500 ? 70 : 102)
+// At the sides of the strip there is still room above the guests. Allow
+// for the outline and, on the selected guest, the chevron (tiles.css).
+function markerFits(point, selected, approaching) {
+  const size = clamp(width * 0.023, 27, 44)
+  const x = point.x * width / 100
+  const half = size * (approaching ? 1 : .5) + 4
+  const top = x + half < rail.left || x - half > rail.right ? rail.top : rail.bottom + 6
+  return point.y * height / 100 >= top + size * (selected ? 1.7 : 1.33) + 3
+}
 const nap = document.createElement('span')
 nap.className = 'state sleepy nap'
 nap.innerHTML = '<b>Zzz</b>'
@@ -179,7 +202,7 @@ function measure() {
       const picture = el.firstElementChild.getBoundingClientRect()
       const middle = (box.left + box.right) / 2
       const shown = picture.width ? picture : box
-      return box.width && [middle - Math.min(box.left, shown.left), Math.max(box.right, shown.right) - middle]
+      return box.width && [middle - Math.min(box.left, shown.left), Math.max(box.right, shown.right) - middle, box.height]
     })
   }
   const before = all.map((el) => el.classList.contains('bare'))
@@ -190,8 +213,7 @@ function measure() {
   if (!bare.every(Boolean)) return null
   return new Map(all.map((el, i) => [el, { wide: wide[i], bare: bare[i] }]))
 }
-let previousCombo = -1,
-  lastAnnouncement
+let lastAnnouncement
 const mood = $('mood'),
   moodTitle = mood.querySelector('span'),
   bar = mood.querySelector('i')
@@ -222,6 +244,7 @@ export function orders(n, room, aim) {
   }
   const hit = n.patienceLoss
   const recentlyLost = hit && n.t - hit.at < 1.65 && level < hit.before
+  mood.toggleAttribute('hidden', level >= 35 && !recentlyLost)
   mood.classList.toggle('hit', !!recentlyLost)
   if (recentlyLost) {
     const end = Math.ceil(hit.before) + '%'
@@ -240,14 +263,7 @@ export function orders(n, room, aim) {
   stock.classList.toggle('low', n.clean <= 2)
   stock.classList.toggle('alert', n.t < n.stockAlert)
   stock.classList.toggle('none', !n.clean)
-  const chain = $('chain')
-  if (n.combo !== previousCombo) {
-    chain.hidden = n.combo < 2
-    chain.innerHTML = '<small>Seria ' + n.combo + '</small> ×' + n.multiplier
-    if (n.combo > previousCombo && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      chain.animate([{ transform: 'scale(1.33) rotate(-8deg)' }, { transform: 'scale(1)' }], { duration: 270 })
-    previousCombo = n.combo
-  }
+  stock.toggleAttribute('hidden', n.p.z <= 5.85 && !(n.t < n.stockAlert))
   for (const [g, item] of tickets) {
     if (n.people[g.id] !== g || !g.order || item.order !== g.order) {
       item.badge.remove()
@@ -258,6 +274,8 @@ export function orders(n, room, aim) {
   const waiting = n.waiting
   const assigned = n.helper.job?.g
   const plan = prepPlan(n, waiting)
+  const atBar = !n.afterparty && !n.eks && n.p.z > 5.85 && n.pouring < 0
+  strip.classList.toggle('atBar', atBar)
   for (const [index, g] of waiting.entries()) {
     const o = g.order,
       d = recipes[o.requested ?? o.kind]
@@ -265,21 +283,18 @@ export function orders(n, room, aim) {
     if (!item) {
       const ticket = document.createElement('div')
       ticket.className = 'ticket'
-      ticket.innerHTML = portrait(g) + '<div>' + cup(d) + '<strong>' + d.label + '</strong><small></small></div><b></b>'
+      ticket.innerHTML = portrait(g) + '<div>' + cup(recipes[o.kind]) + '<strong>' + d.label + '</strong><small></small></div>' +
+        '<span class="orderMark" aria-hidden="true">' + check + star + '</span><b></b>'
       $('tickets').append(ticket)
       const badge = document.createElement('div')
       badge.className = 'badge'
-      badge.innerHTML = cup(d)
       if (o.porcelain) {
         const label = d.label + ' w porcelanowym kuflu +' + porcelainBonus
         ticket.title = label
         ticket.setAttribute('aria-label', label)
       }
-      if (o.soberOnly) {
-        ticket.classList.add('sober')
-        ticket.querySelector('.face').insertAdjacentHTML('beforeend', '<span class="fizz" aria-hidden="true"></span>')
-        ticket.querySelector('div').insertAdjacentHTML('beforeend', zeroSeal)
-      }
+      if (o.kind === 'zero') ticket.querySelector('div').insertAdjacentHTML('beforeend', zeroSeal)
+      ticket.classList.toggle('sober', o.soberOnly)
       $('tags').append(badge)
       ticket.classList.toggle('round', !!o.round)
       item = {
@@ -301,7 +316,7 @@ export function orders(n, room, aim) {
       item.ticket.querySelector('strong').textContent = remember ? 'To samo' : d.label
       item.badge.classList.toggle('approaching', approaching)
       const face = approaching ? '<span class="face" style="background-position:' + faceAt(g) + '"></span>' : ''
-      item.badge.innerHTML = face + (remember ? '<strong>?</strong>' : cup(d))
+      item.badge.innerHTML = face + (remember ? '<strong>?</strong>' : cup(recipes[o.kind])) + chevron
     }
     const claimed = assigned === g
     const cover = claimed && n.helper.job.helpUntil > n.t
@@ -321,6 +336,11 @@ export function orders(n, room, aim) {
       instruction = teaHint(n, step.ready, earlier.length)
     } else instruction = recipeHint(n, step) || (o.round && !o.soberOnly ? 'Runda' : '')
     words(item.steps, instruction)
+    const ready = step.ready && !claimed && !remember
+    item.ticket.classList.toggle('ready', ready)
+    item.ticket.classList.toggle('bonus', !!o.head && !claimed && (!ready || n.hands[step.hand]?.head !== o.head))
+    item.ticket.classList.toggle('cue', claimed || remember || !!o.porcelain || !!o.round ||
+      (o.kind === 'tea' && !step.ready && (n.kettle.phase !== 'idle' || !!n.secondKettle)))
     item.ticket.classList.toggle('needs-juice', !remember && !!d.base && !step.ready && step.hand >= 0)
     item.ticket.classList.toggle('wants-foam', !!o.head || !!o.porcelain)
     item.ticket.classList.toggle('porcelain', !!o.porcelain && !claimed)
@@ -328,26 +348,26 @@ export function orders(n, room, aim) {
     const selected = aim?.obj === g
     const { badge, ticket, line } = item
     ticket.classList.toggle('selected', selected)
+    badge.classList.toggle('selected', selected)
     ticket.classList.toggle('draining', !!o.draining && o.level < 2)
     ticket.classList.toggle('urgent', o.level === 2)
     line.style.transform = 'scaleX(' + clamp((o.end - n.t) / o.limit) + ')'
     const point = room.screenPoint(g)
+    ticket.classList.toggle('guided', cover || !!n.lesson || !n.served || (!point && ready && !atBar))
     // The seal lives with the bubbles, even while the guest is speaking
     // or selected. Don't float a contradictory regular beer above his head.
     badge.toggleAttribute('hidden',
       claimed || o.soberOnly ||
       !!n.eks ||
       !point ||
-      (point.y * height) / 100 < safeTop() + pillHeight() ||
+      !markerFits(point, selected, approaching) ||
       n.t < 0.5 ||
-      (selected && !approaching) ||
       (g.until > n.t && g.id === n.lastCall) ||
       !!n.charge
     )
     if (!badge.hidden) at(badge, point)
   }
   showSinger(n, room)
-  const atBar = !n.afterparty && !n.eks && n.p.z > 5.85 && n.pouring < 0
   if (!atBar) {
     for (const el of tags.values()) el.toggleAttribute('hidden', true)
     return
@@ -366,7 +386,7 @@ export function orders(n, room, aim) {
       : room.project({ x: tap.x + (syrup ? 0.18 : 0), z: 10.18 }, 1.06))
     const x = pos && (pos.x * width) / 100
     const aimed = aim?.obj === tap
-    const form = reach?.get(el) || { wide: [0, 0], bare: [0, 0] }
+    const form = reach?.get(el) || { wide: [0, 0, 0], bare: [0, 0, 0] }
     const plain = tight && !aimed
     el.toggleAttribute('hidden', !pos || pos.y > 92 || (pos.y * height) / 100 < top)
     // Away from short screens a tag without a picture had no room for it a frame ago.
@@ -380,7 +400,12 @@ export function orders(n, room, aim) {
   const stein = porcelainTap(n, plan)
   for (const [i, { x, bare }] of fitTags(row, width).entries()) {
     const { el, tap, y, aimed } = row[i]
-    at(el, { x: (x * 100) / width, y })
+    // Looking straight at the taps on a short phone can project the label
+    // into the cards. Keep that tap's touch target just below their edge.
+    const [left, right, tall] = bare ? row[i].bare : row[i].wide
+    const below = x + right > rail.left && x - left < rail.right
+    const labelY = below ? Math.max(y, (rail.bottom + 5 + tall) * 100 / height) : y
+    at(el, { x: (x * 100) / width, y: labelY })
     el.classList.toggle('bare', bare)
     el.classList.toggle('selected', aimed)
     if (n.leak?.tap === tap) {

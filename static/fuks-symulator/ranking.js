@@ -1,7 +1,7 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.6.2'
+export const version = '1.7.0'
 const season = 1
 // Public web app. Only the script has access to the private workbook.
 const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'
@@ -34,12 +34,17 @@ function top(rows) {
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 20)
 }
 
+// Mirrors the deployed sheet's score ceiling. A high-risk round can exceed it.
+function withinLimit(row) {
+  return row.score <= Math.min(100000, 7000 + 2000 * row.served)
+}
+
 // Only v1.1.0 collected named playtest scores before the public board opened.
 // The general high score also includes failed rounds and has no nickname.
 function pending(row) {
   return (row.version === '1.1.0' || (automatic && row.auto)) && row.published === false && /^[a-f0-9]{32}$/.test(row.id) &&
     Number.isSafeInteger(row.day) && Number.isSafeInteger(row.served) && row.served >= 0 &&
-    row.served <= 150 && row.score > 0 && row.score <= Math.min(100000, 7000 + 2000 * row.served)
+    row.served <= 150 && row.score > 0 && withinLimit(row)
 }
 
 function markPublished(row, name = row.name) {
@@ -242,7 +247,8 @@ export function rankings(changed) {
     } catch {
       signatureStatus(storageError)
     }
-    if (automatic) enqueue({ ...row })
+    if (!withinLimit(row)) signatureStatus('Tylko na urządzeniu · ponad limitem rankingu')
+    else if (automatic) enqueue({ ...row })
   }
 
   function saveName(name, feedback) {

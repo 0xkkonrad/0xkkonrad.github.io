@@ -97,18 +97,16 @@ export function takePhoto(roll, n, image, outside = false) {
   return shot
 }
 
-// Each subject has one sheet per evening. A later signature replaces it,
-// leaving both attempts in the same picture. Never stamp image data in links.
+// Keep the lectern pair and the separate end-of-night page as plain postcards.
 export function signPage(roll, n, entry) {
-  const { prompt, title, line, dare, double, image } = entry
-  const key = entry.final ? 'guestbook-end' : 'guestbook-' + prompt
+  const key = entry.final ? 'guestbook-end' : 'guestbook'
   let page = roll.cards.find((c) => c.key === key)
   if (!page) {
-    page = { key, category: 'Księga gości', prompt, frame: expose(roll, image) }
+    page = { key, category: 'Księga gości', title: 'Księga Gości', frame: expose(roll, entry.image) }
     roll.cards.push(page)
-  } else roll.frames[page.frame] = image
-  if (double) n.medals.add('Podwójny podpis')
-  return stampDare(n, Object.assign(page, { title, line, dare, score: n.score, clock: n.clock }))
+  } else roll.frames[page.frame] = entry.image
+  if (entry.double) n.medals.add('Podwójny podpis')
+  return Object.assign(page, { score: n.score, clock: n.clock })
 }
 
 export function recordSubjects(n, subjects) {

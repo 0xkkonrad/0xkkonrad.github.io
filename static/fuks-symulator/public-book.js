@@ -52,12 +52,13 @@ function deliver({ id, ink, prompt, side }) {
   })
 }
 
-export async function publish(page, prompt, side) {
+export async function publish(page, side) {
   const ink = compactInk(page.signed)
   if (!ink) throw new Error('size')
   if (!automatic) throw new Error('local')
   page.id ??= submissionId()
-  const record = { prompt, side, id: page.id, ink: JSON.stringify(ink) }
+  // The sheet requires a topic (0–4). New freeform entries use its signature slot.
+  const record = { prompt: 2, side, id: page.id, ink: JSON.stringify(ink) }
   try { localStorage.setItem(prefix + page.id, JSON.stringify(record)) } catch {}
   return deliver(record)
 }

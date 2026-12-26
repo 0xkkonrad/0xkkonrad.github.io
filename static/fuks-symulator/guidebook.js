@@ -5,6 +5,7 @@ import { napSeconds } from './sobriety.mjs'
 import { eksLimit, perfectSeconds } from './eks.mjs'
 import { heatSeconds, boilSeconds } from './tea.mjs'
 import { noteSeconds } from './fiducit.mjs'
+import { scoreGoal } from './rating.js'
 
 const tips = [
   [
@@ -102,8 +103,14 @@ const tips = [
   [
     'Toast',
     'Wypij przed dużym zamówieniem',
-    'Przez 20 s po toaście dostajesz podwójne punkty za podania.',
+    'Toast podwaja mnożnik na 20 s. Przy ×5 grasz o ×10.',
     'Kiedy słyszysz «A Ty, fuksie?», warto mieć wolne ręce.',
+  ],
+  [
+    'Mnożnik',
+    'Trzy kreski do wyższego mnożnika',
+    'Podanie, chwyt, idealne nalanie lub trafienie w punkt +1. Podanie z daleka, po trzech piwach lub chwyt w biegu +2. Ostatnie dwie sekundy lub cały stół +3.',
+    'Trzy premie w jednym podaniu? Jeszcze 50 pkt przed pomnożeniem.',
   ],
   [
     'Seria podań',
@@ -160,7 +167,7 @@ const tips = [
     'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
   ],
   [
-    'Księga gości',
+    'Księga Gości',
     'Ta sama ręka, dwa podpisy',
     'Wpisz się na tę samą stronę przed piwem i po nim. Oba podpisy trafią na jedną pocztówkę.',
     'Po piwie pióro chodzi na odwrót. To wina pióra.',
@@ -225,11 +232,29 @@ export function showGuide(dialog, view, ctx) {
     view === 'pause' ? resume() : back()
   }
   if (view === 'pause') {
+    const header = dialog.querySelector('header')
+    for (const id of ['audio', 'screen']) {
+      const source = document.getElementById(id)
+      if (source.hidden) continue
+      const control = button('', async () => {
+        await source.onclick()
+        sync()
+      }, header)
+      control.id = id + 'InPause'
+      function sync() {
+        control.hidden = source.hidden
+        control.innerHTML = source.innerHTML
+        const label = id === 'screen' && document.fullscreenElement ? 'Opuść pełny ekran' : source.getAttribute('aria-label')
+        control.setAttribute('aria-label', label)
+        control.title = label
+      }
+      sync()
+    }
     if (night.afterparty) {
       dialog.querySelector('h2').textContent = 'Po północy'
       article.hidden = true
     } else if (night.lesson) dialog.querySelector('h2').textContent = 'Samouczek'
-    else article.innerHTML = `<span>Godzina<b>${night.clock}</b></span><span>Podano<b>${night.served}</b></span><span>Punkty<b>${night.score}</b></span>`
+    else article.innerHTML = `<span>Godzina<b>${night.clock}</b></span><span>Podano<b>${night.served}</b></span><span>Punkty<b>${night.score}</b></span>${scoreGoal(night)}`
     button('Wznów', resume)
     button('Poradnik', () => showGuide(dialog, 'tips', ctx))
     button('Sterowanie', () => showGuide(dialog, 'controls', ctx))
