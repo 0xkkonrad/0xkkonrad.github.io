@@ -73,6 +73,14 @@ export function closingClock(n) {
 
 // Trigger every impact crossed by this frame, including on slow phones.
 export function knock(n, before, now) {
+  if (before === 0) {
+    const farewell = n.soaked ? 'Suszymy fraki!' : n.broken ? 'Za szkło płacę ja!' :
+      n.asked && n.sung === n.asked ? 'Fuksie, bis!' : 'Fuksie, siadaj z nami!'
+    signal.dataset.state = 'speech'
+    signal.firstElementChild.textContent = 'Olderman'
+    signal.lastElementChild.textContent = 'Część oficjalną zamykam. ' + farewell
+    signal.hidden = false
+  }
   for (const at of strikes) if (before < at && now >= at) n.effect('saber')
   if (before < 2.26 && now >= 2.26) {
     n.effect('applause', 4)

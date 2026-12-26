@@ -387,7 +387,7 @@ export function orders(n, room, aim) {
 // The summons and song keypad already show the call.
 export function call(n, room, summoned = false) {
   const el = $('call'),
-    g = n.people[n.lastCall]
+    g = n.outside ? n.visitors?.find(guest => guest.id === n.lastCall) : n.people[n.lastCall]
   const announcingSong = n.cantus?.answer === null && g === n.cantus.caller
   if (summoned || n.eks || announcingSong || !g || g.until <= n.t || n.phase !== 'play' || !runner.hidden || !$('serviceSignal').hidden) {
     el.hidden = true

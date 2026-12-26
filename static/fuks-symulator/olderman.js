@@ -99,7 +99,7 @@ const lessons = {
     'Pierwsza knajpa, fuksie? Widzisz tego z wąsem?',
     'Piwo czeka w kuchni ↓',
   ],
-  tap: ['Tylko powoli. Piwa też trochę nalej.', 'Puść na zielonym. Im dalej chybisz, tym dłużej poprawiasz.'],
+  tap: ['Tylko powoli. Piwa też trochę nalej.', 'Im dalej od zielonego, tym dłuższa poprawka'],
   run: ['No, teraz do wąsacza.', 'Wpadniesz na kogoś, rozlejesz piwo'],
   pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Za mocno i piwo ląduje na kamizelce'],
   served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],
@@ -108,10 +108,10 @@ const lessons = {
   camera: ['Zrób nam zdjęcie, póki jeszcze wyglądamy.', 'Aparat leży przy fortepianie'],
   berry: ['Podałem sok osobno. Do dziś wołają „Kompot”!', 'Sok do tego samego kufla'],
   dizzy: ['Fuksie, popatrz na mnie. Na tego pośrodku.', 'Kanapa w sali klubowej · Drzemka 10 s'],
-  toast: ['Po jednym nogi lżejsze. Po dwóch ręka pewniejsza.', 'Do toastu obie ręce wolne'],
+  toast: ['Za nas, fuksie!', 'Po toaście podania liczą się podwójnie przez 20 s'],
   chain: ['Dawaj następny, póki klaszczą.', 'Dwa podania w 9 sekund dają premię'],
   sweep: ['Fuksie, miotła!', 'Zamiecione szkło wraca jako kufel'],
-  foam: ['Ten to akurat ma wymagania co do piany.', '★ na mierniku to jego piana'],
+  foam: ['Piana na życzenie?', '★ Premia za pianę · 25 lub 50 pkt'],
   song: ['Słyszysz? Będą śpiewać!', 'Gość z nutką zna tytuł'],
 }
 function tip(n, aim) {

@@ -1857,6 +1857,15 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 #serviceSignal small:empty { display: none; }
+#serviceSignal[data-state=speech] {
+  top: auto;
+  bottom: max(7%, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: 92vw;
+  white-space: normal;
+  text-wrap: balance;
+}
+#serviceSignal[data-state=speech] strong { font-size: clamp(17px, 3.2vmin, 32px); }
 .clock time.urgent { color: #ff796e; font-size: 1.8em; }
 #countIn {
   position: absolute;

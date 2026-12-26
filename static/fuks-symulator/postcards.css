@@ -520,3 +520,34 @@
   .finalLinks button { min-height: 36px }
   #breakdown article { margin: .6em 0 }
 }
+
+/* Keep the signature and the replay controls together on a short screen. */
+@media (orientation: landscape) {
+  .finalSpread:has(#signature) {
+    font-size: min(1.81vw, 2.77dvh, 36px);
+    padding-block: .7em;
+  }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  .finalSpread:has(#signature) {
+    font-size: min(1.94vw, 3.25dvh);
+    padding-block: .4em;
+  }
+  .finalScore:has(#signature) .lastCall { display: none }
+  .finalScore:has(#signature) dl div {
+    flex-direction: row;
+    align-items: center;
+    gap: .35em;
+  }
+  .finalScore:has(#signature) dd { font-size: 1.15em }
+  .finalScore #signature { margin: .4em 0; padding-block: 0 .45em }
+  .finalScore #signature #signScore label,
+  .finalScore #signature #addScore { min-height: 36px }
+}
+@media (orientation: portrait) and (max-height: 735px) {
+  .finalSpread:has(#signature) #openPrints {
+    flex-direction: row;
+    width: auto;
+  }
+  .finalSpread:has(#signature) .cover { width: 10dvh }
+}

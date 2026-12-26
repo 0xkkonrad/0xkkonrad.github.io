@@ -559,14 +559,14 @@ export function createScene(canvas) {
     if (!aim) return null
     const { obj, type } = aim
     const height =
-      type === 'person' || type === 'snow' || type === 'toast' || type === 'singer'
+      type === 'person' || type === 'snow' || type === 'toast' || type === 'singer' || type === 'chat'
         ? 1.87 + (obj.stand ? 0.31 : 0)
         : type === 'helper'
           ? 1.39
           : type === 'loose'
             ? obj.y + 0.17
             : obj.y
-    return project(obj, height)
+    return project(obj, height + (lastState?.outside ? ground(obj.z) : 0))
   }
   const projected = new V()
   function project(g, y, offscreen = false) {
@@ -576,6 +576,7 @@ export function createScene(canvas) {
     return { x: (1 + v.x) * 50, y: (1 - v.y) * 50 }
   }
   function screenPoint(g) {
+    if (lastState?.outside) return project(g, ground(g.z) + 2.524)
     if (!players[g.id]?.body.visible) return null
     return project(g, 2.218 + (g.stand ? 0.306 : 0))
   }

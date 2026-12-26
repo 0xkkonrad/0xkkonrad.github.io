@@ -39,7 +39,7 @@ import { kettleAction } from './tea.mjs'
 import { householdVerb } from './household.mjs'
 import { clockLeft, duration } from './evening.mjs'
 import { updateRating } from './rating.js'
-import { openParty, stepParty } from './afterparty.mjs'
+import { gardenChat, greet, openParty, stepParty } from './afterparty.mjs'
 import { closingClock, countIn, knock, lineUp, resetCeremony, strikeSound } from './ceremony.js'
 import { winterSeason } from './winter-season.mjs'
 const $ = (id) => document.getElementById(id)
@@ -710,6 +710,7 @@ function walkFoyer(dt) {
 function useGarden() {
   const obj = garden.aim?.obj
   if (obj === door) goInside()
+  else if (garden.aim?.type === 'chat') greet(garden, obj)
   else if (obj === garden.fox) {
     visitFox(garden, night)
     album.observe(night)
@@ -755,6 +756,17 @@ function walkGarden(dt) {
   speech.hidden = !garden.speech
   if (garden.speech) textIfChanged('foxSpeech', garden.speech)
   room.frame(dt, garden)
+  if (garden.afterparty) {
+    if (!garden.aim || goal?.roaming) garden.aim = gardenChat(garden, goal) || garden.aim
+    const point = garden.aim?.type === 'chat' && room.aimPoint(garden.aim)
+    const marker = $('aim')
+    marker.hidden = !point || garden.aim.obj.until > garden.t
+    if (!marker.hidden) {
+      marker.style.left = point.x + '%'
+      marker.style.top = clamp(point.y, 5, 96) + '%'
+    }
+    call(garden, room, !!garden.speech)
+  }
   if (garden.arrival) {
     const call = $('arrivalCall')
     const pos = garden.t > 0.45 && garden.t < 3.8 && garden.aim?.obj !== door && room.project(door, 3.36)
@@ -791,6 +803,13 @@ function gardenTap(point) {
   if (touch() && outside(point.x, point.y, $('stickHome').getBoundingClientRect()) < 12) return
   if (canThrow(garden)) return throwAt(point)
   const near = pos => pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52
+  if (garden.visitors) {
+    for (const g of garden.visitors) {
+      if (!visibleFixture(garden.p, g) || !near(room.project(g, ground(g.z) + 1.6))) continue
+      garden.goal = gardenRoute(garden.p, g)
+      return
+    }
+  }
   for (const obj of [...fixtures, garden.fox]) {
     if (!visibleFixture(garden.p, obj)) continue
     // The door is above and behind the landing where the walk actually ends.
@@ -867,7 +886,8 @@ function finish() {
   show(night.phase)
   const roll = album.finish(night, previous)
   renderEnding(ending, night, previous, roll, { play, menu, gallery, roam })
-  board.offer(night, ending.querySelector('.bestScore'))
+  board.offer(night, ending.querySelector('.resultScore'))
+  ending.scrollTop = 0
 }
 
 // Free roam has its own simulation. No service timers, pending rituals or score
@@ -913,6 +933,7 @@ function hint(aim) {
   }
   if (householdVerb(n, aim?.type)) return touch() ? '' : use + householdVerb(n, aim.type)
   if (aim?.type === 'snow') return use + 'Rzuć'
+  if (aim?.type === 'chat') return use + actionFor(n, aim).verb
   if (aim?.type === 'toast') return hold + 'Toast'
   if (aim?.type === 'guestbook') return use + 'Wpisz się do księgi'
   if (aim?.type === 'camera') return use + 'Weź aparat'
@@ -1153,14 +1174,15 @@ function hud(aim = night.aim) {
   const point = room.aimPoint(aim)
   const marker = $('aim')
   const summoned = !!(opening || eventCard)
-  marker.hidden = !point || n.drinking || n.pouring >= 0 || n.phase !== 'play' || !!n.recovery || summoned
+  marker.hidden = !point || n.drinking || n.pouring >= 0 || n.phase !== 'play' || !!n.recovery || summoned ||
+    (aim.type === 'chat' && aim.obj.until > n.t)
   if (!marker.hidden) {
     marker.style.left = point.x + '%'
     marker.style.top = clamp(point.y, 5, 96) + '%'
   }
   // A guest with an order, a guest calling for a song and every fixture can be clicked from anywhere.
   const h = n.hover
-  const clickable = h && (aim?.obj === h || h.order || h === n.singer?.g || !n.people.includes(h))
+  const clickable = h && (aim?.obj === h || h.order || h.roaming?.party || h === n.singer?.g || !n.people.includes(h))
   const cursorStyle = canThrow(n) ? 'crosshair' : n.charge ? 'grabbing' : aim?.type === 'person' || clickable ? 'pointer' : 'default'
   if (canvas.style.cursor !== cursorStyle) canvas.style.cursor = cursorStyle
   const going = trip?.phase === 'go' ? trip : null
@@ -1697,6 +1719,7 @@ canvas.onpointerdown = (e) => {
   if (canThrow(night)) {
     const finger = track(e)
     if (steeringSide(e) && !joystick) openStick(finger)
+    else finger.pan = finger.touch
     finger.snow = outside(finger.x, finger.y, $('stickHome').getBoundingClientRect()) >= 12 || !finger.touch
     return
   }
@@ -1711,7 +1734,14 @@ canvas.onpointerdown = (e) => {
     return
   }
   if (e.pointerType === 'mouse') cursor = point
-  pointAt(track(e), room.pick(night, point))
+  const finger = track(e)
+  const picked = room.pick(night, point)
+  if (!finger.touch || night.cantus?.open) return pointAt(finger, picked)
+  // Even a swipe starting on a guest can turn the camera. Wait for a tap
+  // or a deliberate hold before committing to a target under this thumb.
+  finger.pan = true
+  finger.picked = picked
+  finger.floor = !picked
 }
 function drawStick() {
   stickRing.hidden = !joystick
@@ -1738,11 +1768,16 @@ canvas.onpointermove = (e) => {
     dismiss()
   }
   if (!active()) return
+  if (finger?.pan && !isTap(0, finger.travel, true)) {
+    fingers.delete(finger.id)
+    if (!orbit) orbit = finger
+  }
   if (e.pointerId === orbit?.id) {
     const dx = e.clientX - orbit.x,
       dy = e.clientY - orbit.y
     if (!orbit.moved && Math.abs(dx) + Math.abs(dy) < 5) return
     orbit.moved = true
+    recentre = false
     const p = (garden || night).p
     p.orbit = angle(p.orbit - 0.006 * dx)
     if (!garden) p.elevation = clamp(p.elevation + dy * 0.004, -0.21, 0.32)
@@ -1809,6 +1844,7 @@ function endPointer(e) {
   fingers.delete(e.pointerId)
   const quick =
     !!finger && e.type === 'pointerup' && active() && isTap(performance.now() - finger.at, finger.travel, finger.touch)
+  if (quick && finger.pan && finger.picked) pointAt(finger, finger.picked)
   if (e.pointerId === joystick?.id) {
     const still = quick && !joystick.pushed && !finger.used
     joystick = null
@@ -1832,6 +1868,10 @@ function endPointer(e) {
 // the finger that sent the fuks there has clearly stayed down.
 function heldPointers(now) {
   for (const finger of fingers.values()) {
+    if (finger.pan && finger.picked && now - finger.at >= 250) {
+      finger.pan = false
+      pointAt(finger, finger.picked)
+    }
     if (!finger.floor || finger.touch || finger.asked || now - finger.at < 250) continue
     finger.asked = true
     if (!actionFor(night, night.aim)?.hold) continue
@@ -1991,9 +2031,12 @@ function frame(now) {
     else {
       if (action !== null && !night.charge && !night.recovery && night.pouring < 0) action = null
       heldPointers(now)
+      // Both a hold and arrival at the tripod can open the viewfinder here.
+      // Don't paint the regular room over its first frame.
+      if (garden || camera.active) return
       if ((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus) pace = 0.52
       advance(dt * pace)
-      if (garden) return
+      if (garden || camera.active) return
     }
     if (night.lesson?.start <= night.t) {
       play()

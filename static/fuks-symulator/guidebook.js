@@ -1,158 +1,174 @@
 import { porcelainBonus } from './service.mjs'
 import { portrait, replayMentor } from './olderman.js'
 import { callPenalty, pageSeconds, verseSeconds } from './pagina.mjs'
-import { napSeconds, soberSeconds } from './sobriety.mjs'
-import { coughLimit, eksLimit, perfectSeconds } from './eks.mjs'
+import { napSeconds } from './sobriety.mjs'
+import { eksLimit, perfectSeconds } from './eks.mjs'
+import { heatSeconds, boilSeconds } from './tea.mjs'
+import { noteSeconds } from './fiducit.mjs'
 
-// A page gets one piece of advice. Only show the portrait when the
-// olderman has something to add to the instructions.
 const tips = [
   [
     'Pierwszy kufel',
-    'Szukaj wąsacza',
-    'Strzałka prowadzi do gościa. Puść na zielonym. Za środek jest premia. Po pudle poprawka zajmie od 1,5 do 3,5 s.',
-    'Kiedyś podałem trzy piwa temu samemu. Nie protestował.',
+    'Najpierw wypatrz kuchnię',
+    'Masz pięć minut od chwili, gdy podejdziesz do wąsacza.',
+    'Wąsacz? Jak zwykle jasne.',
   ],
   [
     'Dwa kufle',
     'Dwa pełne w lewej ręce',
-    'W prawej zmieszczą się cztery puste. Fuks sam wybiera właściwe piwo dla gościa.',
-    'Nie musisz obiegać stołu. Puść kufel po blacie.',
+    'Bierz oba naraz. Przy stole fuks sam dobierze piwo do gościa.',
+    'W prawej zmieszczą się jeszcze cztery puste.',
   ],
   [
-    'Ogród',
-    'Zielony dywanik przy kuchni',
-    'W ogrodzie zegar i zamówienia stoją. Obejdź dom. Za nim znajdziesz fontanny i altanę. Na ławce pod lipą odpocznij 4 s, żeby wytrzeźwieć o jeden kufel.',
-    'Widziałem, jak wiewiórka wrzuciła grosz do fontanny. Potem już nikt mi nie wierzył.',
-  ],
-  [
-    'Dom',
-    'Okno, kredens i lustro',
-    'Przy uchylonym oknie szybciej trzeźwiejesz. W kredensie na lewo od soku czekają dwa zapasowe kufle. Lustro w sali klubowej pokaże plamy na fraku.',
-  ],
-  [
-    'Aparat',
-    'Przy fortepianie i w ogrodzie',
-    'W sali odłóż kufle i weź aparat przy fortepianie. Drugi stoi przy prawej ścieżce w ogrodzie. Skieruj go na flagę nad oknami Domu Weleckiego.',
-    'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
-  ],
-  [
-    'Pocztówki',
-    'Pierwszy kufel w kadrze',
-    'Gra sama fotografuje najlepsze chwile. Pierwsze podanie zobaczysz z wysokości stołu, kolejne z góry albo z bliska. W albumie możesz podmienić zdjęcie na własne.',
-  ],
-  [
-    'Cierpliwość',
-    'Kto czeka najdłużej?',
-    '<i class="waitBar"></i> Gość się niecierpliwi.\n<i class="waitBar late"></i> Ostatni dzwonek!\nZa spóźnienie sala traci 42 punkty cierpliwości, a Ty do 90 pkt.',
-    'Jak już stukają w stół, zostaw zmywanie.',
+    'Podanie',
+    'Skrótem po blacie',
+    'Zamiast obiegać stół, poślij kufel po blacie. Za dalekie podanie +50 pkt.',
+    'Po dwóch piwach poślesz go jeszcze dalej.',
   ],
   [
     'Zryw',
-    'Wolna droga?',
-    'Zryw nie kosztuje ani kropli, dopóki w nic nie wpadniesz. Pierwszy oblany gość to ostrzeżenie. Za kolejnego czeka Cię eks.',
-    'Kamizelka wyschła w godzinę. Historię tej kamizelki znam już na pamięć.',
+    'Rozpędź się na prostej',
+    'Nawet z pełnym kuflem nie uronisz kropli, dopóki w nic nie wpadniesz.',
+    'Przed zakrętem zwolnij. Zwłaszcza po trzecim.',
   ],
   [
-    'Cieknący kran',
-    'Sześć sekund do kałuży',
-    'Kufel jest gotowy. Zakręć kran od razu albo wróć po podaniu. Kałużę możesz wytrzeć lub obejść drugą stroną.',
-  ],
-  [
-    'Kufle',
-    'Pomyłka przy kranie?',
-    'Dolej do niepełnego kufla przy tym samym kranie. Przy zlewie wylejesz zbędne napoje. Te na zamówienie zostaną w ręce.',
-    `Filister przyjmie też zwykłe szkło. Za porcelanowy kufel z oznaczonego kranu dorzuci ${porcelainBonus} punktów.`,
-  ],
-  [
-    'Receptury',
-    'Malinowe i pół na pół',
-    'Malinowe = jasne lub ciemne + sok z różowego kranu.\nPół na pół = jasne do pierwszego zielonego pola + ciemne.',
-    'Raz przyniosłem sok osobno. Do dziś wołają za mną «Kompot»!',
-  ],
-  [
-    'Przy barze',
-    'Herbata',
-    'Postaw czajnik i obsłuż inny stół. Po gwizdku masz 9 sekund, żeby zdjąć go z ognia. Zajęte ręce? Wyłącz palnik i odbierz herbatę później. Niesiesz ją osobno.',
-  ],
-  [
-    'Łapanie',
-    'Stań od strony kuchni',
-    'W błękitnym kole złapiesz pusty kufel. Rozbity wraca do obiegu po zamieceniu szkła.',
-  ],
-  [
-    'Zmywanie',
-    'Osiem kufli na całą salę',
-    'Każda błękitna kreska to pusty kufel w ręce. Zlew mieści cztery naraz. Możesz je też oddać drugiemu fuksowi.',
-  ],
-  [
-    'Duet',
-    'Po jednym na głowę',
-    'Nalej dwa zamówione napoje. Portret fuksa pokaże, który chce zanieść. Wybierz „Przekaż”. Dwa podania w odstępie do 5 s dają +150 pkt.',
-    'Wołają go na eks? Przejmij kufel i zanieś go za +100 pkt. Gdy chwieje mu się taca, zdejmij z niej jeden pusty kufel.',
+    'Cierpliwość',
+    'Stukają? Zostaw zmywanie',
+    'Podanie w ostatnich dwóch sekundach daje 150 pkt premii. Spóźnienie przerywa serię.',
   ],
   [
     'Bąbelki',
     'Tylko 0,0%',
-    'Bąbelki nad deklem? Podaj zerówkę, nawet jeśli prosi o zwykłe piwo. Po alkoholu stłucze kufel i zaśnie.',
-    'Zaufaj oczom, fuksie. Jemu już się język plącze.',
-  ],
-  [
-    'Pagina',
-    'Która to strona?',
-    `♪ Podejdź po tytuł, zanim sala straci ${callPenalty} punktów cierpliwości. Śpiewnik jest w sali klubowej albo u filistra.\nNumer strony · ${pageSeconds} s\nKolejny wers · ${verseSeconds} s`,
-    'Z pamięci za podwójne punkty. Po pieśni zawołaj „Fiducit!” z drugim fuksem. Przytrzymaj i prowadź głos w górę lub w dół.',
-  ],
-  [
-    'Toast',
-    'Po jednym czy po dwóch?',
-    'Stuknij 🍻 Toast. Fuks podejdzie do gościa i wypije kufel. Przez 20 sekund zarabiasz podwójne punkty. Ruch przerywa podejście.',
-    'Po trzecim trudniej wyhamować. Po czwartym trudniej trafić do kuchni.',
-  ],
-  [
-    'Eks',
-    'Pod ścianę!',
-    `<span class="chances" role="img" aria-label="${coughLimit} szanse">${'♥'.repeat(coughLimit)}</span> Do dna w ${eksLimit} s.\nPijesz na zielonym. Każde zakrztuszenie kosztuje serce. Skończą się serca albo czas? Drugi kufel!`,
-    `Do dna w ${perfectSeconds} s bez kaszlu, a sala odzyska 10 punktów cierpliwości.`,
-  ],
-  [
-    'Trzeźwienie',
-    'Czas na drzemkę?',
-    `O jeden kufel mniej po drzemce (${napSeconds} s, raz na noc), trzech udanych pieśniach z rzędu lub ${soberSeconds} s obsługi. Woda przy zlewie pomaga na 21 s.`,
-    'Po piątym kuflu już tylko sufit.',
-  ],
-  [
-    'Piana',
-    'Traf w gwiazdkę',
-    '★ Piana na życzenie +25 pkt\n★ Z idealnym podaniem +50 pkt\nBez gwiazdki też możesz podać piwo.',
-    'Bez piany? Puść wcześniej. Z pianą? Poczekaj chwilę.',
-  ],
-  [
-    'Seria podań',
-    '9 sekund na kolejny kufel',
-    'Po dwóch piwach masz 13 s.\nDrugie podanie +75 pkt\nTrzecie +150 pkt\nKażde kolejne +300 pkt',
+    'Gościowi z bąbelkami nad deklem podaj zerówkę, choćby zamówił ciemne.',
+    'Po zwykłym stłucze kufel i zaśnie.',
   ],
   [
     'To samo',
-    'Pamiętasz, co pił?',
-    'Gość ze znakiem zapytania chce to samo. Z pamięci +100 pkt. W razie wątpliwości podejdź bez piwa i zapytaj.',
-    'Ja ich poznaję po wąsach.',
+    'Znak zapytania? Powtórka',
+    'Za podanie z pamięci przed pierwszym ponagleniem +100 pkt.',
+    'Nie pamiętasz? Podejdź z pustymi rękami i zapytaj.',
+  ],
+  [
+    'Duet',
+    'Dalszy stół zostaw koledze',
+    'Podzielcie się kuflami. Jeśli podacie oba w odstępie do 5 s, dostaniecie 150 pkt premii.',
+    'Wołają go na eks? Dokończ jego kurs za 100 pkt.',
+  ],
+  [
+    'Łapanie',
+    'Łap w biegu',
+    'Wypatruj błękitnego koła od strony kuchni. Złapany kufel to 75 pkt, w pełnym biegu 125.',
+  ],
+  [
+    'Zmywanie',
+    'Puste zbieraj po drodze',
+    'Stań między kuflami. Jednym zamachem zbierzesz do czterech i tyle samo umyjesz.',
+    'W kredensie na lewo od soku schowałem dwa zapasowe.',
+  ],
+  [
+    'Pomyłki',
+    'Szkoda dobrego piwa',
+    'W zlewie wylejesz tylko zbędne piwo. Zamówione zostanie w ręce.',
+  ],
+  [
+    'Cieknący kran',
+    'Najpierw kran, potem ścierka',
+    'Masz 6 s, zanim pojawi się kałuża. Kran zakręcisz nawet z dwoma pełnymi kuflami.',
+    'Dopóki cieknie, możesz wycierać do rana.',
+  ],
+  [
+    'Porcelana',
+    'Filister przyjmie też szkło',
+    `Przy oznaczonym kranie dostaniesz biały kufel. Podaj w nim piwo za dodatkowe ${porcelainBonus} pkt.`,
+  ],
+  [
+    'Receptury',
+    'Najpierw piwo, potem sok',
+    'Malinowe · jasne lub ciemne + sok z różowego kranu.\nPół na pół · jasne do pierwszego zielonego pola + ciemne.',
+    'Raz podałem sok osobno. Do dziś wołają za mną «Kompot»!',
+  ],
+  [
+    'Piana',
+    'Gwiazdka jest dla chętnych',
+    'Bez piany celuj wcześniej, z pianą później. Za gwiazdkę +25 pkt, z idealnym podaniem +50.',
+    'Piana nie wyszła? Podawaj śmiało.',
+  ],
+  [
+    'Herbata',
+    'Wstaw wodę przed kursem',
+    `Woda grzeje się ${heatSeconds} s. Po gwizdku masz ${boilSeconds} s, zanim wykipi.`,
+    'Niesiesz piwo? Zgaś palnik. Po herbatę wróć z wolnymi rękami.',
+  ],
+  [
+    'Toast',
+    'Wypij przed dużym zamówieniem',
+    'Przez 20 s po toaście dostajesz podwójne punkty za podania.',
+    'Kiedy słyszysz «A Ty, fuksie?», warto mieć wolne ręce.',
+  ],
+  [
+    'Seria podań',
+    'Jak utrzymać serię?',
+    'Po dwóch piwach masz 13 s na kolejne podanie zamiast zwykłych 9 s.',
+    'Od czwartego podania każdy kufel w serii to dodatkowe 300 pkt.',
   ],
   [
     'Brawa',
-    'Dwa razy w punkt',
-    'Traf w środek przy nalewaniu i podaniu każdego kufla z rzędu.\n2 kufle → klaszcze stół\n4 kufle → dwa stoły\n8 kufli → cała sala',
+    'W punkt przy kranie i przy stole',
+    'Po dwóch takich kuflach z rzędu klaszcze stół. Po ośmiu cała sala.',
+    'Kolega może roznosić piwo. Twojej serii nie zepsuje.',
+  ],
+  [
+    'Pagina',
+    'Podejdź po tytuł',
+    `Gość z nutką czeka. Jeśli zrezygnuje, sala straci ${callPenalty} punktów cierpliwości.\nNumer strony · ${pageSeconds} s + czas dojścia\nKolejny wers · ${verseSeconds} s`,
+    'Śpiewnik jest w sali klubowej albo u filistra. Z pamięci płacę podwójnie.',
+  ],
+  [
+    'Fiducit!',
+    'Złap głos drugiego fuksa',
+    `Śpiewajcie razem przez 3 z ${noteSeconds} sekund za 100 pkt. Przerwy się nie liczą.`,
+    'Im dłużej śpiewa, tym bardziej go nosi.',
+  ],
+  [
+    'Eks',
+    'Celuj w środek zielonego pola',
+    `Tam pijesz najszybciej. Na cały kufel masz ${eksLimit} s.`,
+    `Do dna w ${perfectSeconds} s bez kaszlu? Sala odzyska 10 punktów cierpliwości.`,
+  ],
+  [
+    'Trzeźwienie',
+    'Po trzecim poproś o wodę',
+    'Drugi fuks raz na wieczór poczęstuje cię wodą. Jeden kufel mniej.',
+    `Drzemka na kanapie też pomaga. Wystarczy ${napSeconds} s.`,
+  ],
+  [
+    'Ogród',
+    'Zielony dywanik przy kuchni',
+    'Za tymi drzwiami czas stoi. Nawet zamówienia poczekają.',
+    'Cztery sekundy na ławce pod lipą i masz o kufel mniej.',
+  ],
+  [
+    'Lis',
+    'Za domem wypatruj rudej kity',
+    'Lis po paru sekundach gonitwy zwalnia. Łatwiej go złapać, gdy ścinasz zakręty.',
+    'Za oddanie kity też jest odznaka.',
+  ],
+  [
+    'Aparat',
+    'Trzech śpiących filistrów',
+    'Aparat leży przy fortepianie. Za zdjęcia trzech różnych śpiochów zdobędziesz odznakę „Fotoreporter”.',
+    'Zrób nam zdjęcie, póki jeszcze wyglądamy.',
   ],
   [
     'Księga gości',
-    'Podpisz się dwa razy',
-    'Pióro znajdziesz przy regale w sali klubowej. Podpisz się na trzeźwo i po piwie. Oba podpisy trafią na jedną pocztówkę.',
-    'Za moich czasów dało się to przeczytać.',
+    'Ta sama ręka, dwa podpisy',
+    'Wpisz się na tę samą stronę przed piwem i po nim. Oba podpisy trafią na jedną pocztówkę.',
+    'Po piwie pióro chodzi na odwrót. To wina pióra.',
   ],
   [
     'Wyzwania',
     'Rzuć wyzwanie',
-    'Każda pocztówka może być wyzwaniem. Wyślij link z wynikiem do pobicia albo sam kod wieczoru.',
+    'Z pocztówką wyślesz wynik do pobicia. Sam kod wystarczy, żeby rozegrać ten sam wieczór.',
   ],
 ]
 
@@ -162,6 +178,7 @@ function controls(touch, leftHanded) {
         [leftHanded ? 'Prawy kciuk' : 'Lewy kciuk', 'Ruch'],
         ['Zryw', 'Przytrzymaj, żeby powtarzać zryw'],
         ['Stuknij cel', 'Gość, kran lub podłoga po ' + (leftHanded ? 'lewej' : 'prawej')],
+        [leftHanded ? 'Przesuń po lewej' : 'Przesuń po prawej', 'Obrót widoku'],
         ['Przycisk akcji', 'Weź, nalej lub podaj'],
         ['Trzymaj i puść', 'Nalewanie i podanie'],
         ['Eks', 'Trzymaj ↑ Puść ↓'],
@@ -253,10 +270,10 @@ export function showGuide(dialog, view, ctx) {
     addEventListener('resize', reveal)
     function open(i) {
       current = (i + tips.length) % tips.length
-      const [, title, how, tip] = tips[current]
+      const [, title, tip, aside] = tips[current]
       const section = article.querySelector('section')
       section.innerHTML =
-        `<h3>${title}</h3><p>${how}</p>` + (tip ? `<div class="advice">${portrait}<span>„${tip}”</span></div>` : '')
+        `<h3>${title}</h3><p>${tip}</p>` + (aside ? `<div class="advice">${portrait}<span>„${aside}”</span></div>` : '')
       section.scrollTop = 0
       for (const [j, el] of [...topics.children].entries()) el.setAttribute('aria-current', String(j === current))
       topics.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })

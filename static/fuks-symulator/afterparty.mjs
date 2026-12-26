@@ -1,5 +1,6 @@
-import { angle, collide, guests } from './map.mjs'
+import { angle, bearing, chatReach, collide, distance, guests } from './map.mjs'
 import { gardenBounds } from './garden.mjs'
+import { pulse } from './motion.mjs'
 
 // A few guests have gone out for air by the time the scorecard closes.
 // They take their own portraits and regalia with them.
@@ -53,12 +54,81 @@ function visitors() {
     const path = i < 3 ? front : rear
     const at = [0, 3, 6, 0, 2][i]
     const [x, z] = path[at]
-    const g = { ...guests[id], x, z, id, present: true, toastAt: -Infinity, wetAt: -Infinity }
+    const g = { ...guests[id], x, z, id, reach: chatReach, present: true, toastAt: -Infinity, wetAt: -Infinity }
     join(g, path, 0.3 * i)
     g.roaming.loop = 0
     g.roaming.next = (at + 1) % path.length
     return g
   })
+}
+
+// Keep a guest's reply with his seat, wherever he walks after midnight.
+const greetings = [
+  'Fuksie, dziś to ja ci naleję.',
+  'Za moich czasów kufle były cięższe.',
+  'Poznajesz mnie bez kufla?',
+  'Ktoś widział mój drugi but?',
+  'Lis też się wpisał. Łapą.',
+  'Plama? To taki wzór.',
+  'Wyszedłem na chwilę. Który dziś mamy?',
+  'Mój bas jeszcze siedzi przy stole.',
+  'To był ostatni. Teraz już naprawdę.',
+  'Ciii… wiewiórka śpi mi w deklu.',
+  'Mam czkawkę w rytmie walca.',
+  'Ja tylko sprawdzałem, czy stół równy.',
+  'Nikt nie widział. Poza fotografem.',
+  'Do fontanny wrzuca się grosz, nie kufel!',
+  'Kto dopisał tę zwrotkę o mnie?',
+  'Śpiewnik otwarty. Oczy mniej.',
+  'Rybki też proszą o dokładkę.',
+  'Klawisz się klei. Zgadnij, od czego.',
+]
+const replies = {
+  bow: ['Kłaniam się niżej!', 'Do następnej knajpy!', 'Chapeau bas, fuksie!'],
+  sing: ['Fa, la, la… Wyżej, fuksie!', 'Ty basem, ja jak umiem!', 'Fiduuucit!'],
+}
+
+function gesture(g) {
+  const turn = g.chatCount || 0
+  if (turn % 3 === 0) return 'wave'
+  return (g.id + turn) % 2 ? 'bow' : 'sing'
+}
+
+const verbs = { wave: 'Zagadaj', bow: 'Ukłon', sing: 'Zaśpiewaj' }
+export const chatVerb = g => verbs[gesture(g)]
+
+export function gardenChat(walk, goal = walk.goal) {
+  if (!walk.visitors || walk.speech || walk.recovery || walk.snowball) return
+  let best
+  for (const obj of walk.visitors) {
+    const gap = distance(walk.p, obj)
+    if (gap > chatReach) continue
+    if (obj === goal) return { type: 'chat', obj }
+    const rank = gap - .43 * Math.cos(bearing(walk.p, obj))
+    if (!best || rank < best.rank) best = { type: 'chat', obj, rank }
+  }
+  return best
+}
+
+export function greet(state, g) {
+  if (!state.afterparty || !g?.roaming?.party || !g.present || state.snowball || state.recovery ||
+      state.speech || distance(state.p, g) > chatReach) return
+  const kind = gesture(g)
+  const turn = g.chatCount || 0
+  g.chatCount = turn + 1
+  g.reply = kind
+  state.greetedAt = g.chatAt = state.t
+  g.words = kind === 'wave' ? greetings[g.id] : replies[kind][(g.id + Math.floor(turn / 3)) % replies[kind].length]
+  g.until = state.t + 2.8
+  state.lastCall = g.id
+  const yaw = Math.atan2(g.x - state.p.x, state.p.z - g.z)
+  if (state.outside) state.p.yaw = yaw
+  else state.p.goal = yaw
+  if (kind === 'sing') {
+    for (const other of state.outside ? state.visitors : state.people)
+      if (other.present && distance(g, other) < 3.2) other.chorusUntil = state.t + 2.3
+    state.effect?.('flourish', 4)
+  } else state.effect?.(kind === 'bow' ? 'applause' : 'chuckle', .65)
 }
 
 // Give the fuks right of way. A slight sidestep lets two walkers meet
@@ -74,6 +144,11 @@ function yieldTo(g, other, radius) {
 
 export function stepParty(state, dt) {
   if (!state.afterparty || !(dt > 0)) return
+  if (state.greetedAt != null && !state.snowSalute) {
+    const age = state.t - state.greetedAt
+    state.salute = pulse(age, 0, .18, .64, .29)
+    if (age >= 1.12) state.greetedAt = null
+  }
   const people = state.outside ? (state.visitors ??= visitors()) : state.people
   for (const g of people) {
     if (!g.present) continue
@@ -84,9 +159,10 @@ export function stepParty(state, dt) {
     const fromX = g.x, fromZ = g.z
     const hit = state.t - (g.snowHitAt ?? -Infinity) < 1.2
     let look = Math.atan2(dx, dz)
-    if (trip.pause > 0 || hit) {
+    const chatting = g.until > state.t && distance(state.p, g) < 3
+    if (trip.pause > 0 || hit || chatting) {
       trip.pause -= dt
-      look = hit ? Math.atan2(state.p.x - g.x, state.p.z - g.z) : trip.facing ?? g.look
+      look = hit || chatting ? Math.atan2(state.p.x - g.x, state.p.z - g.z) : trip.facing ?? g.look
     } else if (gap < .4 || (gap < 1.05 && Math.hypot(x - state.p.x, z - state.p.z) < .91)) {
       if (trip.next >= trip.loop && (trip.visits++ + g.id) % 3 === 0) {
         trip.pause = 1.3 + ((g.id + trip.visits) % 5) * 0.55

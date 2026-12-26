@@ -268,12 +268,15 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     reserved = g.corporation === 'arkonia'
   const story = state?.story?.g === g
   const talking = p && g.until > t
+  const reply = talking && state.afterparty && g.chatAt > (g.snowHitAt ?? -Infinity) ? g.reply : null
+  const bow = reply === 'bow' ? pulse(t - g.chatAt, .12, .29, .28, .42) : 0
+  const hello = reply === 'wave' ? pulse(t - g.chatAt, .1, .2, .92, .32) : 0
   const sleeping = !closing && g.sleepUntil > t && !g.dropped && !b.cup
   a.nod = lerp(a.nod || 0, sleeping ? 1 : 0, snap ? 1 : ease(4, dt))
   const down = a.nod * (1 - 0.98 * b.sing)
   const hosting = p && !sleeping ? invite(state, g) : 0
   const hostMug = hosting && g.glass > t
-  const singing = state?.singingUntil > t && !sleeping
+  const singing = (state?.singingUntil > t || g.chorusUntil > t) && !sleeping
   const ovation = state?.ovationUntil > t && !sleeping
   const applause = g.applaudUntil > t && !sleeping && !o && !g.blocking
   const celebrating = !sleeping && (state?.cheerUntil > t || ovation || applause)
@@ -321,8 +324,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const songSway = singing && !o && !g.blocking ? Math.sin(cadence) * energy * (0.89 + 0.44 * evening) : 0
   const downbeat = singing && !o ? Math.max(0, Math.cos(cadence * 2)) ** 4 : 0
   const knock = applause ? Math.max(0, Math.cos((g.applaudUntil - t) * 13.6 - (i % 4) * 0.13)) ** 5 : 0
-  const tipHat = social && state.borrowedTail && !g.roaming && distance(p, g) < 3.6
-    ? pulse((t + i * 2.37) % 9, 0, 0.26, 0.47, 0.32) : 0
+  const tipHat = bow || (social && state.borrowedTail && !g.roaming && distance(p, g) < 3.6
+    ? pulse((t + i * 2.37) % 9, 0, 0.26, 0.47, 0.32) : 0)
   const cheer = Math.max(
     hostMug ? hosting * 0.94 : 0,
     b.clear * 0.79,
@@ -331,7 +334,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   )
   a.cheer = lerp(a.cheer, cheer, glide)
 
-  a.lookAtFuks = attending(state, g, { cup: b.cup, eks, hosting, calling })
+  a.lookAtFuks = !!reply || attending(state, g, { cup: b.cup, eks, hosting, calling })
   const look = master ? 0 : ceremony ? towards(g, state.people[0]) : snowAge < 1.28 ? towards(g, p)
     : (g.roaming || g.closingWindow) ? g.walkYaw : g.blocking ? (Math.sign(g.debate) * PI) / 2 : a.lookAtFuks ? towards(g, p) : g.look
   // A nearby photographer gets a posed portrait. In service idle guests
@@ -362,7 +365,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
   const seat = (1 - a.profile.height) * (1 - clamp(a.height / 0.307))
   a.body.position.set(g.x, seat + a.height + bounce * sway + 0.043 * step * step, g.z)
   a.body.rotation.set(
-    (-0.29 * shock + 0.12 * wipe + 0.07 * shout + 0.09 * (strike + jab + knock) + 0.08 * gesture + 0.145 * send - 0.14 * laugh) *
+    (0.32 * bow - 0.29 * shock + 0.12 * wipe + 0.07 * shout + 0.09 * (strike + jab + knock) + 0.08 * gesture + 0.145 * send - 0.14 * laugh) *
       sway -
       (0.26 * b.startle + 0.16 * b.gasp + 0.18 * b.clear + 0.19 * b.guard) * sway,
     yaw + 0.1 * step + b.away * (i % 2 ? 0.54 : -0.54),
@@ -505,6 +508,8 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
       }
     }
     if (g.roaming && !o) target.set(0.09, -0.55 + 0.08 * Math.abs(step) + .36 * gesture, 0.18 + 0.32 * step + .14 * gesture)
+    if (hello) target.lerp(hand.set(waveX, waveY, .135), hello)
+    else if (singing && g.roaming) target.lerp(hand.set(.19 + .15 * songSway * sway, .24 + .17 * downbeat * sway, .42), .92)
     if (flinch) target.lerp(hand.set(.18, .42, .325), flinch)
     if (wipe) target.lerp(hand.set(-0.42 + 0.128 * swipe, -0.16 + 0.065 * swipe, 0.317), wipe)
     if (send) {
@@ -523,7 +528,7 @@ export function celebrate(a, g, i, state, time, dt, portrait, sway, visible) {
     // Express the beats in the shoulder's local coordinates so wrists
     // follow the sleeve and keep their original delivery and catch IK.
     if (tipHat) target.lerp(hand.set(-0.15, 0.49, 0.22), tipHat)
-    const extra = Math.max(tipHat, b.primp, b.wave, b.wring, b.wipe, b.cup, b.innocent)
+    const extra = Math.max(hello, tipHat, b.primp, b.wave, b.wring, b.wipe, b.cup, b.innocent)
     if (b.primp) target.lerp(hand.set(-0.176 + 0.064 * b.angle, 0.114, 0.302), b.primp)
     if (b.wave) target.lerp(hand.set(0.132 + 0.163 * b.angle, 0.527, 0.249), b.wave)
     if (b.innocent) target.lerp(hand.set(-0.149, -0.111, 0.317), b.innocent)

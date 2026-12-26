@@ -70,6 +70,7 @@ export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export const hazardRadius = 0.62
 export const stopRadius = hazardRadius + 0.225
 export const handOffReach = 1.85
+export const chatReach = 1.95
 export const waterReach = 1.95
 export const walkerClearance = 0.9
 // One pool every 1.3 m at most. Even their bounding discs fit in a 14 × 24 m area.
@@ -243,6 +244,9 @@ export function offers(state) {
     add(item, name, item.reach, name === 'sink' && state.dirty && p.x > 3 ? -1 : 0)
   }
   for (const person of people) {
+    // Let fixtures, especially the garden door, win over a passing guest.
+    // An explicit tap can still pick anyone in reach.
+    if (state.afterparty && person.present && !state.snowball) add(person, 'chat', chatReach, 3)
     if (!person.present || !person.order || helper.job?.g === person) continue
     // A mug of the right kind that is still settling or short makes him the
     // guest to serve. The press says what the mug still needs.

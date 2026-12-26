@@ -1,6 +1,7 @@
 #backInside,
 .approaching #hud > :not(#touch, #arrivalCall),
-.inGarden #hud > :not(#pocket, #touch, #backInside, #arrivalCall),
+.inGarden #hud > :not(#pocket, #touch, #backInside, #arrivalCall, #call, #aim),
+.inGarden:not(.afterparty) :is(#call, #aim),
 .inGarden #pocket > :not(.clock) {
   display: none;
 }

@@ -1,4 +1,5 @@
 import { kettleAction, potFor } from './tea.mjs'
+import { chatVerb } from './afterparty.mjs'
 import { householdVerb } from './household.mjs'
 import { pourHand } from './kitchen.mjs'
 import { canCarry, drinkHand, syrupStep, unwantedHands } from './service.mjs'
@@ -17,6 +18,7 @@ export function actionFor(n, aim = n.aim) {
   if (household) return press(household)
   const carrying = n.hands.some(Boolean)
   if (type === 'snow') return press('Rzuć')
+  if (type === 'chat') return press(chatVerb(obj))
   if (type === 'toast') return hold('Toast')
   if (type === 'sweep') return hold(obj.spill ? 'Wytrzyj' : 'Zamieć')
   if (type === 'tap') {

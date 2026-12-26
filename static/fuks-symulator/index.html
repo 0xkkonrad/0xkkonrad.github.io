@@ -229,16 +229,12 @@
       <header><h2 id="boardTitle">Ranking</h2><button id="closeBoard" aria-label="Zamknij">×</button></header>
       <p id="boardScope"></p>
       <form id="scoreForm" hidden>
-        <label for="nickname">Pseudonim</label><strong id="entryScore"></strong>
+        <label for="nickname">Pseudonim</label>
         <input id="nickname" placeholder="anonimowy fuks" autocomplete="off" autocapitalize="words" maxlength="16" spellcheck="false" />
-        <button class="gold" type="submit"></button>
+        <button class="gold" type="submit">Zapisz</button>
       </form>
       <p id="boardStatus" role="status"></p>
       <button id="refreshBoard" hidden>Spróbuj ponownie</button>
-      <div id="periods">
-        <button data-period="daily" aria-pressed="true">Dodane dziś</button>
-        <button data-period="all" aria-pressed="false">Wszech czasów</button>
-      </div>
       <ol id="standings"></ol>
     </dialog>
     <noscript>Włącz JavaScript, aby zagrać.</noscript>

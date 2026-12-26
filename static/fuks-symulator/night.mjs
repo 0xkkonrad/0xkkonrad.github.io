@@ -1,4 +1,4 @@
-import { stepParty } from './afterparty.mjs'
+import { greet, stepParty } from './afterparty.mjs'
 import { stepSnow, throwSnow } from './snowball.mjs'
 import {
   aisleClear,
@@ -840,6 +840,7 @@ export class Night {
       return
     }
     const { type, obj: g } = aim
+    if (type === 'chat') return greet(this, g)
     if (type === 'snow' && this.snowball && g.present && !acrossWall(this.p, g) && distance(this.p, g) <= 6) {
       throwSnow(this, { guest: g })
       return

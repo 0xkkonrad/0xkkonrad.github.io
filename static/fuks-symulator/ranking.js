@@ -1,7 +1,7 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.4.0'
+export const version = '1.5.0'
 const season = 1
 // Public web app. Only the script has access to the private workbook.
 const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'
@@ -145,59 +145,53 @@ export async function sheetRequest(query, body) {
 async function request(entry) {
   const { id, name, score, served, version } = entry || {}
   const result = await sheetRequest('', entry && { id, name, score, served, version, season, mode: 'normal', seconds: 300, sign: entry.sign ? 1 : 0 })
-  if (result.season !== season || !Array.isArray(result.daily) || !Array.isArray(result.all)) throw new Error()
-  return result
+  if (result.season !== season || !Array.isArray(result.all)) throw new Error()
+  return result.all
 }
 
 export function rankings(changed) {
   const $ = id => document.getElementById(id)
   const dialog = $('board'), list = $('standings'), form = $('scoreForm')
   const submit = form.querySelector('button'), input = $('nickname'), status = $('boardStatus')
-  const periods = [...$('periods').children]
-  let latest, entry, scores, period, sequence = 0
+  let latest, entry, sequence = 0
   let nickname = ''
   try { nickname = cleanName(localStorage.getItem(nicknameKey) ?? deviceScores()[0]?.name ?? '') } catch {}
   if (nickname.toLowerCase() === anonymous) nickname = ''
   const invalidName = 'Zacznij od litery lub cyfry. Do 16 znaków.'
+  const reservedName = 'Wybierz inny pseudonim.'
+  const storageError = 'Brak zapisu na urządzeniu'
   input.oninput = () => {
     if (status.textContent === invalidName) status.textContent = ''
     submit.disabled = input.value.trim() === nickname
   }
-  $('boardScope').textContent = endpoint ? 'Publiczny · 5 min' : 'Na tym urządzeniu · 5 min'
+  $('boardScope').textContent = endpoint ? 'Globalny · 5 min' : 'Na tym urządzeniu · 5 min'
   $('closeBoard').onclick = () => dialog.close()
   dialog.onclose = () => { sequence++; changed() }
   dialog.onkeydown = dialog.onkeyup = e => e.stopPropagation()
   $('ranking').onclick = () => show()
   $('refreshBoard').onclick = () => { enqueue(); load() }
-  for (const button of periods) button.onclick = () => render(button.dataset.period)
   const enqueue = scoreQueue((row, data, error) => {
-    const mine = entry?.id === row.id && entry.name === row.name
+    const problem = !error ? '' : error === 'offline' ? 'W kolejce' :
+      row.sign && error === 'duplicate' ? 'Pseudonim od następnej rundy' : 'Odrzucono wynik'
     if (latest?.id === row.id && latest.name === row.name) {
       latest.published = row.published
       if (row.sign && error === 'duplicate') latest.name = anonymous
+      signatureStatus(problem)
     }
     if (!dialog.open) return
     if (error) {
-      if (mine && status.textContent !== invalidName) {
-        status.textContent = error === 'offline' ? 'W kolejce' :
-          row.sign && error === 'duplicate' ? 'Pseudonim od następnej rundy' : 'Odrzucono wynik'
-      }
+      if (entry?.id === row.id && entry.name === row.name) status.textContent = problem
       return
     }
     // A GET started before this upload can arrive after it.
     sequence++
-    scores = data
-    if (status.textContent !== invalidName && (!entry || mine)) status.textContent = ''
+    if (status.textContent !== invalidName) status.textContent = ''
     $('refreshBoard').hidden = true
-    render(period)
+    render(data)
   })
 
-  function render(next) {
-    period = next
-    for (const button of periods) button.setAttribute('aria-pressed', button.dataset.period === period)
+  function render(rows) {
     list.replaceChildren()
-    if (!scores) return
-    const rows = scores[period]
     if (!rows.length) list.textContent = 'Brak wyników'
     for (const { name, score } of rows) {
       const item = document.createElement('li')
@@ -212,26 +206,16 @@ export function rankings(changed) {
     list.scrollTop = 0
   }
 
-  function localBoard() {
-    const rows = deviceScores()
-    const today = dayInWarsaw()
-    return { daily: top(rows.filter(r => r.day === today)), all: top(rows) }
-  }
-
   async function load() {
     const id = ++sequence
     $('refreshBoard').hidden = true
-    if (!endpoint) {
-      scores = localBoard()
-      return render(period)
-    }
+    if (!endpoint) return render(top(deviceScores()))
     status.textContent = 'Wczytywanie…'
     try {
       const data = await request()
       if (id !== sequence) return
-      scores = data
       if (status.textContent !== invalidName) status.textContent = ''
-      render(period)
+      render(data)
     } catch {
       if (id !== sequence) return
       status.textContent = 'Ranking niedostępny'
@@ -241,14 +225,11 @@ export function rankings(changed) {
 
   function show(run) {
     entry = run
-    scores = null
+    list.replaceChildren()
     status.textContent = ''
-    form.hidden = false
-    submit.textContent = 'Zapisz'
+    form.hidden = !!run
     submit.disabled = true
     input.value = nickname
-    $('entryScore').textContent = entry ? points(entry.score) : ''
-    render('daily')
     dialog.showModal()
     changed()
     load()
@@ -259,9 +240,14 @@ export function rankings(changed) {
       const previous = deviceScores().filter(r => r.id !== row.id)
       localStorage.setItem(storageKey, JSON.stringify([row, ...previous].slice(0, 100)))
     } catch {
-      if (dialog.open) status.textContent = 'Brak zapisu na urządzeniu'
+      signatureStatus(storageError)
     }
     if (automatic) enqueue({ ...row })
+  }
+
+  function saveName(name, feedback) {
+    nickname = name
+    try { localStorage.setItem(nicknameKey, nickname) } catch { feedback.textContent = storageError }
   }
 
   form.onsubmit = e => {
@@ -272,24 +258,56 @@ export function rankings(changed) {
       status.textContent = invalidName
       return input.focus()
     }
-    nickname = name.toLowerCase() === anonymous ? '' : name
+    status.textContent = 'Zapisano'
+    saveName(name.toLowerCase() === anonymous ? '' : name, status)
     input.value = nickname
     input.blur()
     submit.disabled = true
-    status.textContent = 'Zapisano'
-    try { localStorage.setItem(nicknameKey, nickname) } catch { status.textContent = 'Brak zapisu na urządzeniu' }
-    // A nickname given on the results screen can sign an anonymous round.
-    // Already signed results keep their original name.
-    if (entry && entry.name === anonymous && nickname) {
-      entry.name = nickname
-      entry.published = false
-      entry.sign = true
-      record(entry)
-      if (!endpoint) {
-        scores = localBoard()
-        render(period)
-      }
+  }
+
+  function signatureStatus(message) {
+    const feedback = $('signatureStatus')
+    if (!feedback) return
+    if (![invalidName, reservedName, storageError].includes(feedback.textContent)) feedback.textContent = message
+    if (latest.name !== anonymous) {
+      $('signedName').textContent = (latest.published ? '✓ ' : '') + latest.name
+      $('signScore').hidden = true
     }
+  }
+
+  function offerSignature(run, target) {
+    const box = document.createElement('div')
+    box.id = 'signature'
+    box.innerHTML = `
+      <button id="addScore" aria-haspopup="dialog" aria-controls="board">Ranking <svg aria-hidden="true"><use href="#nextIcon"/></svg></button>
+      <strong id="signedName"></strong>
+      <form id="signScore">
+        <label for="resultName">Podpisz wynik</label>
+        <div><input id="resultName" placeholder="Twój pseudonim" autocomplete="off" autocapitalize="words" maxlength="16" spellcheck="false" enterkeyhint="done" required>
+        <button class="gold" type="submit">Zapisz</button></div>
+      </form>
+      <p id="signatureStatus" role="status"></p>`
+    target.after(box)
+    $('addScore').onclick = () => show(run)
+    const signing = $('signScore'), field = $('resultName'), feedback = $('signatureStatus')
+    signing.onkeydown = signing.onkeyup = e => e.stopPropagation()
+    field.oninput = () => { if ([invalidName, reservedName].includes(feedback.textContent)) feedback.textContent = '' }
+    signing.onsubmit = e => {
+      e.preventDefault()
+      if (run.name !== anonymous) return
+      const name = cleanName(field.value)
+      if (!name || name.toLowerCase() === anonymous) {
+        feedback.textContent = name ? reservedName : invalidName
+        return field.focus()
+      }
+      // Sign the original row even if its automatic upload is still in flight.
+      Object.assign(run, { name, published: false, sign: true })
+      signatureStatus(automatic ? 'W kolejce' : '')
+      saveName(name, feedback)
+      record(run)
+      $('addScore').focus({ preventScroll: true })
+    }
+    signatureStatus('')
   }
 
   return {
@@ -299,12 +317,8 @@ export function rankings(changed) {
       const run = { id: submissionId(), name: nickname || anonymous, score: n.score, served: n.served,
         version, day: dayInWarsaw(), published: false, auto: true }
       latest = run
+      offerSignature(run, target)
       record(run)
-      const button = document.createElement('button')
-      button.id = 'addScore'
-      button.textContent = 'Ranking'
-      button.onclick = () => show(run)
-      target.append(button)
     },
   }
 }
