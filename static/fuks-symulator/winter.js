@@ -3,6 +3,7 @@ import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, dekiel, gold }
 import { ground, snowdrift, snowmen } from './garden.mjs'
 import { smooth } from './motion.mjs'
 import { shade } from './hall.js'
+import { scenery } from './scenery.js'
 
 const snow = 0xf6fbff, holly = 0x115240, red = 0xd8273e, coal = 0x172334
 const lit = new T.MeshBasicMaterial({ vertexColors: true })
@@ -157,8 +158,8 @@ export function christmas(scene, matte, reduced) {
   const bank = drift(scene, trim, matte)
   const greetings = snowmen.map((obj, i) => snowman(scene, matte, obj, i))
   const flakes = !reduced && snowfall(scene)
-  bake(trim).material = matte
-  bake(bulbs).material = lit
+  scenery(trim, matte)
+  scenery(bulbs, lit)
   return (walk, camera, time) => {
     bank(walk)
     greetings.forEach((greet) => greet(walk))

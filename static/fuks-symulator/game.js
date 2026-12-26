@@ -952,9 +952,7 @@ function hint(aim) {
           ? r.obj.spill
             ? 'Wycieranie'
             : 'Zamiatanie'
-          : r.type === 'sink'
-            ? 'Woda'
-            : 'Drzemka') +
+          : 'Drzemka') +
       '  ·  ' +
       Math.ceil(r.total - (n.t - r.at)) +
       ' s'
@@ -971,7 +969,7 @@ function hint(aim) {
   if (aim?.type === 'empty') return use + 'Zbierz kufle'
   if (aim?.type === 'sink') {
     if (n.dirty) return hold && hold + 'Umyj kufle'
-    if (!n.hands.some(Boolean)) return key ? hold + 'Napij się wody' : 'Pewna ręka · 21 s'
+    if (!n.hands.some(Boolean)) return ''
     const unwanted = unwantedHands(n)
     if (!unwanted.length) return fullHandsHint(n)
     const name = unwanted.length === 2 ? 'Oba kufle' : recipes[n.hands[unwanted[0]].kind].label
@@ -1032,7 +1030,7 @@ let lastRun
 function runBanner(n) {
   const panel = $('run')
   const run = n.run
-  panel.hidden = !run || run.until <= n.t || !!n.eks || !!n.cantus || n.phase !== 'play'
+  panel.toggleAttribute('hidden', !run || run.until <= n.t || !!n.eks || !!n.cantus || n.phase !== 'play')
   if (panel.hidden || run === lastRun) return
   lastRun = run
   panel.firstElementChild.textContent = run.text
@@ -1089,8 +1087,8 @@ function toastHud(n) {
   const invite = n.offer
   const visible = !!(invite?.spoken && !n.eks && !n.cantus && !n.fiducit && !n.singer && !n.hands.every(Boolean) && n.pouring < 0 && !n.charge && !n.prep)
   const button = $('joinToast'), marker = $('toastMarker')
-  button.hidden = !visible || !!invite?.accepted
-  marker.hidden = !visible
+  button.toggleAttribute('hidden', !visible || !!invite?.accepted)
+  marker.toggleAttribute('hidden', !visible)
   if (!visible) return
   const point = room.project(invite.g, 2.45)
   const side = Math.sin(Math.atan2(invite.g.x - n.p.x, n.p.z - invite.g.z) - n.p.orbit)
@@ -1120,14 +1118,17 @@ function drinkHud(n) {
     drinks.setAttribute('aria-label', 'Wypite kufle ' + n.drinks + ' z 5')
   }
   if (drinks.dataset.level !== String(n.impairment)) drinks.dataset.level = n.impairment
-  if (n.drinks) drinks.style.setProperty('--left', (1 - n.soberTime / soberSeconds).toFixed(2))
+  if (n.drinks) {
+    const left = (1 - n.soberTime / soberSeconds).toFixed(2)
+    if (drinks.style.getPropertyValue('--left') !== left) drinks.style.setProperty('--left', left)
+  }
 }
 function gauge(shot) {
   $('zone').style.left = (shot.center - shot.width) * 100 + '%'
   $('zone').style.width = 2 * shot.width * 100 + '%'
   $('zone').style.setProperty('--core', (shot.gold / shot.width) * 50 + '%')
   const other = $('otherZone')
-  other.hidden = !shot.split
+  other.toggleAttribute('hidden', !shot.split)
   if (shot.split) {
     other.style.setProperty('--core', (shot.other.gold / shot.other.width) * 50 + '%')
     other.style.left = (shot.other.center - shot.other.width) * 100 + '%'
@@ -1154,7 +1155,7 @@ function hud(aim = night.aim) {
     const label = cue.querySelector('strong')
     if (label.textContent !== words) label.textContent = words
     const arrow = cue.querySelector('span')
-    arrow.hidden = !goal || aim?.obj === goal
+    arrow.toggleAttribute('hidden', !goal || aim?.obj === goal)
     if (!arrow.hidden) {
       const turn = Math.atan2(goal.x - n.p.x, n.p.z - goal.z) + n.p.orbit
       arrow.style.transform = 'rotate(' + (turn - Math.PI / 2) + 'rad)'
@@ -1167,7 +1168,7 @@ function hud(aim = night.aim) {
   textIfChanged('toastBonus', n.toastBonus === 2 ? '×2 · ' + Math.ceil(n.toastBonusUntil - n.t) + ' s' : '')
   toastHud(n)
   document.body.classList.toggle('inMirror', !!n.looking)
-  $('mirrorTools').hidden = !n.looking
+  $('mirrorTools').toggleAttribute('hidden', !n.looking)
   if (n.looking) {
     $('straighten').disabled = !n.crooked
     $('wipeSuit').disabled = !n.stained
@@ -1178,8 +1179,8 @@ function hud(aim = night.aim) {
   const point = room.aimPoint(aim)
   const marker = $('aim')
   const summoned = !!(opening || eventCard)
-  marker.hidden = !point || n.drinking || n.pouring >= 0 || n.phase !== 'play' || !!n.recovery || summoned ||
-    (aim.type === 'chat' && aim.obj.until > n.t)
+  marker.toggleAttribute('hidden', !point || n.drinking || n.pouring >= 0 || n.phase !== 'play' || !!n.recovery || summoned ||
+    (aim.type === 'chat' && aim.obj.until > n.t))
   if (!marker.hidden) {
     marker.style.left = point.x + '%'
     marker.style.top = clamp(point.y, 5, 96) + '%'
@@ -1193,7 +1194,7 @@ function hud(aim = night.aim) {
   const bound = going ? (going.obj ? 'thing' : 'floor') : ''
   if ($('hud').dataset.trip !== bound) $('hud').dataset.trip = bound
   const far = going?.obj && aim?.obj !== going.obj && room.aimPoint(going)
-  $('dest').hidden = !far
+  $('dest').toggleAttribute('hidden', !far)
   if (far) {
     $('dest').style.left = far.x + '%'
     $('dest').style.top = clamp(far.y, 5, 96) + '%'
@@ -1201,8 +1202,8 @@ function hud(aim = night.aim) {
   const meter = $('meter'),
     shot = n.shot || n.activePour
   if (shot || n.pourFix) gauge(shot || n.pourFix.shot)
-  $('halfPour').hidden = !shot?.split
-  meter.hidden = !shot && n.pouring < 0
+  $('halfPour').toggleAttribute('hidden', !shot?.split)
+  meter.toggleAttribute('hidden', !shot && n.pouring < 0)
   meter.toggleAttribute('data-fixing', !!n.pourFix)
   if (n.pourFix) {
     const { at, total, high } = n.pourFix
@@ -1248,7 +1249,7 @@ function hud(aim = night.aim) {
   showHint(tip)
   if (touch()) touchPad(n, aim)
   const notice = n.notice
-  $('notice').hidden = !notice
+  $('notice').toggleAttribute('hidden', !notice)
   if (notice && $('notice').textContent !== notice.text) {
     $('notice').textContent = notice.text
     $('notice').className = notice.priority > 1 ? 'bad' : ''

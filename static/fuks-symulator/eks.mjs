@@ -31,7 +31,6 @@ export function callEks(n, reason, repeat = false) {
   if (n.cantus) n.cantus.open = false
   // The wall comes first. A guest who wanted to sing sits back down at no cost.
   n.offer = n.singer = null
-  n.steady = 0
   n.combo = n.streak = 0
   forgetStreak(n)
   n.eks = {

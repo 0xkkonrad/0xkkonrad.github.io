@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, cyl, gold, welecja, rod, panel, ball, bake, screenPass } from './models.js'
 import { plateCamera, shade } from './hall.js'
 import { house, fence } from './dom-welecki.js'
+import { scenery, sceneryView } from './scenery.js'
 import { bell, bench, concertBeat, concertSeconds, tripod, trees, ground, footHeight, path, cameraDistance } from './garden.mjs'
 import { court } from './garden-court.js'
 import { christmas } from './winter.js'
@@ -132,7 +133,8 @@ function planting(scene, winter) {
     const canopy = bake(tree)
     canopy.material = matte.clone()
     canopy.material.transparent = true
-    canopies.push([tree, canopy.material])
+    canopy.geometry.computeBoundingBox()
+    canopies.push([tree, canopy.material, canopy.geometry.boundingBox.clone().applyMatrix4(tree.matrixWorld)])
     shade(scene, x, ground(z) + 0.016, z, 4.6 * size, 4.4 * size).rotation.x += slope
   }
   const seat = group(bed, bench.x, ground(bench.z), bench.z)
@@ -149,9 +151,9 @@ function planting(scene, winter) {
   }
   if (winter) box(seat, 0xe8f5ff, 0, 1.12, 0.23, 2.5, 0.088, 0.112)
   fence(background, rear)
-  bake(background).material = matte
-  bake(rear).material = matte
-  bake(bed).material = matte
+  scenery(background, matte)
+  scenery(rear, matte)
+  scenery(bed, matte)
   // Long bands of light interrupted by the window bars.
   const gleam = group(scene)
   for (const x of [-4.54, 0, 4.54]) {
@@ -167,10 +169,14 @@ function planting(scene, winter) {
     opacity: 0.31,
     depthWrite: false,
   })
-  return (eye, p, lens) => {
+  return (eye, p, lens, visible) => {
     background.visible = lens || (Math.abs(eye.x) < 17 && eye.z > -30)
     rear.visible = lens || eye.z < 18
-    for (const [tree, material] of canopies) {
+    for (const [tree, material, bounds] of canopies) {
+      if (!visible(bounds)) {
+        tree.visible = false
+        continue
+      }
       const { x, z } = tree.position
       const dx = eye.x - p.x,
         dz = eye.z - p.z
@@ -249,35 +255,42 @@ function reds(scene, reduced) {
     kits.forEach(({ root, body, tail, shadow }, i) => {
       const drummer = i >= 3
       const age = drummer ? walk.t - walk.concertAt : walk.t - parade?.at - i * .38
-      root.visible = age > 0 && (!drummer || age < concertSeconds)
+      const departure = concertSeconds - .6 + (i - 3) * .22
+      root.visible = age > 0 && (!drummer || age < departure + 1.6)
       if (!root.visible) return
       const enter = smooth(age / .55)
-      let x, z, yaw, hop, nod, size, floor
+      let x, z, yaw, hop, nod, size, away
       if (drummer) {
         const beat = age / concertBeat
         const side = i === 3 ? 1 : -1
-        const out = enter * smooth((concertSeconds - age) / .66)
+        away = clamp((age - departure) / 1.6)
         const hit = beat >= 3.5 && beat <= 34.5 ? Math.max(0, Math.cos(beat * PI)) : 0
-        x = bell.x + side * (.28 + out * .8)
-        z = bell.z + .36 + out * .28
+        x = bell.x + side * (.28 + enter * .8 + away * 5.5)
+        z = bell.z + .36 + enter * .28 + away * away * .52
         // Make room for a fuks ringing from the side of the pavilion.
         const gap = Math.hypot(p.x - x, p.z - z)
         if (gap < .68) z += .68 - gap
-        yaw = -side * .46
-        hop = Math.sin(PI * out)
+        yaw = side * (-.46 + smooth(away * 8) * 1.94)
+        hop = Math.sin(PI * enter)
         nod = .08 + hit * .66
-        size = .89 * out
-        floor = .084
+        size = .89 * enter
       } else {
         const follower = parade.line[i]
         x = follower.x
         z = follower.z
         yaw = follower.yaw
+        away = follower.away || 0
         hop = Math.max(Math.sin(PI * enter), Math.abs(Math.sin(age * 10)) * clamp(p.speed / 2))
         nod = .08 + .36 * hop + .086 * Math.sin(age * 4)
         size = enter * (.82 - i * .055)
-        floor = Math.hypot(x - bell.x, z - bell.z) < 3.28 ? .084 : 0
       }
+      if (away) {
+        hop = Math.abs(Math.sin(away * PI * (drummer ? 6 : 4)))
+        nod = .12 + .4 * hop
+        size *= smooth((1 - away) / .28)
+      }
+      if (size < .001) { root.visible = false; return }
+      const floor = Math.hypot(x - bell.x, z - bell.z) < 3.28 ? .084 : 0
       const rise = (reduced ? .04 : .2) * hop
       root.position.set(x, ground(z) + floor + .023 + rise, z)
       root.rotation.y = yaw
@@ -414,6 +427,7 @@ export function gardenScene(stein, reduced) {
         cutaway: planting(root, winter),
         court: court(root, matte, winter),
         holiday: winter && christmas(root, matte, reduced),
+        select: sceneryView(root),
       })
     }
     season = seasons.get(winter)
@@ -452,7 +466,6 @@ export function gardenScene(stein, reduced) {
     wind += reduced ? dt * 0.15 : dt
     season.flag(wind)
     squirrels(wind, walk, lens)
-    season.court(wind, walk, !!lens)
     if (lens) {
       camera.position.set(lens.x, ground(lens.z) + lens.y, lens.z)
       camera.rotation.set(lens.pitch, lens.yaw, 0, 'YXZ')
@@ -485,7 +498,8 @@ export function gardenScene(stein, reduced) {
     camera.updateMatrixWorld()
     fox(walk, camera, lens)
     animals(wind, dt, walk, hero, lens)
-    season.cutaway(camera.position, p, !!lens)
+    season.cutaway(camera.position, p, !!lens, season.select(camera))
+    season.court(wind, walk, !!lens)
     if (season.holiday) season.holiday(walk, camera, wind)
     dome.position.copy(camera.position)
   }

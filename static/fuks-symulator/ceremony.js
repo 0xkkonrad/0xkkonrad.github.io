@@ -62,7 +62,7 @@ export function closingClock(n) {
   const minute = second <= 60 && second > 57 && n.preset?.seconds !== 60
   const orders = second <= 30 && second > 27
   const count = second <= 10 && second > 0
-  signal.hidden = n.phase !== 'play' || !(minute || orders || count)
+  signal.toggleAttribute('hidden', n.phase !== 'play' || !(minute || orders || count))
   if (signal.hidden) return
   const title = count ? String(second) : minute ? 'Ostatnia minuta' : 'Ostatnie zamówienia'
   if (signal.lastElementChild.textContent === title) return

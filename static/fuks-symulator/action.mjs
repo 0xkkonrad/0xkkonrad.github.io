@@ -47,8 +47,7 @@ export function actionFor(n, aim = n.aim) {
   if (type === 'loose') return canCarry(n.hands, obj.m.kind) ? press('Podnieś') : null
   if (type === 'sink') {
     if (n.dirty) return hold('Umyj')
-    if (!carrying) return hold('Napij się')
-    return unwantedHands(n).length ? hold('Opróżnij') : null
+    return carrying && unwantedHands(n).length ? hold('Opróżnij') : null
   }
   if (type === 'sofa') return n.drinks && !n.rested ? hold('Drzemka') : null
   if (type === 'guestbook') return press('Wpisz się')

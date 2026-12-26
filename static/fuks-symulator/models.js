@@ -64,8 +64,20 @@ function shape(p, geometry, color, x, y, z, w = 1, h = 1, d = 1) {
 export const box = (p, c, x, y, z, w, h, d) => shape(p, unitBox, c, x, y, z, w, h, d)
 export const ball = (p, c, x, y, z, w, h = w, d = w, round = false) =>
   shape(p, Math.max(w, h, d) < 0.068 ? fleck : round ? unitRound : unitBall, c, x, y, z, w, h, d)
-export const cyl = (p, c, x, y, z, rt, rb, h, n = 12) =>
-  shape(p, new T.CylinderGeometry(rt, rb, h, Math.max(4, Math.ceil(n * 0.65))), c, x, y, z)
+// Posts, glasses and sleeves repeat within a build. Share their source
+// geometry until the synchronous build finishes, then release the cache.
+const cylinders = new Map()
+export function cyl(p, c, x, y, z, rt, rb, h, n = 12) {
+  const sides = Math.max(4, Math.ceil(n * 0.65))
+  const key = `${rt}/${rb}/${h}/${sides}`
+  let geometry = cylinders.get(key)
+  if (!geometry) {
+    if (!cylinders.size) queueMicrotask(() => cylinders.clear())
+    geometry = new T.CylinderGeometry(rt, rb, h, sides)
+    cylinders.set(key, geometry)
+  }
+  return shape(p, geometry, c, x, y, z)
+}
 export function rod(p, c, a, b, r, r2 = r, n = 8) {
   const from = new T.Vector3(...a),
     to = new T.Vector3(...b)
@@ -92,26 +104,43 @@ export function panel(p, c, ...points) {
 export function bake(root) {
   root.updateWorldMatrix(true, true)
   const inverse = root.matrixWorld.clone().invert()
-  const pos = [],
-    rgb = [],
-    remove = []
-  const v = new T.Vector3()
+  const remove = []
+  let count = 0
   root.traverse((o) => {
     if (!o.userData.tint) return
-    const m = inverse.clone().multiply(o.matrixWorld)
+    count += o.geometry.index?.count ?? o.geometry.attributes.position.count
+    remove.push(o)
+  })
+  // Fill the final GPU buffers directly. Large garden beds used to build
+  // two growing arrays of doubles and copy both into typed arrays afterwards.
+  const pos = new Float32Array(count * 3)
+  const rgb = new Float32Array(count * 3)
+  const m = new T.Matrix4()
+  let offset = 0
+  for (const o of remove) {
+    m.multiplyMatrices(inverse, o.matrixWorld)
     const {
       index,
       attributes: { position },
     } = o.geometry
     const { r, g, b } = o.userData.tint
-    for (let i = 0; i < (index?.count ?? position.count); i++) {
-      v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(m)
-      pos.push(v.x, v.y, v.z)
-      rgb.push(r, g, b)
+    const t = m.elements
+    // Affine transforms have a constant homogeneous divisor. Keep the
+    // original matrix precision even when the inverse rounds just off 1.
+    const w = 1 / t[15]
+    const source = position.array
+    const size = index?.count ?? position.count
+    for (let i = 0; i < size; i++) {
+      const j = (index ? index.array[i] : i) * 3
+      const x = source[j], y = source[j + 1], z = source[j + 2]
+      pos[offset] = (t[0] * x + t[4] * y + t[8] * z + t[12]) * w
+      pos[offset + 1] = (t[1] * x + t[5] * y + t[9] * z + t[13]) * w
+      pos[offset + 2] = (t[2] * x + t[6] * y + t[10] * z + t[14]) * w
+      rgb[offset] = r
+      rgb[offset + 1] = g
+      rgb[offset + 2] = b
+      offset += 3
     }
-    remove.push(o)
-  })
-  for (const o of remove) {
     let a = o.parent
     o.removeFromParent()
     while (a !== root && a.isGroup && !a.children.length) {
@@ -121,10 +150,28 @@ export function bake(root) {
     }
   }
   const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-  geo.computeVertexNormals()
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3))
+  geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
+  geo.setAttribute('normal', new T.BufferAttribute(flatNormals(pos), 3))
   return put(root, new T.Mesh(geo, matte))
+}
+
+// Each unindexed triangle shares one normal. Round the cross product to
+// float32 just as Three does when it writes the intermediate normal buffer.
+function flatNormals(p) {
+  const n = new Float32Array(p.length)
+  for (let i = 0; i < p.length; i += 9) {
+    const ax = p[i + 6] - p[i + 3], ay = p[i + 7] - p[i + 4], az = p[i + 8] - p[i + 5]
+    const bx = p[i] - p[i + 3], by = p[i + 1] - p[i + 4], bz = p[i + 2] - p[i + 5]
+    const x = Math.fround(ay * bz - az * by)
+    const y = Math.fround(az * bx - ax * bz)
+    const z = Math.fround(ax * by - ay * bx)
+    const scale = 1 / (Math.sqrt(x * x + y * y + z * z) || 1)
+    n[i] = n[i + 3] = n[i + 6] = x * scale
+    n[i + 1] = n[i + 4] = n[i + 7] = y * scale
+    n[i + 2] = n[i + 5] = n[i + 8] = z * scale
+  }
+  return n
 }
 
 // Flat embroidery only needs a strip on the crown.

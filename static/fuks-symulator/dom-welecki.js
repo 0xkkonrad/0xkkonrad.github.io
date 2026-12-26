@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, welecja, gold } from './models.js'
 import { ground } from './garden.mjs'
+import { scenery } from './scenery.js'
 
 const stone = 0xe9d9bd,
   ledge = 0xfff1d7,
@@ -142,8 +143,8 @@ export function house(scene, matte, winter) {
   const map = new T.CanvasTexture(tile)
   map.colorSpace = T.SRGBColorSpace
   put(wall, new T.Mesh(new T.PlaneGeometry(0.625, 0.625), new T.MeshBasicMaterial({ map })), 2.12, 3.04, 0.406)
-  bake(wall).material = matte
-  bake(light).material = new T.MeshBasicMaterial({ vertexColors: true })
+  scenery(wall, matte)
+  scenery(light, new T.MeshBasicMaterial({ vertexColors: true }))
   return flag(scene, matte)
 }
 

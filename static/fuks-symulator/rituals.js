@@ -303,8 +303,13 @@ function route(n) {
   }
   return null
 }
+let idle = false
 export function rituals(n, touch, aim) {
   sim = n
+  // Hide the panels once when a ritual ends, then leave them alone.
+  const inactive = !n.eks && !n.cantus && !n.fiducit
+  if (inactive && idle) return
+  idle = inactive
   duet(n, touch)
   const q = n.eks ? null : n.cantus,
     e = n.eks

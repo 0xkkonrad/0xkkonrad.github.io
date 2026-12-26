@@ -63,7 +63,6 @@ export function lowerDrink(n) {
 
 export function addDrink(n, voluntary) {
   n.offer = null
-  n.steady = 0
   if (!n.drinks) n.soberTime = 0
   if (voluntary) {
     n.toasts++

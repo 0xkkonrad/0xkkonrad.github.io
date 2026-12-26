@@ -29,6 +29,9 @@ const runner = document.createElement('span')
 runner.className = 'runnerCall'
 runner.hidden = true
 $('tags').append(runner)
+// Reading viewport sizes between moving labels forces mobile browsers to lay
+// out the page again for each label. Refresh them together on resize.
+let width = innerWidth, height = innerHeight
 // Keep projected bubbles below the HUD even as long recipes wrap on phones.
 let ticketBottom = 0
 const row = $('tickets')
@@ -36,9 +39,9 @@ new ResizeObserver(() => {
   ticketBottom = row.getBoundingClientRect().bottom
   document.documentElement.style.setProperty('--ticket-bottom', Math.ceil(ticketBottom) + 'px')
 }).observe(row)
-const safeTop = () => Math.max(ticketBottom + 6, innerHeight <= 500 ? 70 : 102)
+const safeTop = () => Math.max(ticketBottom + 6, height <= 500 ? 70 : 102)
 // A pill stands on its point over a guest: a drink of 2em in 0.2em of padding and a 2px border (icons.css).
-const pillHeight = () => 2.4 * clamp(innerWidth * 0.0152, 18, 30) + 4
+const pillHeight = () => 2.4 * clamp(width * 0.0152, 18, 30) + 4
 const nap = document.createElement('span')
 nap.className = 'state sleepy nap'
 nap.innerHTML = '<b>Zzz</b>'
@@ -49,16 +52,16 @@ const zeroSeal = '<span class="zeroSeal" aria-label="Podaj piwo bezalkoholowe">0
 // Put the seal on the side opposite the speech balloon, unless it
 // would cross the edge of the screen.
 const callSide = (point) => (point.x > 58 ? -1 : 1)
-const sealMargin = () => 5 * clamp(innerWidth * 0.011, 13, 21)
+const sealMargin = () => 5 * clamp(width * 0.011, 13, 21)
 function showGuestStates(n, room) {
   const sofa = n.p.z < -6.7 && n.drinks && !n.rested && !n.cantus && !n.eks && room.project(stations.sofa, 1.4)
-  nap.hidden = !sofa || (sofa.y * innerHeight) / 100 < safeTop()
+  nap.toggleAttribute('hidden', !sofa || (sofa.y * height) / 100 < safeTop())
   if (!nap.hidden) at(nap, sofa)
   const f = n.helper
   const speech = !n.lesson && f.until > n.t && !n.charge && !n.cantus && !n.eks && n.pouring < 0 &&
     $('serviceSignal').hidden && (f.job?.helpUntil > n.t || !(n.people[n.lastCall]?.until > n.t))
   const pos = speech && room.project(f, 2.15)
-  runner.hidden = !pos || pos.y < 30 || pos.y > 77 || pos.y * innerHeight / 100 < safeTop() + 74
+  runner.toggleAttribute('hidden', !pos || pos.y < 30 || pos.y > 77 || pos.y * height / 100 < safeTop() + 74)
   if (!runner.hidden) {
     words(runner, f.words)
     at(runner, { x: clamp(pos.x, 18, 82), y: pos.y })
@@ -79,12 +82,12 @@ function showGuestStates(n, room) {
       states.set(g, label)
     }
     const point = room.project(g, (g.sleepUntil > n.t ? 1.36 : 1.77) + (g.stand ? 0.31 : 0))
-    label.hidden = !point || !!n.eks || !n.visible?.has(g.id)
+    label.toggleAttribute('hidden', !point || !!n.eks || !n.visible?.has(g.id))
     if (point) {
       const sleeping = g.sleepUntil > n.t
       let className = sleeping ? 'state sleepy' : 'state bubbles'
       if (!sleeping && g.order?.soberOnly) {
-        const onLeft = callSide(point) === 1 && (point.x * innerWidth) / 100 >= sealMargin()
+        const onLeft = callSide(point) === 1 && (point.x * width) / 100 >= sealMargin()
         className += onLeft ? ' needsZero sealLeft' : ' needsZero'
       }
       if (label.className !== className) label.className = className
@@ -126,7 +129,7 @@ function showSinger(n, room) {
   singing.line.style.transform = 'scaleX(' + clamp((s.until - n.t) / s.limit) + ')'
   const point = room.screenPoint(g)
   const speaking = g.until > n.t && g.id === n.lastCall
-  singing.badge.hidden = !point || (point.y * innerHeight) / 100 < safeTop() + 46 || speaking || !!n.charge
+  singing.badge.toggleAttribute('hidden', !point || (point.y * height) / 100 < safeTop() + 46 || speaking || !!n.charge)
   if (!singing.badge.hidden) at(singing.badge, point)
 }
 const tickets = new Map()
@@ -152,13 +155,18 @@ export function stationFor(button) {
   return recipes[button.dataset.recipe] || stations[button.dataset.recipe]
 }
 // On a short landscape screen the taps stand too close together: only the tap in use shows its picture.
-const tight = matchMedia('(max-height: 540px) and (orientation: landscape)')
+const shortScreen = matchMedia('(max-height: 540px) and (orientation: landscape)')
 // How far each tag reaches to the left and right of its tap, with its picture and without. The tags scale with the
 // window, so a new size measures them again.
 let reach = null
-const forget = () => (reach = null)
-addEventListener('resize', forget)
-document.fonts.ready.then(forget)
+let tight = shortScreen.matches
+addEventListener('resize', () => {
+  width = innerWidth
+  height = innerHeight
+  tight = shortScreen.matches
+  reach = null
+})
+document.fonts.ready.then(() => { reach = null })
 function measure() {
   const all = [...tags.values()]
   const read = (bare) => {
@@ -326,38 +334,43 @@ export function orders(n, room, aim) {
     const point = room.screenPoint(g)
     // The seal lives with the bubbles, even while the guest is speaking
     // or selected. Don't float a contradictory regular beer above his head.
-    badge.hidden =
+    badge.toggleAttribute('hidden',
       claimed || o.soberOnly ||
       !!n.eks ||
       !point ||
-      (point.y * innerHeight) / 100 < safeTop() + pillHeight() ||
+      (point.y * height) / 100 < safeTop() + pillHeight() ||
       n.t < 0.5 ||
       (selected && !approaching) ||
       (g.until > n.t && g.id === n.lastCall) ||
       !!n.charge
+    )
     if (!badge.hidden) at(badge, point)
   }
   showSinger(n, room)
-  const available = n.taps
   const atBar = !n.afterparty && !n.eks && n.p.z > 5.85 && n.pouring < 0
-  if (atBar) reach ??= measure()
+  if (!atBar) {
+    for (const el of tags.values()) el.toggleAttribute('hidden', true)
+    return
+  }
+  reach ??= measure()
+  const available = n.taps
+  const top = width <= 620 ? 110 : height <= 500 ? 48 : 68
   const row = []
   for (const [tap, el] of tags) {
-    const show = atBar && (n.lesson
+    const show = n.lesson
       ? (n.lessonAction === 'tap' || n.lesson.demo) && available.includes(tap)
-      : tap === stations.sink || (tap === stations.cupboard && !n.reserveUsed) || available.includes(tap))
+      : tap === stations.sink || (tap === stations.cupboard && !n.reserveUsed) || available.includes(tap)
     const syrup = tap.id === 'berry'
     const twin = n.secondKettle && tap.id === 'tea'
     const pos = show && (twin ? room.project(tap, 1.95)
       : room.project({ x: tap.x + (syrup ? 0.18 : 0), z: 10.18 }, 1.06))
-    const top = innerWidth <= 620 ? 110 : innerHeight <= 500 ? 48 : 68
-    const x = pos && (pos.x * innerWidth) / 100
+    const x = pos && (pos.x * width) / 100
     const aimed = aim?.obj === tap
     const form = reach?.get(el) || { wide: [0, 0], bare: [0, 0] }
-    const plain = tight.matches && !aimed
-    el.hidden = !pos || pos.y > 92 || (pos.y * innerHeight) / 100 < top
+    const plain = tight && !aimed
+    el.toggleAttribute('hidden', !pos || pos.y > 92 || (pos.y * height) / 100 < top)
     // Away from short screens a tag without a picture had no room for it a frame ago.
-    const was = !tight.matches && el.classList.contains('bare')
+    const was = !tight && el.classList.contains('bare')
     if (!el.hidden) {
       // Keep the kettle visible above its touch target.
       const y = tap.id === 'tea' && !twin ? Math.min(92, pos.y + 5) : pos.y
@@ -365,9 +378,9 @@ export function orders(n, room, aim) {
     }
   }
   const stein = porcelainTap(n, plan)
-  for (const [i, { x, bare }] of fitTags(row, innerWidth).entries()) {
+  for (const [i, { x, bare }] of fitTags(row, width).entries()) {
     const { el, tap, y, aimed } = row[i]
-    at(el, { x: (x * 100) / innerWidth, y })
+    at(el, { x: (x * 100) / width, y })
     el.classList.toggle('bare', bare)
     el.classList.toggle('selected', aimed)
     if (n.leak?.tap === tap) {
@@ -390,34 +403,35 @@ export function call(n, room, summoned = false) {
     g = n.outside ? n.visitors?.find(guest => guest.id === n.lastCall) : n.people[n.lastCall]
   const announcingSong = n.cantus?.answer === null && g === n.cantus.caller
   if (summoned || n.eks || announcingSong || !g || g.until <= n.t || n.phase !== 'play' || !runner.hidden || !$('serviceSignal').hidden) {
-    el.hidden = true
+    el.toggleAttribute('hidden', true)
     return
   }
   const point = room.screenPoint(g)
   const left = (g.x - n.p.x) * Math.cos(n.p.orbit) - (g.z - n.p.z) * Math.sin(n.p.orbit) < 0
   const topEdge = safeTop()
-  const high = point && (point.y * innerHeight) / 100 < topEdge + 78
+  const high = point && (point.y * height) / 100 < topEdge + 78
   const side = point ? callSide(point) : left ? -1 : 1
-  const bubbleWidth = Math.min(innerWidth * 0.84, 400)
+  const bubbleWidth = Math.min(width * 0.84, 400)
   // With a narrow viewport there may be no clear side for a high call.
   // Place those words below the guest, leaving the bubbles and face clear.
-  const space = high && ((side > 0 ? 100 - point.x : point.x) * innerWidth) / 100
-  const below = high && g.order?.soberOnly && (space < bubbleWidth + 36 || innerWidth - space < sealMargin())
-  const margin = ((bubbleWidth / 2 + 6) * 100) / innerWidth
+  const space = high && ((side > 0 ? 100 - point.x : point.x) * width) / 100
+  const below = high && g.order?.soberOnly && (space < bubbleWidth + 36 || width - space < sealMargin())
+  const margin = ((bubbleWidth / 2 + 6) * 100) / width
   let y = point
-    ? Math.max(((topEdge + (high ? 49 : 15)) * 100) / innerHeight, point.y + (high ? 8 : -1))
-    : Math.max(22, ((topEdge + 52) * 100) / innerHeight)
+    ? Math.max(((topEdge + (high ? 49 : 15)) * 100) / height, point.y + (high ? 8 : -1))
+    : Math.max(22, ((topEdge + 52) * 100) / height)
   if (below) y = Math.max(y, room.project(g, g.stand ? 1.32 : 1.01)?.y ?? point.y + 20)
   // A high call normally sits beside the guest. When the rail pushes the words
   // well below him, or a narrow screen leaves no room at his side, hang them
   // straight under him with the tail pointing back up.
-  const aside = high && clamp(point.x + (side * (bubbleWidth * 0.5 + 30) * 100) / innerWidth, margin, 100 - margin)
-  const pushed = high && topEdge + 49 - ((point.y + 8) * innerHeight) / 100 > 34
-  const squeezed = high && (Math.abs(aside - point.x) * innerWidth) / 100 < bubbleWidth * 0.5 + 8
+  const aside = high && clamp(point.x + (side * (bubbleWidth * 0.5 + 30) * 100) / width, margin, 100 - margin)
+  const pushed = high && topEdge + 49 - ((point.y + 8) * height) / 100 > 34
+  const squeezed = high && (Math.abs(aside - point.x) * width) / 100 < bubbleWidth * 0.5 + 8
   const under = !below && (pushed || squeezed)
   const center = !point ? 50 : high && !below && !under ? aside : clamp(point.x, margin, 100 - margin)
   el.hidden = false
-  el.className = below ? 'below' : point ? (high ? (under ? 'side under' : 'side') : 'above') : 'away'
+  const className = below ? 'below' : point ? (high ? (under ? 'side under' : 'side') : 'above') : 'away'
+  if (el.className !== className) el.className = className
   words(el, point ? g.words : (left ? '‹  ' : '') + g.words + (left ? '' : '  ›'))
   if (lastAnnouncement !== g.until) {
     lastAnnouncement = g.until
@@ -427,7 +441,7 @@ export function call(n, room, summoned = false) {
   if (point)
     el.style.setProperty(
       '--tail',
-      clamp(((point.x - center) * innerWidth) / 100, -bubbleWidth * 0.4, bubbleWidth * 0.4) + 'px',
+      clamp(((point.x - center) * width) / 100, -bubbleWidth * 0.4, bubbleWidth * 0.4) + 'px',
     )
   at(el, { x: center, y: Math.min(y, n.cantus ? 48 : summoned ? 54 : 75) })
 }

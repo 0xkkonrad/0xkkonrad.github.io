@@ -3,6 +3,7 @@ import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, gold } from '.
 import { basins, bell, bust, concertBeat, concertSeconds, fountain, ground } from './garden.mjs'
 import { clamp, angle } from './map.mjs'
 import { shade } from './hall.js'
+import { scenery } from './scenery.js'
 
 const bronze = 0x254942, sandstone = 0xe9c597, dark = 0x957367, amber = 0xffc164
 const turn = PI * 2
@@ -116,8 +117,8 @@ function promenade(scene, matte, winter) {
       box(bed, 0xb59975, x, ground(z) + 0.04, z, 0.405, 0.086, 0.44).rotation.y = k * a
     }
   }
-  bake(bed).material = matte
-  bake(glow).material = lit
+  scenery(bed, matte)
+  scenery(glow, lit)
 }
 
 // Two mirrored lily bowls and a larger, two-tier fountain. Each line of
@@ -167,9 +168,8 @@ function waterworks(scene, matte, winter) {
       jets.push({ point, b, scale })
     }
   }
-  bake(bases).material = matte
-  const stream = bake(arcs)
-  stream.material = lit.clone()
+  scenery(bases, matte)
+  const stream = scenery(arcs, lit.clone())
   const spray = new T.InstancedMesh(new T.OctahedronGeometry(0.043), new T.MeshBasicMaterial({ color: 0xf5ffff }), jets.length * 3)
   spray.frustumCulled = false
   scene.add(spray)
@@ -222,6 +222,8 @@ function waterworks(scene, matte, winter) {
         coin.rotation.x = age * 29
       }
     }
+    spray.visible = stream.visible
+    if (!spray.visible) return
     for (let i = 0; i < jets.length; i++) {
       const { b, point, scale } = jets[i]
       for (let j = 0; j < 3; j++) {

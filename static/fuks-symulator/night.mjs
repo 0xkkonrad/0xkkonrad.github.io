@@ -176,7 +176,6 @@ export class Night {
     this.toasts = this.soberTime = this.sweetTime = this.unsteadyPasses = this.nextToast = 0
     this.offer = this.toastHost = null
     this.toastAt = -Infinity
-    this.steady = 0
     this.rested = false
     this.recovery = null
     this.silence = 0
@@ -236,7 +235,7 @@ export class Night {
     return recipes[this.tapKind]
   }
   get impairment() {
-    return this.t < this.steady ? 0 : Math.min(4, this.drinks)
+    return Math.min(4, this.drinks)
   }
   get toastTarget() {
     return toastTarget(this)
@@ -919,13 +918,13 @@ export class Night {
       if (type === 'sofa' && (this.rested || !this.drinks)) {
         return
       }
-      const wash = type === 'sink' && (this.dirty || this.hands.some(Boolean))
+      const wash = type === 'sink'
       if (wash && !this.dirty && !unwantedHands(this).length) {
-        this.note('Te kufle są zamówione', 1.25)
+        if (this.hands.some(Boolean)) this.note('Te kufle są zamówione', 1.25)
         return
       }
       this.p.goal = Math.atan2(g.x - this.p.x, this.p.z - g.z)
-      this.recovery = { ...aim, at: this.t, wash, total: type === 'sofa' ? napSeconds : wash ? 1.05 + this.dirty * 0.14 : 8 }
+      this.recovery = { ...aim, at: this.t, wash, total: wash ? 1.05 + this.dirty * 0.14 : napSeconds }
     } else if (type === 'piano' && !this.pianoUsed && !this.cantus && !this.singer) {
       this.pianoUsed = true
       this.silence = this.t + 10
@@ -1081,9 +1080,6 @@ export class Night {
           lowerDrink(this)
           this.rested = true
           this.note('−1 kufel', 2)
-        } else {
-          this.steady = this.t + 21
-          this.note('Pewna ręka · 21 s', 2)
         }
         this.release()
       }
