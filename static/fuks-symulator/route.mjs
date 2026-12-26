@@ -1,7 +1,7 @@
 // Tap or click to go: the room as a lattice of places to stand, the way
 // between two of them, and steering that runs it without spilling.
 import { walkSpeed } from './physics.mjs'
-import { solids, stopRadius, target, clamp } from './map.mjs'
+import { acrossWall, clamp, handOffReach, solids, stopRadius, target, walkerClearance } from './map.mjs'
 
 // A 20 cm lattice with a line down the middle of both central aisles.
 const cell = 0.2
@@ -62,7 +62,7 @@ function survey(state) {
   const gaps = furniture().slice()
   for (const g of state.people) {
     if (!g.present) continue
-    const r = g.stand ? 0.75 : 0.65
+    const r = state.p === state.helper && g === state.roamer ? walkerClearance : g.stand ? 0.75 : 0.65
     lower(gaps, g.x, g.z, r + roomy + cell, (x, z) => Math.hypot(x - g.x, z - g.z) - r)
   }
   for (const o of [...state.shards, ...state.puddles])
@@ -176,10 +176,15 @@ function fence(gaps) {
 // A tap on a table, a wall or a chair means the nearest floor beside it.
 // From the hall side of the doorway the nearest floor is on that side, a
 // step back from the threshold.
-function floor(gaps, x, z, hall) {
-  x = clamp(x, -6, 6)
-  z = clamp(z, -10.8, 10.8)
-  const reach = 2.4
+function floor(gaps, { x, z, hall, handoff }) {
+  if (!handoff) {
+    x = clamp(x, -6, 6)
+    z = clamp(z, -10.8, 10.8)
+  }
+  // A player can squeeze behind a chair where no path fits on the grid.
+  // Let the runner choose any reachable spot close enough to take a mug.
+  const meeting = handoff && new Map()
+  const reach = handoff ? handOffReach : 2.4
   let best = -1,
     least = Infinity
   const i0 = Math.max(0, Math.ceil((x - reach - west) / cell)),
@@ -190,12 +195,18 @@ function floor(gaps, x, z, hall) {
     for (let i = i0; i <= i1; i++) {
       const k = j * cols + i
       if (gaps[k] < 0.06 || (hall && nodeZ(k) < sill + 0.2)) continue
-      const d = Math.hypot(west + i * cell - x, north + j * cell - z) + (gaps[k] < snug ? 0.5 : 0)
+      const gap = Math.hypot(nodeX(k) - x, nodeZ(k) - z)
+      const d = gap + (gaps[k] < snug ? 0.5 : 0)
+      if (meeting) {
+        if (gap <= reach && !acrossWall({ x: nodeX(k), z: nodeZ(k) }, handoff)) meeting.set(k, 3 * d)
+        continue
+      }
       if (d < least) {
         least = d
         best = k
       }
     }
+  if (meeting) return meeting.size ? { goals: meeting, spread: reach, centre: handoff } : null
   if (best < 0) return null
   const centre = { x: nodeX(best), z: nodeZ(best) }
   const exact = gapAt(gaps, x, z) >= 0.12 && least < cell ? { x, z } : null
@@ -376,7 +387,7 @@ function chart(state, trip) {
   const map = survey(state)
   const hall = trip.obj ? state.p.z >= sill && trip.obj.z >= sill : trip.spot.hall
   if (hall) fence(map.gaps)
-  const goal = trip.obj ? stands(state, map.gaps, trip.obj) : floor(map.gaps, trip.spot.x, trip.spot.z, hall)
+  const goal = trip.obj ? stands(state, map.gaps, trip.obj) : floor(map.gaps, trip.spot)
   const { p } = state
   const nodes = goal && search(map, footing(map.gaps, p), goal)
   // Nothing to use there any more, or no way through.
@@ -404,6 +415,15 @@ export function begin(state, { obj = null, x, z, eye = null, pointer = null }) {
   const spot = obj ? null : threshold(state.p, { x, z, eye })
   const trip = { obj, spot, pointer, phase: 'go', result: null, pace: state.p.speed, retried: false }
   return chart(state, trip) ? trip : null
+}
+// An actor's world position is unambiguous. The camera's tap correction
+// at the clubroom door would send a rendezvous to the wrong side of it.
+export function pathBetween(state, from, to) {
+  const { x, z } = to
+  const walker = Object.create(state)
+  walker.p = from
+  const trip = { spot: { x, z, hall: from.z >= sill && z >= sill, handoff: to === state.p ? to : null } }
+  return chart(walker, trip) ? trip.path : null
 }
 // Slow gently on arrival. Manual steering can take over immediately.
 function finish(state, trip, result) {

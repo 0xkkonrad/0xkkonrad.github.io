@@ -326,7 +326,7 @@
 /* Keep the longest answer clear of the touch action button. */
 @media (orientation: landscape) {
   body.touch #pagina {
-    max-width: min(72vw, 100vw - 2 * (var(--edge-r) + var(--action) + 10px));
+    max-width: min(72vw, 100vw - 2 * (max(var(--edge-l), var(--edge-r)) + var(--action) + 10px));
   }
 }
 /* A guest who wants to sing shares the ticket rail without reading as a drink. */

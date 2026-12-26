@@ -683,7 +683,7 @@ export function helper(scene, stein) {
       actor.wobbleAt = state.t
     }
     p.yaw = facing
-    p.speed = f.speed ?? 1.28
+    p.speed = state.fiducit ? 0 : f.speed
     p.vx = Math.sin(p.yaw) * p.speed
     p.vz = -Math.cos(p.yaw) * p.speed
     const pose = update(dt, actor, reduced)

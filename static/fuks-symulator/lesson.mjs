@@ -64,6 +64,7 @@ export function teach(n, dt) {
     runHelper(n, dt)
     if (l.step === 'handoff' && (f.job || n.delegated)) l.step = 'together'
     if (n.served === 3) {
+      f.speed = 0
       l.step = 'dash'
       const host = n.people[0]
       host.present = host.stand = true
@@ -90,14 +91,14 @@ export function lessonAction(n) {
   }
 }
 
-export function lessonCue(n, touch) {
+export function lessonCue(n, touch, leftHanded = false) {
   const step = n.lesson.step
   const hold = touch ? 'Przytrzymaj „Nalej”' : 'Przytrzymaj E'
   if (n.pourFix) return [n.pourFix.high ? 'Za dużo. Poczekaj chwilę.' : 'Za mało. Poczekaj chwilę.']
   if (n.pouring >= 0 || n.charge) return ['Puść na zielonym']
   const tap = recipes.light
   switch (step) {
-    case 'follow': return [touch ? 'Chodź za mną! Steruj lewym kciukiem.' : 'Chodź za mną!  ·  WASD', n.helper]
+    case 'follow': return [touch ? `Chodź za mną! Steruj ${leftHanded ? 'prawym' : 'lewym'} kciukiem.` : 'Chodź za mną!  ·  WASD', n.helper]
     case 'demo': return ['Patrz, tak nalewam jasne.']
     case 'pour': return [hold + ' przy kranie', tap]
     case 'double': return [n.hands.some(Boolean) ? 'Jeszcze jedno jasne' : 'Wróć po dwa jasne', tap]

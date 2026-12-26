@@ -160,7 +160,7 @@ export class Night {
       until: 0,
       glass: 0,
     }))
-    this.helper = { x: -2.47, z: 3.71, yaw: Math.PI, leg: 0, step: 0, job: null }
+    this.helper = { x: -2.47, z: 3.71, yaw: Math.PI, leg: 0, step: 0, speed: 0, job: null }
     this.hands = [null, null]
     this.gestures = [null, null]
     this.loose = []
@@ -985,6 +985,7 @@ export class Night {
     if (this.afterparty) {
       if (this.notice?.until <= this.t) this.notice = null
       tickHousehold(this, dt, input)
+      runHelper(this, dt)
       walk(this, input, dt)
       stepParty(this, dt)
       return

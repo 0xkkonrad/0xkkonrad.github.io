@@ -2,6 +2,7 @@ import { aimLens, atCamera, firstPerson, focus, moveLens } from './camera.mjs'
 import { clamp } from './map.mjs'
 import { icon } from './icons.mjs'
 import { gardenLens } from './garden.mjs'
+import { steeringSide } from './stick.mjs'
 
 const css = document.createElement('link')
 css.rel = 'stylesheet'
@@ -119,6 +120,10 @@ export function createCamera(room, canvas, { onShot, onExit }) {
   $('zoomOut').onclick = () => zoom(lens.zoom - 0.25)
   $('zoomIn').onclick = () => zoom(lens.zoom + 0.25)
   panel.oncontextmenu = (e) => e.preventDefault()
+  // Keep a fast drag from eating the next tap on a camera button.
+  panel.addEventListener('touchstart', (e) => {
+    if (!e.target.closest('button')) e.preventDefault()
+  }, { passive: false })
   panel.addEventListener(
     'wheel',
     (e) => {
@@ -132,7 +137,7 @@ export function createCamera(room, canvas, { onShot, onExit }) {
     if (!night || e.target.closest('button')) return
     e.preventDefault()
     panel.setPointerCapture(e.pointerId)
-    if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && !walk) {
+    if (steeringSide(e, 0.4) && !walk) {
       walk = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }
     } else if (!pan) pan = { id: e.pointerId, x: e.clientX, y: e.clientY, total: 0 }
   }

@@ -156,17 +156,17 @@ const tips = [
   ],
 ]
 
-function controls(touch) {
+function controls(touch, leftHanded) {
   return touch
     ? [
-        ['Lewy kciuk', 'Ruch'],
+        [leftHanded ? 'Prawy kciuk' : 'Lewy kciuk', 'Ruch'],
         ['Zryw', 'Przytrzymaj, żeby powtarzać zryw'],
-        ['Stuknij cel', 'Gość, kran lub podłoga po prawej'],
+        ['Stuknij cel', 'Gość, kran lub podłoga po ' + (leftHanded ? 'lewej' : 'prawej')],
         ['Przycisk akcji', 'Weź, nalej lub podaj'],
         ['Trzymaj i puść', 'Nalewanie i podanie'],
         ['Eks', 'Trzymaj ↑ Puść ↓'],
         ['Fiducit!', 'Przytrzymaj i przesuń palec ↑ ↓'],
-        ['Aparat', 'Lewy kciuk porusza, prawy kadruje'],
+        ['Aparat', leftHanded ? 'Prawy kciuk porusza, lewy kadruje' : 'Lewy kciuk porusza, prawy kadruje'],
       ]
     : [
         ['WASD / ↑ ← ↓ →', 'Ruch'],
@@ -220,15 +220,23 @@ export function showGuide(dialog, view, ctx) {
     button('Od nowa', () => play(night.preset || night.challenge))
     button('Menu', menu)
   } else if (view === 'controls') {
-    article.innerHTML = controls(touch)
-      .map(([k, a]) => '<p><b>' + k + '</b><span>' + a + '</span></p>')
-      .join('')
-    for (const [label, setting] of [['Wibracje', ctx.haptics], ['Święta', ctx.winter]]) {
+    const legend = () => {
+      article.innerHTML = controls(touch, ctx.handedness && ctx.handedness.enabled())
+        .map(([k, a]) => '<p><b>' + k + '</b><span>' + a + '</span></p>')
+        .join('')
+    }
+    legend()
+    for (const [label, setting] of [['Tryb leworęczny', ctx.handedness], ['Wibracje', ctx.haptics], ['Święta', ctx.winter]]) {
       if (!setting) continue
-      const toggle = button(label, () => { setting.toggle(); sync() })
+      const toggle = button(label, () => {
+        setting.toggle()
+        sync()
+        if (setting === ctx.handedness) legend()
+      })
+      toggle.setAttribute('aria-label', label)
       const sync = () => {
         toggle.setAttribute('aria-pressed', String(setting.enabled()))
-        toggle.textContent = label + (setting.enabled() ? ' ✓' : ' ○')
+        toggle.textContent = label + (setting.enabled() ? '\u00a0✓' : '\u00a0○')
       }
       sync()
     }

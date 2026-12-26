@@ -1,7 +1,7 @@
-import { acrossWall, angle, aisleClear, distance, stopRadius } from './map.mjs'
+import { acrossWall, angle, aisleClear, distance, handOffReach, stopRadius, walkerClearance, waterReach } from './map.mjs'
 import { inviteToast } from './sobriety.mjs'
 import { canCarry, pick, prepPlan } from './service.mjs'
-import { begin } from './route.mjs'
+import { pathBetween } from './route.mjs'
 
 const tour = [
   [-2.47, -3.04],
@@ -31,6 +31,7 @@ function needsHelp(n) {
 
 export function startWash(n, count, porcelain = false) {
   const f = n.helper
+  if (f.job?.m) f.pair = null
   f.split = null
   f.job = { dirty: count, route: 0 }
   if (porcelain) n.personalMug = f.job
@@ -86,7 +87,7 @@ function blockedStep(n, target, dx, dz) {
   const [x, z] = target
   const inAisle = Math.abs(dz) > Math.abs(dx) && Math.abs(f.x - x) < 0.5 && Math.abs(x) > 2 && Math.abs(x) < 2.5
   const guestHere = f.job?.g && Math.abs(f.job.g.x - x) < 2.96 && f.job.g.z > -3
-  if (!f.detour && inAisle && !guestHere && aisleClear(n, -Math.sign(x) * 2)) {
+  if (!f.away && !f.detour && inAisle && !guestHere && aisleClear(n, -Math.sign(x) * 2)) {
     const back = z > 0 ? -3.04 : 4.52
     f.detour = {
       target,
@@ -112,6 +113,7 @@ function propose(n) {
   const f = n.helper
   if (f.job || f.eks || n.eks || n.pouring >= 0 || n.charge) return null
   if (!n.hands.every(m => m && m.fill >= 0.66 && m.foam <= 0.19)) return null
+  if (f.unreachable && n.t < f.unreachable.retry && distance(n.p, f.unreachable) < 0.2) return null
   const old = f.split
   if (old && old.g.order === old.order && old.partner.order === old.other &&
       n.hands[old.hand] === old.m && n.hands[1 - old.hand] === old.second) return old
@@ -177,8 +179,11 @@ export function teamBonus(n, order, byHelper) {
   return n.t <= pair.until ? 150 : 0
 }
 
-// Use the same walkable floor as tap-to-move for trips off the circuit.
-// Re-plan a moving rendezvous only when the player has actually moved.
+const within = (a, b, reach) => distance(a, b) <= reach && !acrossWall(a, b)
+const canServe = (f, g) => within(f, g, g.z < -3 ? 3.32 : 2.96)
+
+// Off the circuit, the closest free floor tile may still be too far from
+// the customer. In that case approach the obstruction and sweep it.
 function shortcut(n) {
   const f = n.helper, g = f.job?.g
   if (g && !f.away && !f.pair && f.z < 5.2) return
@@ -187,21 +192,35 @@ function shortcut(n) {
     : f.away ? { x: lane, z: f.z > 0 ? 4.52 : -3.04 } : null
   if (!goal) return
   const task = f.split || g || 'return'
-  if (f.path?.task !== task || (n.t >= f.path.review && distance(goal, f.path) > 0.85)) {
-    const from = { ...n, p: f }
-    // When both aisles are blocked, walk up to the obstruction. The
-    // normal stride check below stops him and starts sweeping.
-    const trip = begin(from, goal) || begin({ ...from, shards: [], puddles: [], block: null }, goal)
+  if (task === 'return' && distance(f, goal) < 0.45) {
+    f.leg = lane < 0 ? 0 : 2
+    f.path = null
+    f.away = false
+    return
+  }
+  if (f.path?.task !== task || (n.t >= f.path.review && (!f.path.points.length || distance(goal, f.path) > 0.85))) {
+    const usable = p => f.split ? within(p, n.p, handOffReach) : g ? canServe(p, g) : distance(p, goal) < 0.45
+    let path = pathBetween(n, f, goal)
+    if ((!path || !usable(path.at(-1))) && (n.shards.length || n.puddles.length || n.block)) {
+      const clear = Object.assign(Object.create(n), { shards: [], puddles: [], block: null })
+      path = pathBetween(clear, f, goal)
+    }
+    // At the very back of a row of chairs even a handoff may be out of
+    // reach. Keep patrolling until the player steps out or a guest moves.
+    if (!path && f.split) {
+      f.unreachable = { x: goal.x, z: goal.z, retry: n.t + 4 }
+      f.split = null
+      return f.away ? shortcut(n) : undefined
+    }
     f.path = {
       task, x: goal.x, z: goal.z, review: n.t + 0.4,
-      points: trip ? trip.path.slice(1).map(p => [p.x, p.z]) : [],
+      points: path ? path.slice(1).map(p => [p.x, p.z]) : [],
     }
-    f.away = !!trip
+    f.away = true
     f.leg = lane < 0 ? 0 : 2
   }
-  if (f.path.points.length) return f.path.points[0]
-  f.path = null
-  f.away = false
+  // Don't fall through to a straight patrol stride while off the path.
+  return f.path.points[0] ?? null
 }
 
 export function runHelper(n, dt) {
@@ -217,10 +236,13 @@ export function runHelper(n, dt) {
     f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
     return
   }
-  if (n.waterOffered && !f.job && !f.split && !f.eks && distance(n.p, f) < 3.2) {
-    f.speed = 0
-    f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
-    return
+  if (n.waterOffered && !n.eks && !f.job && !f.split && !f.eks && !f.sweep && within(n.p, f, waterReach)) {
+    f.waterUntil ??= n.t + 2.5
+    if (n.t < f.waterUntil) {
+      f.speed = 0
+      f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
+      return
+    }
   }
   if (f.sweep) {
     const { obj, at, total } = f.sweep
@@ -232,7 +254,7 @@ export function runHelper(n, dt) {
   }
   if (!f.split && !n.lesson) collectOnRoute(n)
   const job = f.job
-  if ((job?.helpUntil > n.t && job.m) || (f.split && distance(f, n.p) < 1.28 && !acrossWall(f, n.p))) {
+  if ((job?.helpUntil > n.t && job.m) || (f.split && within(f, n.p, handOffReach))) {
     f.speed = 0
     f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)
     return
@@ -243,10 +265,12 @@ export function runHelper(n, dt) {
     f.until = job.helpUntil
   }
   // Walk the rectangular circuit in the two free aisles, stopping beside a customer.
-  if (job?.g && !acrossWall(f, job.g) && distance(f, job.g) < (job.g.z < -3 ? 3.32 : 2.96)) {
+  if (job?.g && canServe(f, job.g)) {
     f.job = null
-    if (!n.serve(job.g, job.m, true)) startWash(n, 1, job.m.porcelain)
-    else if (f.leadAt !== n.t) quip(n, ['Ty następny, ja łapię oddech!', 'Do usług! Kto następny?', 'W duecie raźniej!'])
+    if (!n.serve(job.g, job.m, true)) {
+      f.pair = null
+      startWash(n, 1, job.m.porcelain)
+    } else if (f.leadAt !== n.t) quip(n, ['Ty następny, ja łapię oddech!', 'Do usług! Kto następny?', 'W duecie raźniej!'])
   }
   if (f.eks) {
     if (n.eks || n.t - f.eks.started > 4.5) f.eks = null
@@ -262,20 +286,29 @@ export function runHelper(n, dt) {
   }
   if (n.eks && f.job?.wall) {
     f.job = null
+    f.away = true
+    f.path = f.detour = null
+    f.speed = 0
     return
   }
   const stepTo = shortcut(n)
+  if (stepTo === null) {
+    f.speed = 0
+    return
+  }
   const errand = f.job?.dirty || f.job?.wall || f.job?.returning ? f.job : null
   if (!stepTo && errand && !errand.points) {
     const lane = f.x < 0 ? -2.07 : 2.07
     errand.points = errand.dirty
       ? [
           [lane, 4.55],
-          [0, 6.85],
-          [0.2, 8.06],
+          // Approach the doorway down the centre. Impatient guests
+          // wait one metre either side and can stay until expiry.
+          [0, 5.5],
+          [0, 8.06],
           [3.86, 8.56],
-          [0.2, 8.06],
-          [0, 6.85],
+          [0, 8.06],
+          [0, 5.5],
           [lane, 4.55],
         ]
       : [
@@ -309,11 +342,17 @@ export function runHelper(n, dt) {
     }
   }
   const walker = n.roamer
-  if (walker && distance(f, walker) < 0.9 && (walker.x - f.x) * dx + (walker.z - f.z) * dz > 0) {
+  if (walker && distance(f, walker) < walkerClearance && (walker.x - f.x) * dx + (walker.z - f.z) * dz > 0) {
+    // A guest can walk into the route and then wait at the kitchen.
+    // Give him a moment to pass before going around him.
+    if (stepTo && n.t >= f.path.review) f.path = null
     f.speed = 0
     return
   }
-  if (length < 0.035) {
+  // A planned endpoint can be just inside serving range. Walk the last
+  // centimetres even when a normal patrol corner would already count.
+  if (length < (stepTo ? 0.00001 : 0.035)) {
+    f.speed = 0
     if (f.detour?.points.length) {
       f.detour.points.shift()
       return

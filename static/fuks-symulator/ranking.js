@@ -1,7 +1,7 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.2.0'
+export const version = '1.3.0'
 const season = 1
 // Public web app. Only the script has access to the private workbook.
 const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'

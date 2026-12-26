@@ -720,6 +720,7 @@ noscript {
 body.touch {
   --action: clamp(80px, 22vmin, 100px);
   --dash: calc(var(--action) * 0.76);
+  --dash-offset: calc(var(--action) + 12px);
   --edge-l: max(4vw, env(safe-area-inset-left));
   --edge-r: max(4vw, env(safe-area-inset-right));
   --edge-b: max(3.4vh, 14px, env(safe-area-inset-bottom));
@@ -800,7 +801,7 @@ body.touch #touch {
   pointer-events: none;
 }
 #dash {
-  right: calc(var(--edge-r) + var(--action) + 12px);
+  right: calc(var(--edge-r) + var(--dash-offset));
   bottom: calc(var(--edge-b) + (var(--action) - var(--dash)) / 2);
   width: var(--dash);
   height: var(--dash);
@@ -832,12 +833,18 @@ body.touch #touch {
   scale: 0.94;
 }
 @media (orientation: landscape) {
+  body.touch {
+    --dash-offset: calc((var(--action) - var(--dash)) / 2);
+  }
   #dash {
-    right: calc(var(--edge-r) + (var(--action) - var(--dash)) / 2);
     bottom: calc(var(--edge-b) + var(--action) + 10px);
   }
   body.touch #chain {
     bottom: calc(var(--edge-b) + var(--action) + 10px);
+  }
+  .touch.leftHanded #chain {
+    left: auto;
+    right: var(--edge-r);
   }
 }
 #stick,
@@ -867,12 +874,24 @@ body.touch #touch {
   background: var(--cream);
   border-radius: 50%;
 }
-/* Where the left thumb goes. The live ring opens wherever it lands. */
+/* Resting mark only. The live ring opens wherever the thumb lands. */
 #stickHome {
   left: var(--edge-l);
   width: var(--action);
   height: var(--action);
   opacity: 0.4;
+}
+.touch.leftHanded #stickHome {
+  left: auto;
+  right: var(--edge-r);
+}
+.touch.leftHanded #use {
+  right: auto;
+  left: var(--edge-l);
+}
+.touch.leftHanded #dash {
+  right: auto;
+  left: calc(var(--edge-l) + var(--dash-offset));
 }
 #stickHome i {
   width: 34px;
@@ -1167,6 +1186,9 @@ kbd {
 }
 #gulp.pressed {
   background: var(--cue);
+}
+.touch.leftHanded #gulp {
+  order: -1;
 }
 #beatCue {
   font-size: 1.38em;
@@ -1493,7 +1515,7 @@ kbd {
     width: 69vw;
   }
   body.touch #hud #meter {
-    width: min(69vw, 100vw - 2 * (var(--edge-r) + var(--action) + 8px));
+    width: min(69vw, 100vw - 2 * (max(var(--edge-l), var(--edge-r)) + var(--action) + 8px));
   }
   #power {
     height: 7.8vh;
@@ -1765,6 +1787,16 @@ kbd {
   #scoreGoal, #toastBonus { font-size: 11px }
 }
 @media (max-height: 540px) and (orientation: landscape) { #joinToast { right: 84px; bottom: 96px } }
+.touch.leftHanded #joinToast {
+  left: var(--edge-l);
+  right: auto;
+  bottom: max(20%, var(--edge-b) + var(--action) + 12px);
+}
+@media (orientation: landscape) {
+  .touch.leftHanded #joinToast {
+    left: calc(var(--edge-l) + var(--action) + 12px);
+  }
+}
 
 #mirrorTools {
   position: absolute;

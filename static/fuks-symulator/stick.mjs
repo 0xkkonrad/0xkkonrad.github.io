@@ -12,6 +12,15 @@ const straight = 0.16
 
 export const stickRadius = (width, height) => clamp(Math.min(width, height) * 0.17, 52, 78)
 
+// Measure from the steering edge only when the thumb lands. Moving it
+// across the middle must never change its role or reverse its direction.
+export const leftHanded = () => document.body.classList.contains('leftHanded')
+export function steeringSide(e, share = 0.45) {
+  if (e.pointerType !== 'touch') return false
+  const x = leftHanded() ? innerWidth - e.clientX : e.clientX
+  return x < innerWidth * share
+}
+
 export function createStick(x, y, radius) {
   return { x, y, radius, knobX: 0, knobY: 0, dx: 0, dy: 0, push: 0 }
 }

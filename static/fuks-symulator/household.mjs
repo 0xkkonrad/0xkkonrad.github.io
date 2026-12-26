@@ -43,6 +43,7 @@ export function tickHousehold(n, dt, input) {
   if (input?.x || input?.forward || n.singer || n.cantus || n.eks) n.looking = false
   if (!n.waterUsed && n.drinks >= 3 && !n.helper.job && !n.helper.eks && !n.eks && !n.waterOffered) {
     n.waterOffered = true
+    n.helper.waterUntil = null
     n.helper.words = 'Fuksie, mam dla ciebie wodę!'
     n.helper.until = n.t + 4
   }

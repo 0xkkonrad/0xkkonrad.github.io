@@ -7,6 +7,8 @@
 }
 #viewfinder {
   --frame: clamp(13px, 3.8vmin, 44px);
+  --finder-left: max(calc(var(--frame) + 10px), env(safe-area-inset-left));
+  --finder-right: max(calc(var(--frame) + 10px), env(safe-area-inset-right));
   --finderInk: #061819e6;
   position: fixed;
   inset: 0;
@@ -97,18 +99,18 @@
 .finderBrand {
   flex-direction: column;
   gap: 0;
-  left: calc(var(--frame) + 10px);
+  left: var(--finder-left);
   font: 400 1.17em var(--display);
   text-transform: uppercase;
   color: var(--gold);
 }
 #leaveCamera {
-  right: calc(var(--frame) + 10px);
+  right: var(--finder-right);
 }
 .zoomDial,
 .finderHelp,
 #finderStick {
-  bottom: calc(var(--frame) + 10px);
+  bottom: max(calc(var(--frame) + 10px), env(safe-area-inset-bottom));
 }
 .finderHelp {
   left: calc(var(--frame) + 10px);
@@ -116,7 +118,7 @@
   line-height: 1.17;
 }
 .zoomDial {
-  right: calc(var(--frame) + 10px);
+  right: var(--finder-right);
   display: flex;
   align-items: center;
   font-variant-numeric: tabular-nums;
@@ -139,7 +141,7 @@
   }
 }
 #shutter {
-  bottom: calc(var(--frame) + 8px);
+  bottom: max(calc(var(--frame) + 8px), env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   border: 6px double var(--finderInk);
@@ -186,7 +188,7 @@
   display: none;
   width: 80px;
   height: 80px;
-  left: calc(var(--frame) + 10px);
+  left: var(--finder-left);
   border: 2px solid var(--cream);
   border-radius: 50%;
   align-items: center;
@@ -200,6 +202,14 @@
 }
 .touch #finderStick {
   display: flex;
+}
+.touch.leftHanded #finderStick {
+  left: auto;
+  right: var(--finder-right);
+}
+.touch.leftHanded .zoomDial {
+  right: auto;
+  left: var(--finder-left);
 }
 .touch .finderHelp {
   display: none;

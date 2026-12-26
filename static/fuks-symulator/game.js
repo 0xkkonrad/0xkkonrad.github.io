@@ -31,7 +31,7 @@ import { recipes, syrupHint, unwantedHands } from './service.mjs'
 import { veteran } from './curve.mjs'
 import { arriving, herald, leadPace, onStage, typedAhead } from './staging.mjs'
 import { actionFor, timed } from './action.mjs'
-import { createStick, isTap, moveStick, outside, resting, stickRadius } from './stick.mjs'
+import { createStick, isTap, leftHanded, moveStick, outside, resting, steeringSide, stickRadius } from './stick.mjs'
 import { begin, halt, steer, within } from './route.mjs'
 import { icon as picture } from './icons.mjs'
 
@@ -140,6 +140,7 @@ try {
   winterEnabled = localStorage.getItem('fuks.winter') !== 'false'
   best = Number(localStorage.getItem('fuks.knajpa.five.best')) || 0
   vibration = localStorage.getItem('fuks.vibration') !== 'false'
+  document.body.classList.toggle('leftHanded', localStorage.getItem('fuks.leftHanded') === 'true')
   muted = localStorage.getItem('fuks.mute') === 'true'
 } catch {
   storageProblem('Nie udało się odczytać rekordu.')
@@ -771,6 +772,7 @@ function throwAt(point) {
   throwSnow(world, hit)
 }
 function gardenTap(point) {
+  if (touch() && outside(point.x, point.y, $('stickHome').getBoundingClientRect()) < 12) return
   if (canThrow(garden)) return throwAt(point)
   const near = pos => pos && Math.hypot(pos.x * innerWidth / 100 - point.x, pos.y * innerHeight / 100 - point.y) < 52
   for (const obj of [...fixtures, garden.fox]) {
@@ -806,7 +808,15 @@ function pause() {
       if (vibration) navigator.vibrate(12)
     },
   }
-  showGuide(modal, mode === 'play' ? 'pause' : 'controls', { resume, play: night?.lesson ? tutorial : play, menu, night, haptics, winter, album: gallery, touch: touch() })
+  const handedness = touch() && {
+    enabled: leftHanded,
+    toggle() {
+      remember('leftHanded', document.body.classList.toggle('leftHanded'))
+    },
+  }
+  showGuide(modal, mode === 'play' ? 'pause' : 'controls', {
+    resume, play: night?.lesson ? tutorial : play, menu, night, haptics, winter, handedness, album: gallery, touch: touch(),
+  })
   mix()
 }
 function resume() {
@@ -1098,7 +1108,7 @@ function serviceClock(n) {
 function hud(aim = night.aim) {
   const n = night
   if (n.lesson) {
-    const [words, goal] = lessonCue(n, touch())
+    const [words, goal] = lessonCue(n, touch(), leftHanded())
     const cue = $('lessonCue')
     const label = cue.querySelector('strong')
     if (label.textContent !== words) label.textContent = words
@@ -1429,8 +1439,6 @@ function pointAt(finger, picked, fixture) {
   else if (fixture || (picked && byHand())) night.note('Podejdź bliżej.', 0.8)
   else finger.floor = true
 }
-// The left side of a touch screen belongs to the steering thumb.
-const steeringSide = (e) => e.pointerType === 'touch' && e.clientX < innerWidth * 0.45
 function openStick(finger) {
   plant(finger.id, finger.x, finger.y)
 }
@@ -1627,7 +1635,7 @@ function plant(id, x, y) {
 function pressDuringCall(e) {
   if (e.button !== 0) return
   const setOff = pageOpen()
-  const thumb = e.pointerType === 'touch' && e.clientX < innerWidth * 0.45 && !joystick
+  const thumb = steeringSide(e) && !joystick
   if (!setOff && !thumb) return
   e.preventDefault()
   canvas.setPointerCapture(e.pointerId)
@@ -1736,6 +1744,9 @@ canvas.onpointermove = (e) => {
   drawStick()
 }
 canvas.onpointerleave = () => (cursor = null)
+// A press may open the viewfinder or book under this thumb. Suppress the
+// follow-up click on whatever button appeared in the same spot.
+useButton.addEventListener('touchstart', e => e.preventDefault(), { passive: false })
 useButton.onpointerdown = (e) => {
   if (!active()) return
   e.preventDefault()

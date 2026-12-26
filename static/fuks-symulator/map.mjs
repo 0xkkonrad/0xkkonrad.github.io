@@ -69,6 +69,9 @@ export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 // its rim, just like they stop at the edge of a table.
 export const hazardRadius = 0.62
 export const stopRadius = hazardRadius + 0.225
+export const handOffReach = 1.85
+export const waterReach = 1.95
+export const walkerClearance = 0.9
 // One pool every 1.3 m at most. Even their bounding discs fit in a 14 × 24 m area.
 export const poolCapacity = 256
 export function aisleClear(n, x) {
@@ -254,12 +257,12 @@ export function offers(state) {
     } else add(person, 'person', carrying ? reachFor(p, person, state.impairment) : 1.55, carrying ? 0 : 0.75)
     if (list.at(-1)?.obj === person) list.at(-1).ready = ready
   }
-  if (state.waterOffered && state.drinks >= 3 && !helper.job && !helper.split && !helper.eks) add(helper, 'water', 1.95, -2)
+  if (state.waterOffered && state.drinks >= 3 && !helper.job && !helper.split && !helper.eks) add(helper, 'water', waterReach, -2)
   const job = helper.job
   if (job?.helpUntil > state.t && (job.m ? canCarry(hands, job.m.kind) : state.freeReturns))
     add(helper, 'helper', 2.1, -3)
   else if ((carrying || state.dirty) && !job && !helper.eks)
-    add(helper, 'helper', 1.85, helper.split ? -3 : state.dirty && !carrying ? -0.5 : 0.78)
+    add(helper, 'helper', handOffReach, helper.split ? -3 : state.dirty && !carrying ? -0.5 : 0.78)
   for (const item of loose) if (canCarry(hands, item.m.kind)) add(item, 'loose', 1.94, -0.44)
   return list
 }

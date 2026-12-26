@@ -240,6 +240,30 @@ dialog[data-panel='controls'] b {
 dialog[data-panel='controls'] button {
   min-width: 8em;
 }
+.touch dialog[data-panel='controls'] footer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr));
+  gap: 0.45em;
+}
+.touch dialog[data-panel='controls'] footer button {
+  min-width: 0;
+  min-height: 44px;
+  line-height: 1.15;
+  font-size: 0.94em;
+  font-weight: 600;
+  padding: 0.3em 0.2em;
+}
+.touch dialog[data-panel='controls'] button[aria-pressed='false'] {
+  background: var(--green);
+  color: var(--cream);
+}
+.touch dialog[data-panel='controls'] button[aria-pressed='true'] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.touch dialog[data-panel='controls'] button:last-child {
+  border: 1px solid var(--gold);
+}
 @media (max-width: 620px) {
   dialog[data-panel='controls'] p {
     padding-block: 0.4em;
