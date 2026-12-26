@@ -23,7 +23,7 @@ import { createScene } from './scene.js'
 import { dashCooldown, walk } from './physics.mjs'
 import { startLesson, lessonCue } from './lesson.mjs'
 import { Night } from './night.mjs'
-import { acrossWall, clamp, angle, distance, firstCaller, foyerRug, target } from './map.mjs'
+import { acrossWall, canSign, clamp, angle, distance, firstCaller, foyerRug, stations, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
 import { fullHandsHint, pourHand, stockHint } from './kitchen.mjs'
@@ -569,6 +569,13 @@ function goOutside(arrival = false) {
   $('serviceSignal').hidden = true
   resetInput()
   garden = stroll(winterEnabled && winterSeason(), arrival)
+  garden.beforeService = !!foyer
+  if (foyer) {
+    night.snowball = foyer.snowball
+    foyer = trip = null
+    document.body.classList.remove('approaching')
+    $('arrivalCall').hidden = true
+  }
   garden.nextSeasonCheck = Date.now() + 1000
   garden.snowball = !!night.snowball
   garden.afterparty = !!night.afterparty
@@ -584,8 +591,8 @@ function goOutside(arrival = false) {
 }
 function goInside() {
   if (!garden) return
-  const arrival = garden.arrival
-  if (arrival && !garden.entered) {
+  const arrival = garden.arrival || garden.beforeService
+  if (garden.arrival && !garden.entered) {
     garden.goal = gardenRoute(garden.p, door)
     return
   }
@@ -606,7 +613,7 @@ function goInside() {
   if (arrival) {
     rememberArrival()
     // Only the walk and the room animation have a clock until the first call.
-    foyer = Object.create(night, { elapsed: { value: 0 }, aim: { value: null } })
+    foyer = Object.create(night, { elapsed: { value: 0 }, aim: { value: null, writable: true } })
     // Keep untimed reactions and collisions off the service timeline.
     foyer.people = night.people.map(g => ({ ...g }))
     foyer.helper = { ...night.helper }
@@ -625,6 +632,11 @@ $('arrivalCall').onclick = () => {
 }
 function approachGuest() {
   go({ x: foyer.greeter.x, z: foyer.greeter.z + 2.2 })
+}
+// Walking through the middle of the glazed doorway is also an exit.
+// Only direct outward steering counts, never momentum or an automatic route.
+function walkingOut({ p }, input) {
+  return input.x > 0.35 && p.x >= 6.12 && Math.abs(p.z - foyerRug.z) < 0.88
 }
 function crossThreshold(dt) {
   const { p } = night
@@ -661,6 +673,7 @@ function walkFoyer(dt) {
     dash = false
     walk(foyer, auto || input, step)
     stepSnow(foyer)
+    if (walkingOut(foyer, input)) return goOutside()
     if (distance(p, greeter) <= 2.85) {
       resetInput()
       night.snowball = foyer.snowball
@@ -677,8 +690,11 @@ function walkFoyer(dt) {
       return
     }
   }
+  // Ignore a second tap on the garden action just as the doorway opens.
+  foyer.aim = foyer.t > 0.85 && distance(p, stations.garden) <= stations.garden.reach
+    ? { type: 'garden', obj: stations.garden } : null
   room.frame(dt, foyer)
-  touchPad(foyer, null)
+  touchPad(foyer, foyer.aim)
   const call = $('arrivalCall')
   const pos = room.project(greeter, 2.26, true)
   call.hidden = false
@@ -1333,7 +1349,10 @@ function press(source, point, fixture) {
   if (!active()) return
   const world = garden || foyer || night
   if (!world.aim && canThrow(world)) return throwAt({ x: innerWidth / 2, y: innerHeight * .42 })
-  if (foyer) return
+  if (foyer) {
+    if (foyer.aim) goOutside()
+    return
+  }
   if (garden) return useGarden()
   if (night.eks?.active) {
     night.gulp()
@@ -1917,6 +1936,7 @@ function advance(dt) {
   const input = movement()
   if (dash) input.dash = dash
   simulate(dt, input)
+  if (!night.lesson && walkingOut(night, input) && canSign(night) && !night.drinking) return goOutside()
   if (landed) {
     const done = landed
     landed = null
@@ -1973,6 +1993,7 @@ function frame(now) {
       heldPointers(now)
       if ((!reduced || night.challenge) && night.t < night.slowUntil && !night.cantus) pace = 0.52
       advance(dt * pace)
+      if (garden) return
     }
     if (night.lesson?.start <= night.t) {
       play()

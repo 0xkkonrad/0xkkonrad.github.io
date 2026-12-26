@@ -161,9 +161,9 @@ export function gardenRoute(p, goal) {
 // This clock belongs to the walk. No orders, traffic, guests or service timers
 // are advanced here. Only a completed rest can affect the waiting night.
 export function stroll(winter = false, arrival = false) {
-  // Start on the right bend, looking straight at the steps. Forward on the
+  // Start near the lower bend, looking straight at the steps. Forward on the
   // stick follows the camera, so the first push takes you towards the door.
-  const z = arrival ? 9.5 : 3.25
+  const z = arrival ? 13.5 : 3.25
   const x = arrival ? path(z) : 0
   const orbit = Math.atan2(x - door.x, z - door.z)
   return {
@@ -225,7 +225,7 @@ export function stepGarden(walk, n, dt, input) {
     p.z += z * scale * h
     // Enter between the handrails from the path. Backing down lets the
     // player keep exploring, and walking past the stairs never starts play.
-    if (walk.arrival && (walk.onSteps || (oz >= firstStep && p.z < firstStep && Math.abs(p.x) < 1.16))) {
+    if (walk.onSteps || (oz >= firstStep && p.z < firstStep && Math.abs(p.x) < 1.16)) {
       p.x = clamp(p.x, -1.16, 1.16)
       walk.onSteps = p.z < firstStep
       if (p.z <= 1.05) {

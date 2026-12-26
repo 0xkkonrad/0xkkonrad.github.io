@@ -1,11 +1,15 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.3.0'
+export const version = '1.4.0'
 const season = 1
 // Public web app. Only the script has access to the private workbook.
 const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'
 const storageKey = 'fuks.ranking.' + season
+const anonymous = 'anonimowy fuks'
+const nicknameKey = 'fuks.nickname'
+// Local playtests must never post simulated rounds to the public board.
+const automatic = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 
 function cleanName(value) {
   const name = value.normalize('NFC').trim().replace(/ +/g, ' ')
@@ -24,7 +28,7 @@ function deviceScores() {
 function top(rows) {
   const best = new Map()
   for (const row of rows) {
-    const key = row.name.toLowerCase()
+    const key = row.name.toLowerCase() === anonymous ? row.id : row.name.toLowerCase()
     if (!best.has(key) || best.get(key).score < row.score) best.set(key, row)
   }
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 20)
@@ -32,63 +36,84 @@ function top(rows) {
 
 // Only v1.1.0 collected named playtest scores before the public board opened.
 // The general high score also includes failed rounds and has no nickname.
-function playtestScore(row) {
-  return row.version === '1.1.0' && row.published === false && /^[a-f0-9]{32}$/.test(row.id) &&
+function pending(row) {
+  return (row.version === '1.1.0' || (automatic && row.auto)) && row.published === false && /^[a-f0-9]{32}$/.test(row.id) &&
     Number.isSafeInteger(row.day) && Number.isSafeInteger(row.served) && row.served >= 0 &&
     row.served <= 150 && row.score > 0 && row.score <= Math.min(100000, 7000 + 2000 * row.served)
 }
 
-function markPublished(row) {
+function markPublished(row, name = row.name) {
   // Another tab or a new finish may have edited the list during the POST.
   const rows = JSON.parse(localStorage.getItem(storageKey) || '[]')
   const saved = rows.find(r => r?.id === row.id && r.name === row.name && r.score === row.score)
-  if (!saved || !playtestScore(saved)) return
+  if (!saved || !pending(saved)) return
+  saved.name = name
   saved.published = true
   localStorage.setItem(storageKey, JSON.stringify(rows))
 }
 
-async function syncPlaytest(updated) {
-  if (!endpoint) return
-  const queue = deviceScores().filter(playtestScore).sort((a, b) => b.score - a.score)
-  if (!queue.length) return
+function scoreQueue(updated) {
+  const queue = deviceScores().filter(pending).sort((a, b) => b.score - a.score)
+  let busy = false
   // Send the highest scores first. Leave room for a new live score under
   // the script's three-per-minute nickname limit.
   const sent = new Map()
-  let failures = 0
-  while (queue.length) {
-    if (!navigator.onLine) await new Promise(resolve => window.addEventListener('online', resolve, { once: true }))
-    const now = Date.now()
-    const index = queue.findIndex(row => (sent.get(row.name.toLowerCase()) || 0) <= now)
-    if (index < 0) {
-      const next = Math.min(...queue.map(row => sent.get(row.name.toLowerCase())))
-      await new Promise(resolve => setTimeout(resolve, next - now))
-      continue
-    }
-    const row = queue[index]
-    if (!deviceScores().some(r => r.id === row.id && playtestScore(r))) {
-      queue.splice(index, 1)
-      continue
-    }
-    let data
-    try {
-      data = await request(row)
-    } catch (error) {
-      if (error.message === 'invalid' || error.message === 'duplicate') {
+  async function send() {
+    if (busy || !endpoint) return
+    busy = true
+    try { await drain() } finally { busy = false }
+  }
+  async function drain() {
+    let failures = 0
+    while (queue.length) {
+      if (!navigator.onLine) await new Promise(resolve => window.addEventListener('online', resolve, { once: true }))
+      const now = Date.now()
+      const index = queue.findIndex(row => row.auto || (sent.get(row.name.toLowerCase()) || 0) <= now)
+      if (index < 0) {
+        const next = Math.min(...queue.map(row => sent.get(row.name.toLowerCase())))
+        await new Promise(resolve => setTimeout(resolve, next - now))
+        continue
+      }
+      const row = queue[index]
+      if (!row.auto && !deviceScores().some(r => r.id === row.id && pending(r))) {
         queue.splice(index, 1)
         continue
       }
-      // Reuse the same round ID after a lost response. Unconfirmed rows
-      // remain in storage for the next launch even if the tab closes.
-      if (++failures > 3) return
-      const delay = error.message === 'limit' ? 61000 : 5000 * failures
-      await new Promise(resolve => setTimeout(resolve, delay))
-      continue
+      let data
+      try {
+        data = await request(row)
+      } catch (error) {
+        if (error.message === 'invalid' || error.message === 'duplicate') {
+          queue.splice(index, 1)
+          if (row.sign && error.message === 'duplicate') {
+            // Earlier deployments cannot attach a nickname after the upload.
+            try { markPublished(row, anonymous) } catch {}
+            row.published = true
+          }
+          updated(row, null, error.message)
+          continue
+        }
+        // Reuse the same round ID after a lost response. Unconfirmed rows
+        // remain in storage for the next launch even if the tab closes.
+        updated(row, null, 'offline')
+        if (++failures > 3) return
+        const delay = error.message === 'limit' ? 61000 : 5000 * failures
+        await new Promise(resolve => setTimeout(resolve, delay))
+        continue
+      }
+      failures = 0
+      queue.splice(index, 1)
+      sent.set(row.name.toLowerCase(), Date.now() + 31000)
+      try { markPublished(row) } catch { /* The server deduplicates retries by ID. */ }
+      row.published = true
+      updated(row, data)
     }
-    failures = 0
-    queue.splice(index, 1)
-    sent.set(row.name.toLowerCase(), Date.now() + 31000)
-    try { markPublished(row) } catch { /* The server deduplicates retries by ID. */ }
-    updated(data)
+  }
+  window.addEventListener('online', send)
+  send()
+  return row => {
+    if (row) queue.push(row)
+    send()
   }
 }
 
@@ -105,6 +130,7 @@ export async function sheetRequest(query, body) {
     if (body) {
       options.method = 'POST'
       options.body = new URLSearchParams(body)
+      if (!body.book) options.keepalive = true
     }
     const response = await fetch(endpoint + query, options)
     if (!response.ok) throw new Error()
@@ -118,7 +144,7 @@ export async function sheetRequest(query, body) {
 
 async function request(entry) {
   const { id, name, score, served, version } = entry || {}
-  const result = await sheetRequest('', entry && { id, name, score, served, version, season, mode: 'normal', seconds: 300 })
+  const result = await sheetRequest('', entry && { id, name, score, served, version, season, mode: 'normal', seconds: 300, sign: entry.sign ? 1 : 0 })
   if (result.season !== season || !Array.isArray(result.daily) || !Array.isArray(result.all)) throw new Error()
   return result
 }
@@ -128,24 +154,40 @@ export function rankings(changed) {
   const dialog = $('board'), list = $('standings'), form = $('scoreForm')
   const submit = form.querySelector('button'), input = $('nickname'), status = $('boardStatus')
   const periods = [...$('periods').children]
-  let entry, scores, period, sequence = 0
+  let latest, entry, scores, period, sequence = 0
+  let nickname = ''
+  try { nickname = cleanName(localStorage.getItem(nicknameKey) ?? deviceScores()[0]?.name ?? '') } catch {}
+  if (nickname.toLowerCase() === anonymous) nickname = ''
   const invalidName = 'Zacznij od litery lub cyfry. Do 16 znaków.'
   input.oninput = () => {
     if (status.textContent === invalidName) status.textContent = ''
+    submit.disabled = input.value.trim() === nickname
   }
   $('boardScope').textContent = endpoint ? 'Publiczny · 5 min' : 'Na tym urządzeniu · 5 min'
   $('closeBoard').onclick = () => dialog.close()
   dialog.onclose = () => { sequence++; changed() }
   dialog.onkeydown = dialog.onkeyup = e => e.stopPropagation()
   $('ranking').onclick = () => show()
-  $('refreshBoard').onclick = () => load()
+  $('refreshBoard').onclick = () => { enqueue(); load() }
   for (const button of periods) button.onclick = () => render(button.dataset.period)
-  syncPlaytest(data => {
-    if (!dialog.open || entry) return
+  const enqueue = scoreQueue((row, data, error) => {
+    const mine = entry?.id === row.id && entry.name === row.name
+    if (latest?.id === row.id && latest.name === row.name) {
+      latest.published = row.published
+      if (row.sign && error === 'duplicate') latest.name = anonymous
+    }
+    if (!dialog.open) return
+    if (error) {
+      if (mine && status.textContent !== invalidName) {
+        status.textContent = error === 'offline' ? 'W kolejce' :
+          row.sign && error === 'duplicate' ? 'Pseudonim od następnej rundy' : 'Odrzucono wynik'
+      }
+      return
+    }
     // A GET started before this upload can arrive after it.
     sequence++
     scores = data
-    status.textContent = ''
+    if (status.textContent !== invalidName && (!entry || mine)) status.textContent = ''
     $('refreshBoard').hidden = true
     render(period)
   })
@@ -163,7 +205,7 @@ export function rankings(changed) {
       const value = document.createElement('strong')
       who.textContent = name
       value.textContent = points(score)
-      if (entry?.saved && entry.name === name && entry.score === score) item.className = 'mine'
+      if (entry?.published && entry.name === name && entry.score === score) item.className = 'mine'
       item.append(who, value)
       list.append(item)
     }
@@ -198,67 +240,55 @@ export function rankings(changed) {
   }
 
   function show(run) {
-    const rows = deviceScores()
-    entry = run || (endpoint && top(rows.filter(r => !r.published && r.version !== '1.1.0' && r.day === dayInWarsaw()))[0])
+    entry = run
     scores = null
     status.textContent = ''
-    form.hidden = !entry || !!entry.saved
-    submit.textContent = endpoint ? 'Opublikuj' : 'Zapisz'
-    submit.disabled = input.disabled = false
-    input.value = entry?.name || rows[0]?.name || ''
-    if (entry) $('entryScore').textContent = points(entry.score)
+    form.hidden = false
+    submit.textContent = 'Zapisz'
+    submit.disabled = true
+    input.value = nickname
+    $('entryScore').textContent = entry ? points(entry.score) : ''
     render('daily')
     dialog.showModal()
     changed()
-    if (!form.hidden) {
-      input.focus()
-      input.select()
-    }
     load()
   }
 
-  form.onsubmit = async e => {
+  function record(row) {
+    try {
+      const previous = deviceScores().filter(r => r.id !== row.id)
+      localStorage.setItem(storageKey, JSON.stringify([row, ...previous].slice(0, 100)))
+    } catch {
+      if (dialog.open) status.textContent = 'Brak zapisu na urządzeniu'
+    }
+    if (automatic) enqueue({ ...row })
+  }
+
+  form.onsubmit = e => {
     e.preventDefault()
-    if (!entry || entry.saved || submit.disabled) return
+    if (submit.disabled) return
     const name = cleanName(input.value)
-    if (!name) {
+    if (!name && input.value.trim()) {
       status.textContent = invalidName
       return input.focus()
     }
-    const id = ++sequence
-    $('refreshBoard').hidden = true
-    const { score, served, version, day } = entry
-    const row = { id: entry.id, name, score, served, version, day, published: !!endpoint }
-    submit.disabled = input.disabled = true
-    status.textContent = 'Zapisywanie…'
-    try {
-      const data = endpoint && await request(row)
-      let stored = true
-      try {
-        const previous = deviceScores().filter(r => r.id !== row.id)
-        localStorage.setItem(storageKey, JSON.stringify([row, ...previous].slice(0, 100)))
-      } catch {
-        stored = false
-        if (!endpoint) throw new Error('storage')
+    nickname = name.toLowerCase() === anonymous ? '' : name
+    input.value = nickname
+    input.blur()
+    submit.disabled = true
+    status.textContent = 'Zapisano'
+    try { localStorage.setItem(nicknameKey, nickname) } catch { status.textContent = 'Brak zapisu na urządzeniu' }
+    // A nickname given on the results screen can sign an anonymous round.
+    // Already signed results keep their original name.
+    if (entry && entry.name === anonymous && nickname) {
+      entry.name = nickname
+      entry.published = false
+      entry.sign = true
+      record(entry)
+      if (!endpoint) {
+        scores = localBoard()
+        render(period)
       }
-      if (id !== sequence) return
-      scores = data || localBoard()
-      entry.name = name
-      entry.saved = true
-      if (entry.button) entry.button.textContent = 'Ranking'
-      form.hidden = true
-      status.textContent = endpoint ? 'Opublikowano' : 'Zapisano'
-      if (!stored) status.textContent += ' · Brak zapisu na urządzeniu'
-      render('daily')
-    } catch (error) {
-      if (id !== sequence) return
-      status.textContent = ({
-        limit: 'Za dużo prób. Odczekaj minutę.',
-        invalid: 'Odrzucono wynik',
-        duplicate: 'Ta runda jest już zamknięta',
-        storage: 'Brak zapisu na urządzeniu',
-      })[error.message] || 'Nie udało się potwierdzić. Spróbuj ponownie.'
-      submit.disabled = input.disabled = false
     }
   }
 
@@ -266,11 +296,13 @@ export function rankings(changed) {
     get open() { return dialog.open },
     offer(n, target) {
       if (n.phase !== 'finished' || n.score <= 0 || n.lesson || n.challenge || n.preset || n.coaching) return
-      const id = submissionId()
+      const run = { id: submissionId(), name: nickname || anonymous, score: n.score, served: n.served,
+        version, day: dayInWarsaw(), published: false, auto: true }
+      latest = run
+      record(run)
       const button = document.createElement('button')
-      const run = { id, score: n.score, served: n.served, version, day: dayInWarsaw(), button }
       button.id = 'addScore'
-      button.textContent = 'Dodaj wynik'
+      button.textContent = 'Ranking'
       button.onclick = () => show(run)
       target.append(button)
     },
