@@ -5,8 +5,8 @@ export const dashDuration = 0.16
 export const dashCooldown = dashDuration
 export const walkSpeed = (level) => 4.2 * (level === 1 ? 1.1 : level === 2 || level === 3 ? 1.15 : 1)
 
-export function mug(water = false, fill = 0, kind = 'light') {
-  return { water, fill, kind, foam: 0, sx: 0, sz: 0, dx: 0, dz: 0, trail: 0, ready: false }
+export function mug(fill = 0, kind = 'light') {
+  return { fill, kind, foam: 0, sx: 0, sz: 0, dx: 0, dz: 0, trail: 0, ready: false }
 }
 
 // Resolve one surge per abrupt change of momentum. Every mug loses real
@@ -31,7 +31,7 @@ function surge(state, speed, nx, nz, force, guest) {
       state.wobbleAt = state.impactAt = state.sloshAt = t
     }
     m.fill -= lost
-    if (!m.water) state.spilled += lost * 0.5
+    state.spilled += lost * 0.5
     m.dx += nx * strength * 27
     m.dz += nz * strength * 27
     spray(state, i, lost, nx, nz, 2.6 + strength * 2.5, false, guest)
@@ -203,7 +203,7 @@ export function walk(state, input, dt) {
       p.stumbleUntil = state.t + 0.35
       if (person === helper) helper.stumbleUntil = p.stumbleUntil
       state.crooked = true
-      if (state.hands.some((m) => m && m.fill > 0 && !m.water)) state.stained = true
+      if (state.hands.some((m) => m && m.fill > 0)) state.stained = true
       state.impactAt = state.t
       state.effect('dashImpact')
       state.effect('stuk', 0.9)
@@ -233,7 +233,7 @@ export function walk(state, input, dt) {
     if (!state.lesson && over > 0.004 && surge > 0.04 && m.fill > 0) {
       const lost = Math.min(m.fill, over * dt * 5.2)
       m.fill -= lost
-      if (!m.water) state.spilled += lost * 0.5
+      state.spilled += lost * 0.5
       m.trail += lost
       if (m.trail > 0.011) {
         if (state.t - (state.sloshAt ?? -1) > 0.42) {
@@ -265,7 +265,6 @@ export function spray(state, i, amount, nx, nz, speed, thrown, suit) {
   }
   const count = thrown ? 24 : amount >= 0.06 ? 28 : 7
   const batch = thrown ? { hit: false } : state.splash
-  const water = state.hands[i].water
   const spread = batch.rushed ? 1.65 : 0.83
   // Fixed collision samples belong to the simulation. A renderer may show
   // any subset of the spray without affecting landing points or wet suits.
@@ -285,7 +284,6 @@ export function spray(state, i, amount, nx, nz, speed, thrown, suit) {
       vx: p.vx * 0.48 + nx * speed + random() * spread,
       vz: p.vz * 0.48 + nz * speed + random() * spread,
       vy: (thrown ? 1.24 + p.pitch * 3 : 1.23) + random() * 0.93,
-      water,
       kind: state.hands[i].kind,
       amount: amount / count,
       batch,

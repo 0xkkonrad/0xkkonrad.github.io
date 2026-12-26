@@ -23,7 +23,7 @@ const complex = new Set(['berry', 'blend', 'darkBerry', 'tea'])
 const table = (g) => (g.id < 3 ? 0 : g.id < 7 ? 1 : g.id < 13 ? 2 : g.id < 17 ? 3 : 4)
 const timing = (n) => !!(n.charge || n.recovery || n.prep || n.pouring >= 0)
 const occupied = (n) => n.hands.some(Boolean)
-const readyDrink = (m) => m && !m.water && m.fill >= 0.66
+const readyDrink = (m) => m && m.fill >= 0.66
 const sliding = (n) => n.empties.some((e) => e.slide)
 const names = ['Brawo!', 'Znakomicie!', 'Fuks nad fuksy!']
 
@@ -393,7 +393,7 @@ export class Director {
         this.service.form < 0.2 ||
         lesson.soberOnly ||
         n.t < lesson.at + 2.45 ||
-        !n.hands.some((m) => m && !m.water && m.kind === lesson.kind && m.fill >= 0.66))
+        !n.hands.some((m) => m && m.kind === lesson.kind && m.fill >= 0.66))
     const room = !urgent && !lesson && !resting && !timing(n) && !sliding(n)
     if (
       room &&

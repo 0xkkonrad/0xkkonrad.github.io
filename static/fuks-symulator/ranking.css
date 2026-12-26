@@ -29,7 +29,7 @@
 #signScore button { padding: .5em .9em; font-weight: 750 }
 #signatureStatus:not(:empty) { margin-top: .35em; color: var(--gold) }
 #signature:has(#signScore[hidden]) { padding-bottom: .35em }
-#signature:has(#signScore:not([hidden])) ~ .finalActions #again {
+.finalSpread:has(#signScore:not([hidden])) #again {
   background: var(--green);
   color: var(--cream);
 }

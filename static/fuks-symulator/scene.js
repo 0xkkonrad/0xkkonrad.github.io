@@ -64,9 +64,6 @@ export function stein(parent) {
   ball(foam, 0xfffcdb, 0, 0.044, 0, 0.095, 0.026, 0.094)
   bake(foam)
   bake(liquid)
-  const water = group(root)
-  cyl(water, 0x88caef, 0, 0.156, 0, 0.119, 0.119, 0.305, 16)
-  bake(water)
   const beer = liquid.children.find((c) => c.isMesh)
   const cup = porcelain(root)
   const crown = porcelainFoam(root)
@@ -86,18 +83,16 @@ export function stein(parent) {
       bake(teacup)
     }
     if (teacup) teacup.visible = tea
-    cup.visible = !!m.porcelain && !tea && !m.water
+    cup.visible = !!m.porcelain && !tea
     shell.visible = !tea && !cup.visible
-    if (tea) { liquid.visible = foam.visible = crown.visible = water.visible = false; return }
+    if (tea) { liquid.visible = foam.visible = crown.visible = false; return }
     const x = (m.sx * Math.cos(yaw) + m.sz * Math.sin(yaw)) * side
     const z = m.sz * Math.cos(yaw) - m.sx * Math.sin(yaw)
     const amount = m.fill
     liquidColor(beer, m.kind)
-    liquid.visible = amount > 0.01 && !m.water
+    liquid.visible = amount > 0.01
     foam.visible = liquid.visible && !cup.visible
     crown.visible = liquid.visible && cup.visible
-    water.visible = m.water && amount > 0.01
-    water.scale.y = amount
     if (!liquid.visible) return
     if (previousX !== x || previousZ !== z || previousAmount !== amount) {
       previousX = x
@@ -363,7 +358,7 @@ export function createScene(canvas) {
       // Ease from the visible rim onto the ballistic path before impact.
       const offset = d.offset * (1 - smooth((t - d.born) / 0.16))
       matrix.compose(streak.set(d.x + offset * Math.cos(d.yaw), d.y, d.z + offset * Math.sin(d.yaw)), direction, stretch)
-      drops.setColorAt(i, color.setHex(d.water ? 0x93dfff : i % 4 ? recipes[d.kind || 'light'].color : 0xfff0cc))
+      drops.setColorAt(i, color.setHex(i % 4 ? recipes[d.kind || 'light'].color : 0xfff0cc))
       drops.setMatrixAt(i, matrix)
     }
     if (drops.count) drops.instanceMatrix.needsUpdate = drops.instanceColor.needsUpdate = true

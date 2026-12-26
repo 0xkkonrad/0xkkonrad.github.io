@@ -521,7 +521,7 @@ export function fuks(scene, stein, helper = false) {
       y = mix(y, 0.19 + 0.18 * land, fall)
       z = mix(z, 0.42, fall)
       palm.position.set(x, y, z)
-      if ((pour || l.pickup < 0.996) && hold && !hold.water) {
+      if ((pour || l.pickup < 0.996) && hold) {
         const special = n.hands[pouringSlot]?.porcelain
         const target = bodyTurn.worldToLocal(grip.set(m.tapX - 0.32 - s * (special ? .24 : .176), special ? 1.28 : 1.255, 9.58))
         palm.position.lerp(target, (1 - l.pickup) * stretch)
@@ -558,7 +558,7 @@ export function fuks(scene, stein, helper = false) {
           glass.root.scale.setScalar(1.073)
           offset.set(mug.porcelain ? -.26 : -.2, mug.porcelain ? -.22 : -.164, 0).applyQuaternion(glass.root.quaternion)
           glass.root.position.copy(offset).add(palm.position)
-          if (slot === pouringSlot && l.pickup < 0.99 && !mug.water) {
+          if (slot === pouringSlot && l.pickup < 0.99) {
             const away = 1 - l.pickup
             glass.root.position.lerp(bodyTurn.worldToLocal(grip.set(m.tapX - 0.32, 1.08, 9.58)), away)
             glass.root.position.y += 0.36 * 4 * away * (1 - away)

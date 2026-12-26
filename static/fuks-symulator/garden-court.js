@@ -294,7 +294,7 @@ function pavilion(scene, matte, winter) {
   const swarm = put(scene, new T.Points(flies, new T.PointsMaterial({ size: 0.083, color: 0xfff69e })), bell.x, ground(bell.z), bell.z)
   swarm.frustumCulled = false
   return (time, walk, lens) => {
-    const age = walk.t - walk.bellAt
+    const age = walk.t - walk.concertAt
     const dist = Math.hypot(walk.p.x - bell.x, walk.p.z - bell.z)
     roof.visible = lens || dist > 5.35
     for (const [section, a] of sections)

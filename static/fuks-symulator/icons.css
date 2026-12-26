@@ -44,9 +44,6 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-#drinks:not(:empty)::after {
-  width: 100%;
-}
 
 #stock {
   display: flex;
@@ -58,7 +55,7 @@
 #stock [role='meter'] {
   color: var(--cream);
   text-align: center;
-  min-width: 2em;
+  min-width: 1.75em;
   flex: none;
 }
 #stock:not(:has([hidden])) {
@@ -261,7 +258,6 @@
   width: 1.65em; height: 1.65em; object-fit: contain; vertical-align: middle;
 }
 #stock .cleanMugs { display:inline-flex; align-items:center; gap:.18em }
-#stock [role='meter'] { min-width:1.75em }
 @media (max-width: 700px), (max-height: 540px) {
   #stock img.icon { width: 17px; height: 17px }
 }

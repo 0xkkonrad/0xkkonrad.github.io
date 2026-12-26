@@ -27,7 +27,7 @@ export function porcelainTap(n, plan) {
 }
 export function riskyHand(hands, order) {
   if (!order?.soberOnly || hands.some((m) => m?.kind === 'zero')) return -1
-  return hands.findIndex((m) => m && !m.water && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19)
+  return hands.findIndex((m) => m && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19)
 }
 export function ingredient(order) {
   return order?.kind ?? null
@@ -37,7 +37,7 @@ export function drinkHand(hands, order, readyOnly = false) {
   if (!order) return -1
   let ready = -1, partial = -1
   for (const [i, m] of hands.entries()) {
-    if (!m || m.water || m.kind !== order.kind) continue
+    if (!m || m.kind !== order.kind) continue
     if (m.fill < 0.66 || m.foam > 0.19) {
       partial = i
       continue
@@ -52,7 +52,7 @@ export const foamNames = { flat: 'Bez piany', tall: 'Z pianą' }
 // Assign each filled mug once. First honour preferences, then complete
 // drinks, then bases still needing syrup. Never bind a mug to a guest.
 export function prepPlan(n, waiting = n.waiting) {
-  const available = n.hands.map((m) => (m && !m.water && m.fill >= 0.66 ? m : null))
+  const available = n.hands.map((m) => (m && m.fill >= 0.66 ? m : null))
   // The runner's mug is already promised. It needs no second copy from the bar.
   const plan = waiting.map(g => ({ order: g.order, hand: -1, ready: g === n.helper?.job?.g }))
   if (!available.some(Boolean)) return plan
@@ -87,7 +87,7 @@ export function unwantedHands(n) {
     if (!m || plan.some((r) => r.hand === i)) continue
     const kind = m.kind === 'half' ? 'blend' : m.kind
     const ticket = pending.findIndex(({ order }) => order.kind === kind || recipes[order.kind].base === kind)
-    if (m.water || kind === 'tea' || ticket < 0) unwanted.push(i)
+    if (kind === 'tea' || ticket < 0) unwanted.push(i)
     else pending.splice(ticket, 1)
   }
   return unwanted
@@ -100,7 +100,7 @@ export function syrupStep(n, plan = prepPlan(n)) {
   // A single mug can still be mixed by explicitly using the syrup tap,
   // even when a second guest wants that base drink without syrup.
   for (const row of pending) {
-    const i = n.hands.findIndex((m) => m?.kind === recipes[row.order.kind].base && !m.water && m.fill >= 0.66)
+    const i = n.hands.findIndex((m) => m?.kind === recipes[row.order.kind].base && m.fill >= 0.66)
     if (i >= 0) return { order: row.order, hand: i }
   }
   return pending[0]

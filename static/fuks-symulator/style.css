@@ -115,14 +115,12 @@ h2 {
   font: 400 2.45em/1.05 var(--display);
   text-transform: uppercase;
 }
-.menu button:first-child,
 dialog footer button:first-child {
   background: var(--gold);
   color: var(--ink);
   font-weight: 750;
 }
 @media (hover: hover) {
-  .menu button:first-child:hover,
   dialog footer button:first-child:hover {
     background: var(--cream);
   }
@@ -170,8 +168,7 @@ dialog,
 dialog::backdrop {
   background: #00131bd9;
 }
-dialog footer,
-.menu {
+dialog footer {
   display: flex;
   gap: 0.65em;
   margin-top: 1em;
@@ -179,7 +176,6 @@ dialog footer,
   flex-wrap: wrap;
 }
 dialog footer button,
-.menu button,
 #closeBook,
 #acknowledge {
   padding: 0.48em 0.9em;
@@ -188,7 +184,6 @@ dialog footer button,
 }
 @media (hover: hover) {
   dialog footer button:hover,
-  .menu button:hover,
   .pageTabs button:hover,
   #closeBook:hover {
     color: var(--ink);
@@ -218,8 +213,6 @@ time {
 #drinks {
   display: flex;
   color: var(--gold);
-}
-#drinks {
   position: relative;
 }
 #drinks:not(:empty)::after {
@@ -227,7 +220,7 @@ time {
   position: absolute;
   top: calc(100% + 1px);
   right: 0;
-  width: 1em;
+  width: 100%;
   height: 2px;
   background: currentColor;
   transform-origin: left;
@@ -238,9 +231,6 @@ time {
 }
 #drinks:is([data-level='3'], [data-level='4']) {
   color: var(--warning);
-}
-#drinks[data-level='0'] {
-  color: var(--aqua);
 }
 #mood > div {
   background: #425353;
@@ -1428,7 +1418,7 @@ kbd {
     font-size: 14px;
   }
 }
-/* Four drinks and the patience bar still fit beside the thumb-sized tools on the narrowest phones. */
+/* Keep the drink count and patience bar beside the tools on narrow phones. */
 @media (max-width: 350px) and (orientation: portrait) {
   #pocket {
     padding: 5px 6px;
@@ -1439,9 +1429,6 @@ kbd {
   }
   #pocket time {
     font-size: 1.3em;
-  }
-  #drinks svg {
-    width: 0.78em;
   }
   #mood {
     min-width: 64px;

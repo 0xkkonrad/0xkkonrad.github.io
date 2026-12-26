@@ -101,7 +101,7 @@ export function takePhoto(roll, n, image, outside = false) {
 // leaving both attempts in the same picture. Never stamp image data in links.
 export function signPage(roll, n, entry) {
   const { prompt, title, line, dare, double, image } = entry
-  const key = 'guestbook-' + prompt
+  const key = entry.final ? 'guestbook-end' : 'guestbook-' + prompt
   let page = roll.cards.find((c) => c.key === key)
   if (!page) {
     page = { key, category: 'Księga gości', prompt, frame: expose(roll, image) }

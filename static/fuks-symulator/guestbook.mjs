@@ -3,11 +3,11 @@ import { acrossWall, canSign, clamp, distance, stations } from './map.mjs'
 
 // Stable indices are shared with friends. Only the subject goes in the link.
 export const guestbookDares = [
-  'Narysuj filistra z pamięci. Wąsy obowiązkowe.',
-  'Narysuj fuksa z sześcioma kuflami. Ręce ma dwie.',
-  'Podpisz się tak, żeby olderman mógł to odczytać.',
+  'Narysuj filistra. Wąsy obowiązkowe.',
+  'Narysuj fuksa z sześcioma kuflami.',
+  'Podpisz się pseudonimem.',
   'Narysuj oldermana bez brody.',
-  'Lis ukradł mi dekiel. Narysuj portret pamięciowy.',
+  'Narysuj lisa w deklu.',
 ]
 const subjects = ['Portret filistra', 'Sześć kufli', 'Mój podpis', 'Bez brody', 'Lis w deklu']
 
@@ -45,8 +45,25 @@ export function inkPoint([x, y]) {
   return Math.min(960, Math.round(x)) + 1024 * Math.round(y)
 }
 
+// Measure on the fixed 960 × 720 sheet. Ignore taps and jitter, but count
+// a quick flourish even when a phone reports only its two endpoints.
+export function hasDrawing(strokes) {
+  let length = 0, span = 0
+  for (const { points } of strokes) {
+    let prev = points[0]
+    for (const point of points) {
+      length += Math.hypot(point % 1024 - prev % 1024, (point >> 10) - (prev >> 10))
+      span = Math.max(span, Math.hypot(point % 1024 - points[0] % 1024, (point >> 10) - (points[0] >> 10)))
+      if (span >= 24 && length >= 60) return true
+      prev = point
+    }
+  }
+  return false
+}
+
+export const maxStrokes = 128
 export function compactInk(strokes) {
-  if (!strokes.length || strokes.length > 128) return null
+  if (!strokes.length || strokes.length > maxStrokes) return null
   const count = strokes.reduce((n, s) => n + s.points.length, 0)
   const ends = strokes.reduce((n, s) => n + Math.min(s.points.length, 2), 0)
   const ratio = count > 1000 ? (1000 - ends) / (count - ends) : 1
@@ -61,7 +78,7 @@ export function validDrawing(entry) {
   const { ink, prompt, side, day } = entry || {}
   if (!Number.isInteger(prompt) || !guestbookDares[prompt] || (side !== 0 && side !== 1) ||
       typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
-      !Array.isArray(ink) || !ink.length || ink.length > 128) return false
+      !Array.isArray(ink) || !ink.length || ink.length > maxStrokes) return false
   let count = 0
   for (const line of ink) {
     if (!Array.isArray(line) || !line.length) return false

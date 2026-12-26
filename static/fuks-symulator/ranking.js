@@ -1,7 +1,7 @@
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '1.6.1'
+export const version = '1.6.2'
 const season = 1
 // Public web app. Only the script has access to the private workbook.
 const endpoint = 'https://script.google.com/macros/s/AKfycbxyro-GyfclLbM3TEKu2wjqJBMtrTwrtJO6deIsPAuddhhGn2i5S2M2f6AUgGqL6q1e/exec'
@@ -9,7 +9,7 @@ const storageKey = 'fuks.ranking.' + season
 const anonymous = 'anonimowy fuks'
 const nicknameKey = 'fuks.nickname'
 // Local playtests must never post simulated rounds to the public board.
-const automatic = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+export const automatic = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 
 function cleanName(value) {
   const name = value.normalize('NFC').trim().replace(/ +/g, ' ')
@@ -130,7 +130,7 @@ export async function sheetRequest(query, body) {
     if (body) {
       options.method = 'POST'
       options.body = new URLSearchParams(body)
-      if (!body.book) options.keepalive = true
+      options.keepalive = true
     }
     const response = await fetch(endpoint + query, options)
     if (!response.ok) throw new Error()
@@ -282,7 +282,7 @@ export function rankings(changed) {
       <button id="addScore" aria-haspopup="dialog" aria-controls="board">Ranking <svg aria-hidden="true"><use href="#nextIcon"/></svg></button>
       <strong id="signedName"></strong>
       <form id="signScore">
-        <label for="resultName">Podpisz wynik</label>
+        <label for="resultName">${run ? 'Podpisz wynik' : 'Pseudonim'}</label>
         <div><input id="resultName" placeholder="Twój pseudonim" autocomplete="off" autocapitalize="words" maxlength="16" spellcheck="false" enterkeyhint="done" required>
         <button class="gold" type="submit">Zapisz</button></div>
       </form>
@@ -290,15 +290,22 @@ export function rankings(changed) {
     target.after(box)
     $('addScore').onclick = () => show(run)
     const signing = $('signScore'), field = $('resultName'), feedback = $('signatureStatus')
+    if (!run) field.value = nickname
     signing.onkeydown = signing.onkeyup = e => e.stopPropagation()
     field.oninput = () => { if ([invalidName, reservedName].includes(feedback.textContent)) feedback.textContent = '' }
     signing.onsubmit = e => {
       e.preventDefault()
-      if (run.name !== anonymous) return
+      if (run && run.name !== anonymous) return
       const name = cleanName(field.value)
       if (!name || name.toLowerCase() === anonymous) {
         feedback.textContent = name ? reservedName : invalidName
         return field.focus()
+      }
+      if (!run) {
+        feedback.textContent = 'Zapisano na kolejne rundy'
+        saveName(name, feedback)
+        field.blur()
+        return
       }
       // Sign the original row even if its automatic upload is still in flight.
       Object.assign(run, { name, published: false, sign: true })
@@ -307,13 +314,17 @@ export function rankings(changed) {
       record(run)
       $('addScore').focus({ preventScroll: true })
     }
-    signatureStatus('')
+    if (run) signatureStatus('')
   }
 
   return {
     get open() { return dialog.open },
     offer(n, target) {
-      if (n.phase !== 'finished' || n.score <= 0 || n.lesson || n.challenge || n.preset || n.coaching) return
+      if (n.lesson) return
+      if (n.phase !== 'finished' || n.score <= 0 || n.challenge || n.preset || n.coaching) {
+        latest = null
+        return offerSignature(null, target)
+      }
       const run = { id: submissionId(), name: nickname || anonymous, score: n.score, served: n.served,
         version, day: dayInWarsaw(), published: false, auto: true }
       latest = run

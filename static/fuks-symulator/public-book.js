@@ -1,12 +1,11 @@
 import { compactInk, validDrawing } from './guestbook.mjs'
-import { sheetRequest, submissionId } from './ranking.js'
+import { automatic, sheetRequest, submissionId } from './ranking.js'
 
-// The previous deployment serves scores on every GET. Never show a publish
-// button until the script explicitly confirms it handles guestbook requests.
+// The previous deployment serves scores on every GET.
 let check
 let retryAfter = 0
 export function available() {
-  if (Date.now() < retryAfter) return false
+  if (!automatic || Date.now() < retryAfter) return false
   check ??= sheetRequest('?book=1&check=1')
     .then(data => data.book === 1 && data.ready === true)
     .catch(() => false)
@@ -23,14 +22,59 @@ export function available() {
 const batches = new Map()
 let revision = 0
 
+// Keep only unconfirmed public entries. Never read old drafts or postcards.
+const prefix = 'fuks.ink.pending.'
+const sending = new Map()
+let retryTimer
+function deliver({ id, ink, prompt, side }) {
+  if (sending.has(id)) return sending.get(id)
+  const task = sheetRequest('', { book: 1, prompt, side, id, ink })
+    .then(data => {
+      if (data.book !== 1 || data.saved !== true) throw new Error()
+      revision++
+      batches.clear()
+    })
+    .catch(error => {
+      if (['invalid', 'duplicate'].includes(error.message)) {
+        try { localStorage.removeItem(prefix + id) } catch {}
+      } else if (!retryTimer && navigator.onLine) {
+        retryTimer = setTimeout(() => {
+          retryTimer = null
+          retryPending()
+        }, 60000)
+      }
+      throw error
+    })
+    .finally(() => sending.delete(id))
+  sending.set(id, task)
+  return task.then(() => {
+    try { localStorage.removeItem(prefix + id) } catch {}
+  })
+}
+
 export async function publish(page, prompt, side) {
   const ink = compactInk(page.signed)
   if (!ink) throw new Error('size')
+  if (!automatic) throw new Error('local')
   page.id ??= submissionId()
-  const data = await sheetRequest('', { book: 1, prompt, side, id: page.id, ink: JSON.stringify(ink) })
-  if (data.book !== 1 || data.saved !== true) throw new Error()
-  revision++
-  batches.clear()
+  const record = { prompt, side, id: page.id, ink: JSON.stringify(ink) }
+  try { localStorage.setItem(prefix + page.id, JSON.stringify(record)) } catch {}
+  return deliver(record)
+}
+
+async function retryPending() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(prefix)) continue
+      let record
+      try { record = JSON.parse(localStorage.getItem(key)) } catch { continue }
+      if (record && key === prefix + record.id) await deliver(record)
+    }
+  } catch { /* Offline or device storage is unavailable. */ }
+}
+if (automatic) {
+  window.addEventListener('online', retryPending)
+  retryPending()
 }
 
 export async function readBatch(cursor) {

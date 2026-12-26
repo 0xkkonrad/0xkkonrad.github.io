@@ -566,7 +566,7 @@ function songbooks(club) {
     mouth.scale.y = 1 + (0.25 + 0.69 * grumble) * Math.sin(t * 13) + 0.91 * grumble
   }
 }
-function pantry(p, lights) {
+function pantry(p) {
   const g = group(p, 0, 0, 6.97)
   g.rotation.y = PI
   // The cut side of the kitchen stays low so the bar can be seen from above.
@@ -1058,7 +1058,7 @@ export function hall(scene) {
   lounge(club, lights, back)
   bake(back)
   bake(club)
-  pantry(kitchen, lights)
+  pantry(kitchen)
   const bar = group(scene, 0, 0, 6.97)
   bar.rotation.y = PI
   const taps = counter(bar, lights)

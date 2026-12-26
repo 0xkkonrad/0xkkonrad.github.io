@@ -120,7 +120,7 @@ export function discover(walk, obj) {
     walk.effect?.('ready', 1)
     return
   }
-  walk.bellAt = walk.concertAt = walk.t
+  walk.concertAt = walk.t
   walk.rings = (walk.rings || 0) + 1
   if (walk.rings === 3) {
     walk.rings = 0
@@ -199,7 +199,7 @@ export function stroll(winter = false, arrival = false) {
     snowball: false,
     p: { winter, x, z, vx: 0, vz: 0, spin: 0, speed: 0, yaw: arrival ? -orbit : Math.PI, orbit, nextDash: 0, dashUntil: 0 },
     t: 0,
-    bellAt: -Infinity,
+    concertAt: -Infinity,
     phase: 'play',
     hands: [null, null],
     gestures: [null, null],

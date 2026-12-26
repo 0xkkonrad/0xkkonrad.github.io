@@ -74,11 +74,9 @@ function details(n) {
   ])
 }
 export function renderEnding(ending, n, best, roll, { play, menu, gallery, roam }) {
-  const cover = roll.cards[0]
   const result = rating(n)
   const end = n.phase === 'finished'
   const title = end ? result.title : 'WASTED'
-  const last = n.asked ? ['Pagina', n.sung + '/' + n.asked] : ['Złapane', n.catches]
   ending.innerHTML = `
     <div class="finalSpread">
       <section class="finalScore">
@@ -87,19 +85,21 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery, roam 
         <div class="resultScore">${points(n.score)} ${starsMarkup(result.stars)}</div>
         <div class="bestScore">${roll.best ? 'Nowy rekord' + (best ? '  +' + points(n.score - best) : '') : best ? 'Rekord  ' + points(best) : ''}</div>
         <p class="nextGoal">${replayTip(n, best, result)}</p>
-        <dl>${[['Podano', n.served], ['Seria', n.bestChain], last].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('')}</dl>
+      </section>
+      <section class="finalBook" aria-labelledby="bookTitle"></section>
+      <div class="resultMenu">
         <div id="rematch"></div>
         <div class="finalActions">
           <button id="again" class="gold">Jeszcze raz ${arrow}</button>
           ${end ? '<button id="roam">Zostań na kwaterze</button>' : ''}
         </div>
         <div class="finalLinks">
+          <button id="openPrints">Pocztówki</button>
           <button id="details">Statystyki</button>
           <button id="awards">Odznaki${n.newBadges.length ? ' <b>+' + n.newBadges.length + '</b>' : ''}</button>
           <button id="toMenu">Menu</button>
         </div>
-      </section>
-      <button id="openPrints"><span class="cover"></span><span>${icon}Pocztówki <b>${roll.cards.length}</b></span></button>
+      </div>
     </div>`
   const $ = (s) => ending.querySelector(s)
   $('#again').onclick = () => play(n.preset || n.challenge || { seed: n.seed })
@@ -109,10 +109,6 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery, roam 
   $('#toMenu').onclick = menu
   $('#details').onclick = () => details(n)
   $('#openPrints').onclick = gallery
-  const mount = $('.cover')
-  printCard(cover, roll.frames[cover.frame])
-    .then((canvas) => mount.append(canvas))
-    .catch(() => (mount.textContent = cover.title))
   $('#again').focus({ preventScroll: true })
 }
 

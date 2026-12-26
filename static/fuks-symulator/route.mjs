@@ -156,7 +156,7 @@ const doorway = { x: 4.27, half: 1.04, top: 2.7 }
 // and the wall around the door included, means the hall floor in front.
 const frame = 0.3
 const margin = (p) => Math.min(2, 1 + 0.1 * (p.z - sill))
-export function threshold(p, { x, z, eye = null }) {
+function threshold(p, { x, z, eye = null }) {
   if (p.z < sill) return { x, z, hall: false }
   if (z >= sill) return { x, z, hall: true }
   let at = x,

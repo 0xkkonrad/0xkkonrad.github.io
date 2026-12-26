@@ -22,7 +22,6 @@ const before = { foam: 3, block: 3 }
 let plain = false
 export function veteran() {
   plain = true
-  leniency.spills = 0
 }
 
 export const open = (n, what) => (plain && !n.preset ? n.served >= (before[what] || 0) : n.director.rung > rung[what])
@@ -47,12 +46,8 @@ export function slip(d) {
   d.spare = Math.max(0, d.spare - 1)
 }
 
-// A beer thrown over a guest at a run earns this many warnings a night from
-// the Olderman. After that it is the wall, as before.
-export const leniency = { spills: 1 }
-
 export function warned(n, reason) {
-  if (n.preset?.id === 'major' || n.warnings >= leniency.spills) return false
+  if (plain || n.preset?.id === 'major' || n.warnings >= 1) return false
   n.warnings++
   n.say(n.people[0], 'Następnym razem eks!', 3.6)
   n.note(reason + '  ·  Ostrzeżenie', 3, 3)

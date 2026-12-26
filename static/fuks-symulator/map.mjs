@@ -273,7 +273,7 @@ export function offers(state) {
 // The guest to hand a mug to: a ready mug before a settling one, then the
 // one he faces or stands nearest to. The last pick keeps a lead, so a small
 // step or turn never swaps him. Near-equal guests go by patience left.
-export function pickGuest(p, options, last) {
+function pickGuest(p, options, last) {
   const valid = options.filter((a) => a.type === 'person' && !a.warning)
   const ready = valid.filter((a) => a.ready)
   const scored = (ready.length ? ready : valid).map((a) => ({

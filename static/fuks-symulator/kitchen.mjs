@@ -11,7 +11,7 @@ export function pourHand(n, kind) {
   if (n.hands.some((m) => m?.kind === 'tea') || kind === 'tea') return -1
   let i = kind === 'dark' ? n.hands.findIndex((m) => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < 0.66)) : -1
   if (i < 0)
-    i = n.hands.findIndex((m) => m && !m.water && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
+    i = n.hands.findIndex((m) => m && m.fill < 0.66 && (m.kind === kind || recipes[m.kind].base === kind))
   return i < 0 ? n.hands.indexOf(null) : i
 }
 export function stockHint(n) {
@@ -67,7 +67,7 @@ export function startTap(n, tap) {
     if (n.prepared === kind) n.prepared = null
     const stein = porcelainTap(n, plan) === kind
     n.clean--
-    n.hands[i] = mug(false, 0, kind)
+    n.hands[i] = mug(0, kind)
     if (stein) {
       n.personalMug = n.hands[i]
       n.personalMug.porcelain = true
@@ -173,7 +173,7 @@ function commitPour(n, shot, corrected) {
   n.effect('toast', 0.32)
   if (!corrected && !n.lesson) springTap(n, m)
 }
-export function filling(n, dt) {
+export function filling(n) {
   tickLeak(n)
   if (n.prep) {
     const { at, total, kind } = n.prep

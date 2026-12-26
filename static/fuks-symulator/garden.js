@@ -10,7 +10,6 @@ import { motion, smooth } from './motion.mjs'
 import { foxModel } from './fox.js'
 import { fuks } from './fuks.js'
 import { clamp } from './map.mjs'
-import { procession } from './squirrels.mjs'
 
 const matte = new T.MeshLambertMaterial({ vertexColors: true })
 const slope = Math.atan(-ground(1))
@@ -241,55 +240,35 @@ function reds(scene, reduced) {
       shadow.rotation.x += slope
       return { x, z, reach, root, body, tail, shadow }
     })
-  // The little ones share the baked meshes and acorns of the adults.
-  const kits = Array.from({ length: 5 }, () => {
+  // Two acorn drummers appear only for the pavilion concert.
+  const drummers = sides.map(side => {
     const root = group(scene)
     const body = squirrels[0].body.clone(), tail = squirrels[0].tail.clone()
     root.add(body, tail)
     const shadow = shade(root, 0, .014, 0, .8, .65)
-    return { root, body, tail, shadow }
+    const departure = concertSeconds - (side > 0 ? .6 : .38)
+    return { root, body, tail, shadow, side, departure }
   })
-  return (time, walk, lens) => {
+  return (time, walk) => {
     const { p } = walk
-    const parade = !lens && procession(walk)
-    kits.forEach(({ root, body, tail, shadow }, i) => {
-      const drummer = i >= 3
-      const age = drummer ? walk.t - walk.concertAt : walk.t - parade?.at - i * .38
-      const departure = concertSeconds - .6 + (i - 3) * .22
-      root.visible = age > 0 && (!drummer || age < departure + 1.6)
-      if (!root.visible) return
+    const age = walk.t - walk.concertAt
+    for (const { root, body, tail, shadow, side, departure } of drummers) {
+      root.visible = age > 0 && age < departure + 1.6
+      if (!root.visible) continue
       const enter = smooth(age / .55)
-      let x, z, yaw, hop, nod, size, away
-      if (drummer) {
-        const beat = age / concertBeat
-        const side = i === 3 ? 1 : -1
-        away = clamp((age - departure) / 1.6)
-        const hit = beat >= 3.5 && beat <= 34.5 ? Math.max(0, Math.cos(beat * PI)) : 0
-        x = bell.x + side * (.28 + enter * .8 + away * 5.5)
-        z = bell.z + .36 + enter * .28 + away * away * .52
-        // Make room for a fuks ringing from the side of the pavilion.
-        const gap = Math.hypot(p.x - x, p.z - z)
-        if (gap < .68) z += .68 - gap
-        yaw = side * (-.46 + smooth(away * 8) * 1.94)
-        hop = Math.sin(PI * enter)
-        nod = .08 + hit * .66
-        size = .89 * enter
-      } else {
-        const follower = parade.line[i]
-        x = follower.x
-        z = follower.z
-        yaw = follower.yaw
-        away = follower.away || 0
-        hop = Math.max(Math.sin(PI * enter), Math.abs(Math.sin(age * 10)) * clamp(p.speed / 2))
-        nod = .08 + .36 * hop + .086 * Math.sin(age * 4)
-        size = enter * (.82 - i * .055)
-      }
-      if (away) {
-        hop = Math.abs(Math.sin(away * PI * (drummer ? 6 : 4)))
-        nod = .12 + .4 * hop
-        size *= smooth((1 - away) / .28)
-      }
-      if (size < .001) { root.visible = false; return }
+      const beat = age / concertBeat
+      const away = clamp((age - departure) / 1.6)
+      const size = .89 * enter * smooth((1 - away) / .28)
+      if (size < .001) { root.visible = false; continue }
+      const hit = beat >= 3.5 && beat <= 34.5 ? Math.max(0, Math.cos(beat * PI)) : 0
+      const x = bell.x + side * (.28 + enter * .8 + away * 5.5)
+      let z = bell.z + .36 + enter * .28 + away * away * .52
+      // Make room for a fuks ringing from the side of the pavilion.
+      const gap = Math.hypot(p.x - x, p.z - z)
+      if (gap < .68) z += .68 - gap
+      const yaw = side * (-.46 + smooth(away * 8) * 1.94)
+      const hop = away ? Math.abs(Math.sin(away * PI * 6)) : Math.sin(PI * enter)
+      const nod = away ? .12 + .4 * hop : .08 + hit * .66
       const floor = Math.hypot(x - bell.x, z - bell.z) < 3.28 ? .084 : 0
       const rise = (reduced ? .04 : .2) * hop
       root.position.set(x, ground(z) + floor + .023 + rise, z)
@@ -297,10 +276,10 @@ function reds(scene, reduced) {
       root.scale.setScalar(size)
       body.rotation.x = nod * (reduced ? .25 : 1)
       tail.rotation.x = -.52 * nod
-      tail.rotation.z = .24 * Math.sin(time * 6 + i)
+      tail.rotation.z = .24 * Math.sin(time * 6 + (side > 0 ? 3 : 4))
       shadow.position.y = .012 - rise / size
       shadow.rotation.set(-PI / 2 + slope * Math.cos(yaw), slope * Math.sin(yaw), 0)
-    })
+    }
     squirrels.forEach(({ x, z, reach, root, body, tail, shadow }, i) => {
       const age = time * (0.95 + i * 0.024) + i * 3.7
       const t = age % 5.8
@@ -363,7 +342,7 @@ function wildlife(scene) {
     still = clamp(still + (lens || walk.p.speed > 0.1 ? -dt * 10 : dt), 0, 6)
     birds.forEach((bird, i) => {
       if (i >= 2) {
-        const tick = (walk.t - walk.bellAt) / concertBeat
+        const tick = (walk.t - walk.concertAt) / concertBeat
         const trill = tick >= 4 && tick < 36 ? Math.max(0, Math.sin((tick / 2 + i) * PI)) : 0
         bird.position.set(i === 2 ? -0.47 : 0.47, ground(bell.z) + 2.21 + 0.15 * trill, bell.z)
         bird.rotation.set(-trill * 0.72, i === 2 ? 0.74 : -0.74, 0)
@@ -465,7 +444,7 @@ export function gardenScene(stein, reduced) {
     hero.root.visible = rig.visible = !lens
     wind += reduced ? dt * 0.15 : dt
     season.flag(wind)
-    squirrels(wind, walk, lens)
+    squirrels(wind, walk)
     if (lens) {
       camera.position.set(lens.x, ground(lens.z) + lens.y, lens.z)
       camera.rotation.set(lens.pitch, lens.yaw, 0, 'YXZ')

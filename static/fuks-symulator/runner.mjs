@@ -119,7 +119,7 @@ function propose(n) {
       n.hands[old.hand] === old.m && n.hands[1 - old.hand] === old.second) return old
   const guests = n.waiting
   const plan = prepPlan(n, guests)
-  const pair = guests.filter((g, i) => plan[i].ready)
+  const pair = guests.filter((_, i) => plan[i].ready)
   if (pair.length !== 2) return null
   const [g, partner] = pair.sort((a, b) => distance(n.p, b) - distance(n.p, a))
   const hand = plan[guests.indexOf(g)].hand

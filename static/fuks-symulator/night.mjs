@@ -10,7 +10,6 @@ import {
   guests,
   restingPlace,
   target,
-  stations,
   passReach,
   reachFor,
 } from './map.mjs'
@@ -71,7 +70,7 @@ import { useHousehold, tickHousehold } from './household.mjs'
 import { tickKettle, useKettle, potFor, secondPot } from './tea.mjs'
 import { duration, shiftAt } from './evening.mjs'
 const empty = () => ({ x: 0, forward: 0 })
-export function clockText(t) {
+function clockText(t) {
   const mins = 1140 + Math.floor(t)
   return [Math.floor(mins / 60) % 24, mins % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
@@ -516,7 +515,7 @@ export class Night {
   }
   serve(g, m, byHelper = false, hand = 0, perfect = false) {
     const o = g.order
-    if (o?.soberOnly && alcoholic(m.kind) && !m.water && m.fill >= 0.66 && m.foam <= 0.19) {
+    if (o?.soberOnly && alcoholic(m.kind) && m.fill >= 0.66 && m.foam <= 0.19) {
       if (o.round) o.round.failed = true
       this.clear(g)
       const duration = 0.19 + distance(this.p, g) * 0.085
@@ -541,7 +540,7 @@ export class Night {
       this.note('Tylko 0,0%!', 2.8, 2)
       return true
     }
-    if (!o || ingredient(o) !== m.kind || m.water) {
+    if (!o || ingredient(o) !== m.kind) {
       this.say(
         g,
         !g.order
@@ -953,16 +952,16 @@ export class Night {
       this.dirty++
       if (m.porcelain) this.personalMug = 'dirty'
       spray(this, i, m.fill, Math.sin(this.p.yaw), -Math.cos(this.p.yaw), 6.55, true)
-      if (!m.water) this.spilled += m.fill * 0.5
+      this.spilled += m.fill * 0.5
       this.effect('nalewanie', 0.72)
     } else if (kind === 'drink' && m.fill > 0) {
       this.dirty++
       if (m.porcelain) this.personalMug = 'dirty'
-      if (!m.water && alcoholic(m.kind)) this.penalty('Na zdrowie!')
+      if (alcoholic(m.kind)) this.penalty('Na zdrowie!')
     } else {
       const pos = restingPlace(this.p)
       if (this.t < this.p.dashUntil) {
-        if (!m.water) this.spilled += m.fill * 0.5
+        this.spilled += m.fill * 0.5
         this.breakGlass(this.p, m.kind, m.porcelain)
       } else {
         this.loose.push({ ...pos, m })
@@ -1036,7 +1035,7 @@ export class Night {
       this.traffic()
       updateRoaming(this, dt)
     }
-    filling(this, dt)
+    filling(this)
     if (this.charge) {
       const shot = this.shot
       if (!shot.inRange) {

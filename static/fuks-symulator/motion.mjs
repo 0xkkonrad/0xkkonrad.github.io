@@ -1,4 +1,4 @@
-import { angle, clamp } from './map.mjs'
+import { clamp } from './map.mjs'
 
 export const smooth = (x) => {
   x = clamp(x)
@@ -83,7 +83,7 @@ export function motion() {
     const lead = reduced || n.charge || eks ? 0 : 0.105
     leadX += (vx * lead - leadX) * ease(9, dt)
     leadZ += (vz * lead - leadZ) * ease(9, dt)
-    const atTap = n.pouring >= 0 && !n.hands[n.pouring]?.water
+    const atTap = n.pouring >= 0
     if (atTap) tapX += ((n.spout?.x || 0) - tapX) * (focus < 0.03 ? 1 : ease(17, dt))
     focus += ((atTap ? 1 : 0) - focus) * ease(atTap ? 10 : 15, dt)
     rest += ((n.recovery?.type === 'sofa' ? 1 : 0) - rest) * ease(6, dt)

@@ -140,7 +140,7 @@ function tip(n, aim) {
 }
 
 let shift, current, nextTip
-export function mentor(n, touch, aim) {
+export function mentor(n, aim) {
   if (!n || learned.has('skip')) return hide()
   if (n !== shift) {
     hide()

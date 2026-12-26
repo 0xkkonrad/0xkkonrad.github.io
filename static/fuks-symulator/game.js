@@ -520,6 +520,7 @@ function show(next) {
   mix()
 }
 function menu() {
+  guestbook.leaveResult()
   night = null
   challenge.menu()
   canvas.style.filter = ''
@@ -529,6 +530,7 @@ let midnightBeat = 0
 let accumulated = 0
 let replyCard
 function play(dare, tutorialMode) {
+  guestbook.leaveResult()
   // Menu click handlers can pass a DOM event.
   if (!Number.isInteger(dare?.seed)) dare = undefined
   const practiced = night?.lesson && night.served > 0
@@ -891,12 +893,14 @@ function finish() {
   const roll = album.finish(night, previous)
   renderEnding(ending, night, previous, roll, { play, menu, gallery, roam })
   board.offer(night, ending.querySelector('.resultScore'))
+  guestbook.result(night, ending.querySelector('.finalBook'))
   ending.scrollTop = 0
 }
 
 // Free roam has its own simulation. No service timers, pending rituals or score
 // writes can survive the verdict, even if midnight interrupted a pour.
 function roam() {
+  guestbook.leaveResult()
   const result = night
   night = new Night(fx, result.seed)
   for (const key of ['score', 'served', 'borrowedTail', 'foxPeek', 'snowball', 'crooked', 'stained', 'preset', 'challenge'])
@@ -1257,7 +1261,7 @@ function hud(aim = night.aim) {
   orders(n, room, aim)
   call(n, room, summoned)
   rituals(n, touch(), aim)
-  mentor(n.coaching && !inRitual() ? n : null, touch(), aim)
+  mentor(n.coaching && !inRitual() ? n : null, aim)
 }
 
 const choosingVerse = () => night?.cantus?.verse?.active && !night?.eks

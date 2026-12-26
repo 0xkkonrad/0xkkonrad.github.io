@@ -57,7 +57,7 @@ export function useKettle(n, tap) {
       return
     }
     n.clean--
-    n.hands[0] = { ...mug(false, .89, 'tea'), ready: true, steepedDuringService: k.errand }
+    n.hands[0] = { ...mug(.89, 'tea'), ready: true, steepedDuringService: k.errand }
     k.phase = 'idle'
     n.effect('pickup', .8, tap)
   }

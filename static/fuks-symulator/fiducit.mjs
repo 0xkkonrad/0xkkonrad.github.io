@@ -5,7 +5,7 @@ import { clamp } from './map.mjs'
 export const songSeconds = 18
 export const breath = 0.8
 export const noteSeconds = 5
-export const tolerance = 0.085
+const tolerance = 0.085
 
 export function sing(n, key, id) {
   n.finalePending = true
