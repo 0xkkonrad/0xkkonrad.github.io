@@ -15,9 +15,9 @@ const tips = [
     'Wąsacz? Jak zwykle jasne.',
   ],
   [
-    'Dwa kufle',
-    'Dwa pełne w lewej ręce',
-    'Bierz oba naraz. Przy stole fuks sam dobierze piwo do gościa.',
+    'Trzy kufle',
+    'Trzy pełne w lewej ręce',
+    'Bierz po trzy. Przy stole fuks sam dobierze piwo do gościa.',
     'W prawej zmieszczą się jeszcze cztery puste.',
   ],
   [

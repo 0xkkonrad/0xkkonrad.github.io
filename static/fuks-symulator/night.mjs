@@ -55,6 +55,7 @@ import {
   unwantedHands,
   alcoholic,
   canCarry,
+  drinkLimit,
   riskyHand,
   drinks,
   ingredient,
@@ -170,8 +171,8 @@ export class Night {
       glass: 0,
     }))
     this.helper = { x: -2.47, z: 3.71, yaw: Math.PI, leg: 0, step: 0, speed: 0, job: null }
-    this.hands = [null, null]
-    this.gestures = [null, null]
+    this.hands = Array(drinkLimit).fill(null)
+    this.gestures = Array(drinkLimit).fill(null)
     this.loose = []
     this.drops = []
     this.splash = { hit: false }
@@ -974,7 +975,7 @@ export class Night {
       this.effect('stuk', 1)
     }
   }
-  discard(kind, i = this.hands[0] ? 0 : 1) {
+  discard(kind, i = this.hands.findIndex(Boolean)) {
     if (this.lesson) return
     const m = this.hands[i]
     if (!m || this.phase !== 'play' || this.eks || this.pouring >= 0) return

@@ -109,22 +109,25 @@ function blockedStep(n, target, dx, dz) {
 
 // A proposal never takes a mug. Keep the two tickets stable as the player
 // moves, and invalidate them when a glass or an order changes.
+const ready = m => m && m.fill >= 0.66 && m.foam <= 0.19
 function propose(n) {
   const f = n.helper
   if (f.job || f.eks || n.eks || n.pouring >= 0 || n.charge) return null
-  if (!n.hands.every(m => m && m.fill >= 0.66 && m.foam <= 0.19)) return null
+  if (n.hands.filter(ready).length < 2) return null
   if (f.unreachable && n.t < f.unreachable.retry && distance(n.p, f.unreachable) < 0.2) return null
   const old = f.split
   if (old && old.g.order === old.order && old.partner.order === old.other &&
-      n.hands[old.hand] === old.m && n.hands[1 - old.hand] === old.second) return old
+      n.hands[old.hand] === old.m && n.hands.includes(old.second) && ready(old.m) && ready(old.second)) return old
   const guests = n.waiting
   const plan = prepPlan(n, guests)
-  const pair = guests.filter((_, i) => plan[i].ready)
-  if (pair.length !== 2) return null
+  // Waiting is in deadline order. Split the first two matches, leaving any third mug with the player.
+  const pair = guests.filter((_, i) => plan[i].ready && ready(n.hands[plan[i].hand])).slice(0, 2)
+  if (pair.length < 2) return null
   const [g, partner] = pair.sort((a, b) => distance(n.p, b) - distance(n.p, a))
   const hand = plan[guests.indexOf(g)].hand
+  const second = n.hands[plan[guests.indexOf(partner)].hand]
   quip(n, ['Daj jeden, pobiegnę!'])
-  return { g, partner, order: g.order, other: partner.order, hand, m: n.hands[hand], second: n.hands[1 - hand] }
+  return { g, partner, order: g.order, other: partner.order, hand, m: n.hands[hand], second }
 }
 
 export function handOff(n, g, hand) {

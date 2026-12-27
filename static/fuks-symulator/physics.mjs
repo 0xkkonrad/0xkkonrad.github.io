@@ -215,7 +215,7 @@ export function walk(state, input, dt) {
       if (guest && !guest.order && !guest.roaming?.yielding) state.say(guest, 'Ostrożnie!', 0.8)
     }
   }
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < state.hands.length; i++) {
     const m = state.hands[i]
     if (!m) continue
     if (state.pouring === i) continue
@@ -248,14 +248,20 @@ export function walk(state, input, dt) {
   }
 }
 
+// Side and forward offsets in metres, back to front around the left grip.
+const spillOrigins = [
+  [],
+  [[-0.26, 0.39]],
+  [[-0.26, 0.29], [-0.184, 0.57]],
+  [[-0.1, 0.19], [-0.29, 0.39], [-0.1, 0.59]],
+]
 export function spray(state, i, amount, nx, nz, speed, thrown, suit) {
   const { p } = state,
     si = Math.sin(p.yaw),
-    co = Math.cos(p.yaw),
-    pair = state.hands[0] && state.hands[1],
-    inner = i === 1 && pair,
-    side = inner ? -0.184 : -0.26,
-    forward = pair ? (inner ? 0.57 : 0.29) : 0.39
+    co = Math.cos(p.yaw)
+  const held = state.hands.filter((m, slot) => m && slot !== state.pouring)
+  const rank = held.indexOf(state.hands[i])
+  const [side, forward] = spillOrigins[held.length][rank]
   let x = p.x + si * forward + side * co,
     z = p.z - co * forward + side * si
   // Pressed against a wall, the mugs reach past it. Pour from his own side.
@@ -278,7 +284,7 @@ export function spray(state, i, amount, nx, nz, speed, thrown, suit) {
       x: contact ? suit.x - nx * 0.35 : x,
       y: 1.43,
       born: state.t,
-      offset: contact ? 0 : pair ? -0.47 : -0.35,
+      offset: contact ? 0 : held.length > 1 ? -0.47 : -0.35,
       yaw: p.yaw,
       z: contact ? suit.z - nz * 0.35 : z,
       vx: p.vx * 0.48 + nx * speed + random() * spread,

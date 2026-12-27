@@ -474,7 +474,7 @@ export class Director {
       (resting ||
         urgent ||
         ((group || extra) && !stretch) ||
-        (queue.length === 5 && !n.hands.every(readyDrink)) ||
+        (queue.length === 5 && n.hands.filter(readyDrink).length < 2) ||
         teaching ||
         queue.length >= cap ||
         (!extra && this.heat >= 0.64 + tempo * 0.34) ||

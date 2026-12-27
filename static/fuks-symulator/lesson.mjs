@@ -58,7 +58,7 @@ export function teach(n, dt) {
       request(n, 15)
       l.step = 'double'
     }
-    if (l.step === 'double' && ready === 2) l.step = 'handoff'
+    if (l.step === 'double' && ready >= 2) l.step = 'handoff'
   }
   if (l.step === 'handoff' || l.step === 'together') {
     runHelper(n, dt)
@@ -84,7 +84,7 @@ export function teach(n, dt) {
 export function lessonAction(n) {
   switch (n.lesson.step) {
     case 'pour': return n.hands.some(m => m?.ready) ? null : 'tap'
-    case 'double': return n.hands.every(m => m?.ready) ? null : 'tap'
+    case 'double': return n.hands.filter(m => m?.ready).length >= 2 ? null : 'tap'
     case 'handoff': return 'helper'
     case 'deliver':
     case 'together': return 'person'

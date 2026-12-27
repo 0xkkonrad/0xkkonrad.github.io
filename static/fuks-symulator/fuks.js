@@ -5,6 +5,7 @@ import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
 import { balance, invite, lateralPlant } from './balance.mjs'
 import { shade } from './hall.js'
+import { drinkLimit } from './service.mjs'
 import { porcelain } from './glassware.js'
 
 const V = T.Vector3,
@@ -147,10 +148,8 @@ export function fuks(scene, stein, helper = false) {
     grip = new V(),
     offset = new V()
   const limbs = sides.map((s) => makeSide(bodyTurn, s, skin, suit))
-  // Inventory slots are not anatomical hands. Both drinks hang by their
-  // handles in the left fist. The right fist catches and carries empties.
-  const drinks = [stein(bodyTurn)]
-  if (!helper) drinks.push(stein(bodyTurn))
+  // All drinks share the left grip. The right fist catches and carries empties.
+  const drinks = Array.from({ length: helper ? 1 : drinkLimit }, () => stein(bodyTurn))
   const ritual = stein(bodyTurn)
   const returns = group(bodyTurn)
   const damp = group(body, -.16, 1.08, .178)
@@ -194,16 +193,25 @@ export function fuks(scene, stein, helper = false) {
     carrying += ((carryingTray ? 1 : 0) - carrying) * ease(18, dt)
     const catching = pulse(t - (n.catchAt ?? -Infinity), 0, 0.085, 0.045, 0.36)
     if (n.pouring >= 0) pouringSlot = n.pouring
-    const pair = n.hands[0] && n.hands[1] && n.pouring < 0
-    fan = pair ? 1 : fan * (1 - ease(21, dt))
+    let carried = 0
+    for (let i = 0; i < n.hands.length; i++) {
+      if (n.hands[i] && i !== n.pouring) carried++
+    }
+    const holding = carried > 0 || n.pouring >= 0
+    fan = carried > 1 ? 1 : fan * (1 - ease(21, dt))
     const age = t - (n.wobbleAt ?? -Infinity)
     const teeter = pulse(age, 0, 0.135, 0.035, 0.68) * amount
     const stumble = teeter ? Math.sin(11 * age) * teeter : 0
     const hiccup = pulse(t - (n.hiccupAt ?? -Infinity), 0, 0.055, 0.025, 0.21) * amount
     const wobble = n.impairment * 0.024 * Math.sin(t * 3.96) * amount * (1 - sip) + 0.22 * stumble
-    const left = passWeight(n.gestures[0], t),
-      right = passWeight(n.gestures[1], t)
-    const serving = Math.max(left, right)
+    let serving = 0, gesture
+    for (const g of n.gestures) {
+      const weight = passWeight(g, t)
+      if (weight > serving) {
+        serving = weight
+        gesture = g
+      }
+    }
     const shift = Math.cos(phase - 0.85) * stride
     // Dip into heel strike, stretch in flight, then let the head and hat
     // follow the torso with a small phase offset.
@@ -212,7 +220,7 @@ export function fuks(scene, stein, helper = false) {
       bounce = amount * (bob - 0.032 * stride + 0.012 * fidget) + 0.042 * gait.bounce * Math.sin(2 * phase)
     const land = pulse(t - n.lostAt, 0.56, 0.11, 0.015, 0.32)
     const victory =
-      n.midnight && n.phase === 'play' && !n.hands[0] && !n.hands[1] && !n.drinking && !n.recovery && !serving
+      n.midnight && n.phase === 'play' && !holding && !n.drinking && !n.recovery && !serving
         ? pulse(t, 300, 0.21, 0.56, 0.27)
         : 0
     windup += ((n.charge ? smooth((t - n.charge.at) / 0.4) : 0) - windup) * ease(n.charge ? 23 : 32, dt)
@@ -396,11 +404,10 @@ export function fuks(scene, stein, helper = false) {
       floorShadows[i].scale.setScalar(0.54 - 0.23 * high)
       tails[i].rotation.x = -0.25 - 0.64 * run - 0.25 * stride - 0.23 * serving + amount * 0.23 * stride * Math.sin(step - 0.57)
       tails[i].rotation.z = 0.085 * s + 0.24 * roll
-      const g = n.gestures[right > left ? 1 : 0]
       const pass = i === 0 ? serving : 0
-      const cast = g?.kind === 'throw' ? pass : 0
+      const cast = gesture?.kind === 'throw' ? pass : 0
       const pour = i === 0 && n.pouring >= 0
-      const hold = i === 0 ? n.hands[0] || n.hands[1] : null
+      const hold = i === 0 && holding
       const drinkingHand = i === 1 && (drinkTime >= 0 || gait.toast)
       const empties = i === 1 && n.dirty > 0 && !drinkingHand
       const loaded = hold || drinkingHand || empties || (i === 0 && snow.visible)
@@ -462,7 +469,7 @@ export function fuks(scene, stein, helper = false) {
       }
       x = mix(x, s * 0.265, pass)
       z = mix(z, -0.79, pass)
-      y = mix(y, (g?.kind === 'set' ? 0.65 : 1.21) + cast * 0.22, pass)
+      y = mix(y, (gesture?.kind === 'set' ? 0.65 : 1.21) + cast * 0.22, pass)
       if (drinkingHand) {
         if (gait.toast) {
           x = mix(x, 0.54, gait.raise)
@@ -546,14 +553,17 @@ export function fuks(scene, stein, helper = false) {
       }
       arm(l.shoulder, palm.position, pole.set(0.58 * s, -1, 0.641))
       if (i === 0) {
+        let visible = 0
         for (let slot = 0; slot < drinks.length; slot++) {
           const glass = drinks[slot],
             mug = n.hands[slot]
           glass.root.visible = !!mug && n.pouring !== slot && fall < 0.05
           if (!glass.root.visible) continue
-          // Point both handles at the same grip, fanning the second mug
-          // forward. When one goes to a guest the other swings back in.
-          const yaw = slot ? -fan * 1.29 : fan * 0.352
+          // Fan by visible position so serving any slot closes the gap.
+          const rank = visible++
+          // At the tap the third glass is fixed under the spout. Turn the other two clear of it.
+          const pairYaw = (rank ? -1.29 : 0.352) + (carried === 2 ? 0.75 * stretch : 0)
+          const yaw = carried === 3 ? 1.48 - rank * 1.63 : fan * pairYaw
           glass.root.rotation.set(tilt, yaw, -0.029 - tilt * 0.53, 'ZXY')
           glass.root.scale.setScalar(1.073)
           offset.set(mug.porcelain ? -.26 : -.2, mug.porcelain ? -.22 : -.164, 0).applyQuaternion(glass.root.quaternion)

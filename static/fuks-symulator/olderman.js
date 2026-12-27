@@ -102,7 +102,7 @@ const lessons = {
   tap: ['Tylko powoli. Piwa też trochę nalej.', 'Im dalej od zielonego, tym dłuższa poprawka'],
   run: ['No, teraz do wąsacza.', 'Wpadniesz na kogoś, rozlejesz piwo'],
   pass: ['Ostrożnie. To jego lepsza kamizelka.', 'Za mocno i piwo ląduje na kamizelce'],
-  served: ['Pierwszy za Tobą. Teraz po dwa.', 'W lewej dwa pełne, w prawej cztery puste'],
+  served: ['Pierwszy za Tobą. Teraz po trzy.', 'W lewej trzy pełne, w prawej cztery puste'],
   wash: ['Nie biegaj z każdym z osobna.', 'Zlew myje cztery kufle naraz'],
   catch: ['Łap, fuksie!', 'Kufel leci w błękitne koło'],
   camera: ['Zrób nam zdjęcie, póki jeszcze wyglądamy.', 'Aparat leży przy fortepianie'],

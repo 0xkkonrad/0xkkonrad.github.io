@@ -12,6 +12,7 @@ export const recipes = {
   half: { id: 'half', label: '½ jasnego', color: 0xef971a, rim: '#ffbd40' },
   darkBerry: { id: 'darkBerry', label: 'Ciemne malinowe', base: 'dark', color: 0x7d1831, rim: '#8b2346' },
 }
+export const drinkLimit = 3
 export function canCarry(hands, kind) {
   return hands.includes(null) && !hands.some((m) => m && (m.kind === 'tea' || kind === 'tea'))
 }

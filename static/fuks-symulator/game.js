@@ -618,7 +618,7 @@ function goInside() {
     // Keep untimed reactions and collisions off the service timeline.
     foyer.people = night.people.map(g => ({ ...g }))
     foyer.helper = { ...night.helper }
-    foyer.gestures = [null, null]
+    foyer.gestures = night.gestures.slice()
     foyer.greeter = firstCaller(foyer)
     document.body.classList.add('approaching')
     $('arrivalCall').setAttribute('aria-label', 'Fuksie! Podejdź do gościa')
@@ -975,7 +975,8 @@ function hint(aim) {
     if (!n.hands.some(Boolean)) return ''
     const unwanted = unwantedHands(n)
     if (!unwanted.length) return fullHandsHint(n)
-    const name = unwanted.length === 2 ? 'Oba kufle' : recipes[n.hands[unwanted[0]].kind].label
+    const name = unwanted.length === 1 ? recipes[n.hands[unwanted[0]].kind].label
+      : unwanted.length === 2 ? 'Dwa kufle' : 'Trzy kufle'
     return key ? hold + 'Opróżnij · ' + name : name
   }
   if (aim?.type === 'sofa')

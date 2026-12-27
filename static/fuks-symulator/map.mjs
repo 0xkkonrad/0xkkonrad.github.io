@@ -307,6 +307,15 @@ export function target(state, hover = state.hover) {
   if (hovered?.type === 'sweep') return hovered
   if (state.helper.split || state.helper.job?.helpUntil > state.t) {
     const partner = options.find(a => a.type === 'helper')
+    // A waiting helper must leave the third pour accessible by pointer and keyboard.
+    if (partner && state.helper.split && state.clean && state.hands.includes(null)) {
+      if (hovered?.type === 'tap') return hovered
+      if (!hovered) {
+        const tap = options.filter(a => a.type === 'tap' && a.obj.rate && !a.obj.base &&
+          Math.abs(bearing(state.p, a.obj)) < PI / 5).sort((a, b) => a.rank - b.rank)[0]
+        if (tap) return tap
+      }
+    }
     if (partner && (!hovered || hovered === partner || (hovered.type === 'tap' && state.helper.split))) return partner
   }
   const blocked = options.find((a) => a.type === 'sweep' && a.d < stopRadius + 0.12)
