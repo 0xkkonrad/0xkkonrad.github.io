@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta name="referrer" content="no-referrer" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Ein Abend im Verbindungshaus. Spielt allein, zu zweit an einer Tastatur oder online – in fünf Sprachen."
+    />
+    <title>Fuchs! · Multiplayer</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <b>◆ FUCHS!</b
+        ><select id="lang">
+          <option value="de">Deutsch</option>
+          <option value="pl">Polski</option>
+          <option value="en">English</option>
+          <option value="lv">Latviešu</option>
+          <option value="et">Eesti</option>
+        </select>
+      </header>
+      <section id="hero">
+        <article>
+          <div id="brand"></div>
+          <h1>Fuchs!</h1>
+          <h2 id="tag"></h2>
+          <p id="pitch"></p>
+          <nav id="play"></nav>
+        </article>
+      </section>
+      <footer id="menu"></footer>
+      <div id="status" role="status"></div>
+    </main>
+    <dialog>
+      <form method="dialog"><button aria-label="×">×</button></form>
+      <div id="panel"></div>
+    </dialog>
+    <section id="game" hidden>
+      <canvas></canvas>
+      <div id="hud"></div>
+      <div id="labels"></div>
+      <button id="quit">×</button>
+      <div id="hint"></div>
+      <div id="touch"></div>
+    </section>
+    <script src="vendor/peerjs.min.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

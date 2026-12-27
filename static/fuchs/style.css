@@ -1,0 +1,268 @@
+@font-face {
+  font-family: J;
+  src: url(jost.woff2);
+}
+@font-face {
+  font-family: L;
+  src: url(limelight.woff2);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #100e18;
+  color: #ffedc5;
+  font:
+    18px J,
+    system-ui;
+}
+main {
+  max-width: 1440px;
+  margin: auto;
+  padding: 0 4vw;
+}
+header,
+footer,
+nav,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  height: 82px;
+  letter-spacing: 4px;
+}
+header b,
+h1,
+h2,
+summary {
+  color: #f5c070;
+}
+#hero {
+  background:
+    linear-gradient(90deg, #14111c 4%, #14111ce8 26%, transparent 76%),
+    var(--photo) center right/cover;
+  border-block: 1px solid #977042;
+  display: flex;
+  align-items: center;
+  min-height: 72svh;
+}
+article {
+  padding: 4vw;
+  width: min(640px, 95%);
+  text-shadow: 0 2px 6px #000;
+}
+h1 {
+  font:
+    clamp(72px, 10vw, 155px) / 1 L,
+    Georgia;
+  margin: 15px 0;
+  letter-spacing: -0.05em;
+}
+h2 {
+  font: bold 1.65em Georgia;
+  margin: 0.6em 0;
+}
+p {
+  line-height: 1.45;
+  max-width: 40ch;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  background: #211e28;
+  color: inherit;
+  border: 1px solid #856745;
+  padding: 9px 14px;
+  border-radius: 4px;
+  max-width: 100%;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible,
+nav button:first-child,
+.active {
+  background: #ffcb79;
+  color: #241522;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+footer {
+  padding: 24px 0;
+}
+footer button {
+  border: 0;
+  background: none;
+  color: #edce9d;
+}
+dialog {
+  color: inherit;
+  background: #1c1922;
+  border: 1px solid #d2a35d;
+  padding: 25px;
+  width: min(94vw, 600px);
+}
+dialog::backdrop {
+  background: #080611cc;
+}
+form {
+  float: right;
+}
+input[type='color'] {
+  height: 44px;
+  width: 62px;
+  padding: 3px;
+}
+label,
+summary {
+  display: block;
+  margin: 12px 0;
+}
+summary {
+  border-bottom: 1px solid #665039;
+  padding: 8px;
+}
+textarea {
+  width: 100%;
+}
+#brand,
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  letter-spacing: 3px;
+}
+.preview {
+  background: var(--wall);
+  padding: 12px;
+  justify-content: center;
+}
+.preview img {
+  width: 42%;
+}
+#game,
+canvas,
+#labels {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#game {
+  background: #100e18;
+}
+#labels {
+  pointer-events: none;
+}
+#labels span,
+#hud,
+#quit {
+  position: absolute;
+  background: #15101dec;
+  border: 1px solid #bd9359;
+  padding: 3px 8px;
+  white-space: nowrap;
+  font-size: clamp(12px, 1.5vw, 20px);
+  border-radius: 5px;
+}
+#labels span,
+#hud {
+  transform: translate(-50%, -50%);
+}
+#hud {
+  top: 5%;
+  left: 50%;
+}
+#quit {
+  top: 2%;
+  right: 2%;
+}
+#touch {
+  position: absolute;
+  bottom: 1%;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  touch-action: none;
+  user-select: none;
+}
+#touch button {
+  touch-action: none;
+  padding: 10px 3vw;
+}
+small {
+  color: #ebc48b;
+}
+#status {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 950px) and (pointer: fine) {
+  #touch {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  #hero {
+    background:
+      linear-gradient(0deg, #14111c 34%, transparent 95%),
+      var(--photo) center top/100% auto no-repeat;
+    align-items: end;
+    padding-top: 37vw;
+  }
+  article {
+    width: 100%;
+  }
+  footer {
+    gap: 2px;
+  }
+  h2 {
+    font-size: 1.3em;
+  }
+  header {
+    height: 65px;
+  }
+  button {
+    padding: 9px;
+  }
+}
+#hint {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #f5d399;
+  font-size: 15px;
+}
+@media (max-width: 949px), (pointer: coarse) {
+  #hint {
+    display: none;
+  }
+  #touch button {
+    padding: 9px 2vw;
+    min-width: 28px;
+  }
+}
+.preview svg {
+  max-width: 34%;
+}
+.preview svg:first-of-type {
+  max-width: 15%;
+}
+a {
+  color: #ffcb79;
+  overflow-wrap: anywhere;
+}
