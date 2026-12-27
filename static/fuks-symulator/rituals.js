@@ -1,4 +1,5 @@
 import { index, consult, answerVerse, verseSeconds, answeringPage } from './pagina.mjs'
+import { openingLines } from './verses.mjs'
 import { breath, noteSeconds } from './fiducit.mjs'
 import { wall, coughLimit, eksLimit, lowerMug } from './eks.mjs'
 import { clamp, distance, aisleClear } from './map.mjs'
@@ -9,6 +10,28 @@ const words = (el, text) => {
 }
 const leaves = document.querySelector('.leaves'),
   tabs = document.querySelector('.pageTabs')
+const opening = $('songOpening')
+let indexButton
+function showIndex() {
+  leaves.hidden = false
+  opening.hidden = true
+}
+function readSong(song, row) {
+  if (!sim.cantus?.open) return
+  indexButton = row
+  opening.querySelector('b').textContent = song.page
+  opening.querySelector('h3').textContent = song.title
+  opening.querySelector('p').textContent = openingLines(song.id).join('\n')
+  leaves.hidden = true
+  opening.hidden = false
+  $('backIndex').focus({ preventScroll: true })
+  sim.effect('page')
+}
+$('backIndex').onclick = () => {
+  showIndex()
+  indexButton.focus({ preventScroll: true })
+  sim.effect('page')
+}
 const perSpread = 6
 const spreads = Math.ceil(index.length / perSpread)
 let sim,
@@ -19,7 +42,8 @@ function flip(i) {
   const q = sim?.cantus
   if (!q?.open) return
   const page = clamp(i, 0, spreads - 1)
-  if (page === q.spread) return
+  if (page === q.spread && opening.hidden) return
+  showIndex()
   q.spread = page
   sim.effect('page')
 }
@@ -181,7 +205,8 @@ export function ritualKey(n, key) {
   }
   if (q.answer !== null) return false
   if (q.open) {
-    if (['Escape', 'e', 'E', 'Enter'].includes(key)) consult(n)
+    if (key === 'Escape' && !opening.hidden) $('backIndex').click()
+    else if (['Escape', 'e', 'E', 'Enter'].includes(key)) consult(n)
     if (['ArrowLeft', 'ArrowRight'].includes(key)) flip(q.spread + (key === 'ArrowLeft' ? -1 : 1))
     return true
   }
@@ -263,14 +288,20 @@ function book(q, t) {
   const backward = printed === q && previous > q.spread
   printed = q
   previous = q.spread
+  showIndex()
   leaves.replaceChildren()
   for (let i = 0; i < 2; i++) {
     const sheet = document.createElement('div')
     const start = q.spread * perSpread + i * 3
     const section = index.slice(start, start + 3)
     if (!section.length) continue
-    sheet.innerHTML =
-      '<small>Indeks pieśni</small>' + section.map((s) => '<p><span>' + s.title + '</span><b>' + s.page + '</b></p>').join('')
+    sheet.innerHTML = '<small>Indeks pieśni</small>'
+    for (const song of section) {
+      const row = document.createElement('button')
+      row.innerHTML = '<span>' + song.title + '</span><b>' + song.page + '</b>'
+      row.onclick = () => readSong(song, row)
+      sheet.append(row)
+    }
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && i === Number(!backward))
       sheet.animate([{ transform: 'rotateY(' + (backward ? 65 : -65) + 'deg)' }, { transform: 'rotateY(0deg)' }], {
         duration: 225,
@@ -313,6 +344,7 @@ export function rituals(n, touch, aim) {
   duet(n, touch)
   const q = n.eks ? null : n.cantus,
     e = n.eks
+  if (!q?.open && !opening.hidden) showIndex()
   $('volume').hidden = !q?.open
   if (q?.open) book(q, n.t)
   versePanel.hidden = !q?.verse?.active

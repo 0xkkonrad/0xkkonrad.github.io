@@ -2,7 +2,7 @@ import { teaHint, secondPot } from './tea.mjs'
 import { recipes, drinks, recipeHint, prepPlan, porcelainTap, porcelainBonus } from './service.mjs'
 import { clamp, stations } from './map.mjs'
 import { icon, iconFile, iconNames } from './icons.mjs'
-import { fitTags } from './tags.mjs'
+import { drinkPin, fitTags } from './tags.mjs'
 
 const $ = (id) => document.getElementById(id)
 const words = (el, text) => {
@@ -49,10 +49,16 @@ let width = innerWidth, height = innerHeight
 // Keep projected bubbles below the HUD even as long recipes wrap on phones.
 let rail = { left: 0, right: 0, top: 0, bottom: 0 }
 const strip = $('tickets')
+const pinArea = document.createElement('div')
+pinArea.id = 'drinkBounds'
+$('tags').append(pinArea)
+let bounds
 const measureStrip = new ResizeObserver(() => {
   rail = strip.getBoundingClientRect()
+  bounds = pinArea.getBoundingClientRect()
   document.documentElement.style.setProperty('--ticket-bottom', Math.ceil(rail.bottom) + 'px')
 })
+measureStrip.observe(pinArea)
 measureStrip.observe(strip)
 measureStrip.observe(document.documentElement)
 const safeTop = () => Math.max(rail.bottom + 6, height <= 500 ? 70 : 102)
@@ -62,8 +68,33 @@ function markerFits(point, selected, approaching) {
   const size = clamp(width * 0.023, 27, 44)
   const x = point.x * width / 100
   const half = size * (approaching ? 1 : .5) + 4
+  if (x < half || x > width - half) return false
   const top = x + half < rail.left || x - half > rail.right ? rail.top : rail.bottom + 6
   return point.y * height / 100 >= top + size * (selected ? 1.7 : 1.33) + 3
+}
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+function placeDrink(item, point, pin) {
+  const { badge, edge } = item
+  badge.classList.toggle('pinned', !!pin)
+  badge.toggleAttribute('hidden', !pin && !point)
+  if (pin) {
+    if (!edge || edge.x !== pin.x) badge.style.left = pin.x + 'px'
+    if (!edge || edge.y !== pin.y) badge.style.top = pin.y + 'px'
+    if (!edge || edge.heading !== item.heading) badge.style.setProperty('--bearing', item.heading + 'deg')
+    item.handoff?.cancel()
+    item.handoff = null
+    pin.heading = item.heading
+  } else if (point) {
+    at(badge, point)
+    // Animate only the handoff. Tracking the guest stays in sync with the camera.
+    if (edge && !reducedMotion.matches) {
+      const dx = edge.x - point.x * width / 100
+      const dy = edge.y - point.y * height / 100 + 24
+      const from = Math.hypot(dx, dy) < 160 ? { translate: dx + 'px ' + dy + 'px' } : { opacity: 0 }
+      item.handoff = badge.animate([from, { translate: '0px 0px', opacity: 1 }], { duration: 155, easing: 'ease-out' })
+    }
+  }
+  item.edge = pin
 }
 const nap = document.createElement('span')
 nap.className = 'state sleepy nap'
@@ -274,6 +305,9 @@ export function orders(n, room, aim) {
   const waiting = n.waiting
   const assigned = n.helper.job?.g
   const plan = prepPlan(n, waiting)
+  // Waiting is in deadline order. All three carried drinks can turn gold,
+  // but reserve edge space for just the first two missing from view.
+  let firstPin, pins = 0
   const atBar = !n.afterparty && !n.eks && n.p.z > 5.85 && n.pouring < 0
   strip.classList.toggle('atBar', atBar)
   for (const [index, g] of waiting.entries()) {
@@ -353,19 +387,23 @@ export function orders(n, room, aim) {
     ticket.classList.toggle('urgent', o.level === 2)
     line.style.transform = 'scaleX(' + clamp((o.end - n.t) / o.limit) + ')'
     const point = room.screenPoint(g)
-    ticket.classList.toggle('guided', cover || !!n.lesson || !n.served || (!point && ready && !atBar))
+    const visible = point && markerFits(point, selected, approaching)
+    const show = !claimed && !n.eks && !n.charge && n.t >= .5
+    let pin
+    if (show && ready && !visible && pins < 2 && bounds?.width && n.phase === 'play' && !n.afterparty) {
+      pin = drinkPin(bounds, heading, height * .577, firstPin)
+      // In landscape the ticket row occupies only the left part of the screen.
+      if (pin.x >= rail.left - 34 && pin.x <= rail.right + 34 && pin.y < rail.bottom + 34) {
+        const top = Math.min(bounds.bottom - 4, rail.bottom + 35)
+        pin = drinkPin({ left: bounds.left, right: bounds.right, top, bottom: bounds.bottom }, heading, height * .577, firstPin)
+      }
+      firstPin ??= pin
+      pins++
+    }
     // The seal lives with the bubbles, even while the guest is speaking
     // or selected. Don't float a contradictory regular beer above his head.
-    badge.toggleAttribute('hidden',
-      claimed || o.soberOnly ||
-      !!n.eks ||
-      !point ||
-      !markerFits(point, selected, approaching) ||
-      n.t < 0.5 ||
-      (g.until > n.t && g.id === n.lastCall) ||
-      !!n.charge
-    )
-    if (!badge.hidden) at(badge, point)
+    const speaking = g.until > n.t && g.id === n.lastCall
+    placeDrink(item, show && visible && !o.soberOnly && !speaking ? point : null, pin)
   }
   showSinger(n, room)
   if (!atBar) {

@@ -926,7 +926,10 @@ kbd {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.leaves p {
+.leaves button {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
   display: flex;
   gap: 0.5em;
   align-items: center;
@@ -936,6 +939,47 @@ kbd {
 }
 .leaves b {
   font-size: 1.25em;
+}
+.leaves button::after {
+  content: '';
+  width: .38em;
+  height: .38em;
+  border: solid var(--green);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+  margin-right: .25em;
+}
+.leaves button b { margin-left: auto; }
+.leaves button:is(:hover, :focus-visible), #backIndex:is(:hover, :focus-visible) {
+  background: #e8d4a9;
+  outline-offset: -3px;
+}
+#songOpening {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  background: var(--cream);
+  color: var(--ink);
+  padding: .3em .85em 1.2em;
+}
+#backIndex {
+  justify-self: start;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--green);
+}
+#backIndex svg { stroke-width: 2; }
+#songOpening > b { font-size: 1.25em; }
+#songOpening :is(h3, p) { grid-column: 1 / -1; }
+#songOpening h3 {
+  border-top: 1px solid #c9b994;
+  font-size: 1.14em;
+  padding: .6em 0;
+}
+#songOpening p {
+  white-space: pre-line;
+  font: italic 1.15em/1.45 Georgia, serif;
+  text-wrap: balance;
 }
 #pageTime.urgent,
 #query.urgent {
@@ -1226,7 +1270,7 @@ kbd {
   .leaves > div {
     padding: 0.32em 0.6em;
   }
-  .leaves p {
+  .leaves button {
     padding: 0.24em;
   }
   .leaves small {
@@ -1326,12 +1370,24 @@ kbd {
   .leaves > div {
     padding: 0.32em;
   }
-  .leaves p {
+  .leaves button {
+    min-height: 36px;
     padding: 0.15em;
   }
   .pageTabs {
     margin: 0.35em;
   }
+}
+@media (max-width: 350px) {
+  .binding { padding: 10px; }
+  .pageTabs button { padding-inline: .35em; }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .binding { padding: 8px; }
+  .binding h2 { display: none; }
+  #query { margin: 0 0 .4em; font-size: 1.1em; }
+  #songOpening { padding-block: 0 .65em; }
+  #songOpening h3 { padding: .3em 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   * {

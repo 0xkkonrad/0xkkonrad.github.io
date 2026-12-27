@@ -53,11 +53,22 @@
   clip-path: inset(0 0 .085em);
 }
 #tickets .ticket .direction {
-  font-size: max(12px, .22em);
+  color: #fff6da;
+  background: #0b2526;
+  border-color: #fff1cf;
+  font-size: max(12.6px, .22em);
   right: 2px;
   bottom: .55em;
 }
-.ticket:not(.guided, .song) .direction { visibility: hidden; }
+#tickets .ticket.ready .direction {
+  color: #082728;
+  background: #ffcf61;
+  border: 1.75px solid #082728;
+  box-shadow: 0 0 0 .65px #ffefce;
+  font-size: max(14px, .24em);
+  right: 1px;
+  bottom: .45em;
+}
 .ticket .cup {
   position: absolute;
   width: .627em;
@@ -229,3 +240,40 @@
   height: .667em;
 }
 .badge.porcelain::after { top: -.2em; width: .6em; height: .6em; }
+
+/* CSS accounts for cutouts and the two thumb layouts. The frame loop
+   uses the cached rectangle, so moving a marker needs no layout read. */
+#drinkBounds {
+  position: absolute;
+  inset: calc(var(--orders-top) + 35px) calc(env(safe-area-inset-right) + 35px) max(86px, 11vh) calc(env(safe-area-inset-left) + 35px);
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (orientation: portrait) {
+  .touch #drinkBounds { bottom: calc(var(--edge-b) + var(--action) + 84px); }
+}
+@media (orientation: landscape) {
+  .touch #drinkBounds {
+    left: calc(var(--edge-l) + var(--action) + 34px);
+    right: calc(var(--edge-r) + var(--action) + 34px);
+  }
+}
+.badge.pinned {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  justify-content: center;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #140b00b3);
+}
+.badge.pinned::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+  transform: rotate(var(--bearing));
+  background: center / 100% auto no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -10 42 62'%3E%3Cpath fill='%23ffcd62' stroke='%23071f20' stroke-width='2.1' stroke-linejoin='round' d='M14.2 2.4 21 -9 27.8 2.4 A19.8 19.8 0 1 1 14.2 2.4Z'/%3E%3C/svg%3E");
+}
+.badge.pinned .cup { width: 32px; height: 32px; filter: url(#card-outline); }
+.badge.pinned > :is(svg, .face), .badge.pinned::after { display: none; }
+#hud:has(#meter:not([hidden]), #digits:not([hidden])) .badge.pinned { display: none; }

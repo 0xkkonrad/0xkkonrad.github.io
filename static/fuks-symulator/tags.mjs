@@ -1,5 +1,30 @@
 import { clamp } from './map.mjs'
 
+// Project a camera-relative bearing onto the playable rectangle. If two
+// drinks point to the same seat area, slide the second along that edge.
+export function drinkPin(bounds, heading, playerY, first) {
+  const { left, right, top, bottom } = bounds
+  const cx = (left + right) / 2
+  const cy = clamp(playerY, top + 1, bottom - 1)
+  const radians = heading * Math.PI / 180
+  const dx = Math.sin(radians), dy = -Math.cos(radians)
+  const side = (right - cx) / Math.abs(dx)
+  const end = (dy < 0 ? top - cy : bottom - cy) / dy
+  const distance = Math.min(side, end)
+  let x = cx + dx * distance, y = cy + dy * distance
+  const gap = 52
+  if (first && Math.hypot(first.x - x, first.y - y) < gap) {
+    const separate = (v, other, lo, hi) => {
+      const sign = v >= other ? 1 : -1
+      const next = other + sign * gap
+      return next >= lo && next <= hi ? next : other - sign * gap
+    }
+    if (end <= side || bottom - top < gap * 2) x = separate(x, first.x, left, right)
+    else y = separate(y, first.y, top, bottom)
+  }
+  return { x: Math.round(x), y: Math.round(y) }
+}
+
 // Tap tags stand in a row over the bar, each centred on its tap. A tag shows its picture only where the whole tag
 // stays on the screen and clear of its neighbours. The tag of the tap in use chooses first, then the others from the
 // middle of the screen outwards. A tag without a picture stands where the plain name tags always stood, so the

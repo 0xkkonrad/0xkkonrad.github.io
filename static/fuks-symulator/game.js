@@ -869,6 +869,12 @@ function resume() {
 }
 $('countIn').onclick = () => { $('countIn').hidden = true }
 $('pause').onclick = $('rules').onclick = pause
+// A tap while steering or just after a stick gesture may never emit click.
+$('pause').addEventListener('touchend', e => {
+  if (e.cancelable) e.preventDefault()
+  const { clientX, clientY } = e.changedTouches[0]
+  if (e.currentTarget.contains(document.elementFromPoint(clientX, clientY))) pause()
+}, { passive: false })
 const tutorial = () => play(undefined, 'lesson')
 $('tutorial').onclick = tutorial
 $('skipLesson').onclick = () => play()
@@ -1630,6 +1636,10 @@ document.addEventListener('keydown', (e) => {
     if (!e.repeat) ritualKey(night, key)
     if (e.key !== 'Tab' && !['Enter', ' '].includes(e.key)) e.preventDefault()
     return
+  }
+  if (night?.cantus?.open) {
+    // Let keyboard users activate the focused title, tab or back button.
+    if (k === 'Tab' || (['Enter', 'NumpadEnter', 'Space'].includes(k) && e.target.matches?.('#volume button'))) return
   }
   if (active() && (moveKeys.includes(k) || k === 'Space' || k === 'KeyE')) e.preventDefault()
   // A pause or a call drops the keys. Only the last key pressed repeats, so its next repeat

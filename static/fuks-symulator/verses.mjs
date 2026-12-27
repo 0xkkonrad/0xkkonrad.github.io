@@ -42,10 +42,10 @@ const lines = {
     'Znika natychmiast serca smutek wszelki',
   ],
   'krol-stefan-batory': [
-    'W tył wyloty, w górę wąsy',
-    'Zręcznie poprawiwszy pasa',
-    'Dalej, dalej, dalej w pląsy',
-    'Hejże, hasa, hasa, hasa',
+    'Bóg stwarzając niebo, ziemię',
+    'Polski taniec miał na oku',
+    'I dlatego wszyscy święci',
+    'Rżną mazura na obłoku',
   ],
   'nie-tak-to-illo-tempore-bywalo': [
     'Nie tak to illo tempore bywało',
@@ -78,6 +78,10 @@ const lines = {
     'Wracając do dom w ciemną noc',
     'Strąbiony pijanica',
   ],
+}
+
+export function openingLines(id) {
+  return lines[id].slice(0, 2)
 }
 
 export function nextVerse(id, n = { seed: 0, asked: 0 }) {
