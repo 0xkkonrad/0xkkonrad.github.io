@@ -2,7 +2,7 @@ import { acrossWall, angle, aisleClear, distance, handOffReach, stopRadius, walk
 import { inviteToast } from './sobriety.mjs'
 import { canCarry, pick, prepPlan } from './service.mjs'
 import { pathBetween } from './route.mjs'
-import { leavePuddle, slipOnPuddle } from './physics.mjs'
+import { slipOnPuddle, tickSlip } from './physics.mjs'
 
 const tour = [
   [-2.47, -3.04],
@@ -235,7 +235,7 @@ function shortcut(n) {
 
 export function runHelper(n, dt) {
   const f = n.helper
-  leavePuddle(n, f)
+  tickSlip(n, f)
   if (f.pair?.until < n.t) f.pair = null
   if (n.t < f.stumbleUntil) {
     f.split = null

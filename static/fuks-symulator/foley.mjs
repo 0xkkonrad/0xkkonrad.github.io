@@ -14,6 +14,7 @@ const cues = {
   catch: [0.27, 0.15, 0.31],
   crash: [0.88, 0.18, 0.39],
   splash: [0.52, 0.22, 0.32],
+  plop: [.42, .12, .37],
   wipe: [0.53, 0.29, 0.2],
   sweep: [0.66, 0.31, 0.23],
   whistle: [.85, 1, .32],
@@ -141,6 +142,14 @@ function render(ctx, key, duration) {
       rub(0, 0.19, 45, 690, 2.45)
       rub(0.026, 0.31, 510, 4400, 0.82, 0.17)
       drops(0, 0.45, 23, 0.44)
+      break
+    case 'plop':
+      // Jacket, floorboards, then the two heels a beat apart.
+      rub(0, .13, 60, 1380, 1.24)
+      wood(.006, 1, .72)
+      ring(.007, 94, .29, .91)
+      wood(.143, .46, 1.08)
+      wood(.208, .32, 1.27)
       break
     case 'wipe':
     case 'sweep': {

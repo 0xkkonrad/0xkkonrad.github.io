@@ -4,6 +4,7 @@ import { clamp, angle, collide, acrossWall, distance, tables, floorMark, stopRad
 export const dashDuration = 0.16
 export const dashCooldown = dashDuration
 export const slipSeconds = 0.9
+export const slipImpact = 0.32
 export const walkSpeed = (level) => 4.2 * (level === 1 ? 1.1 : level === 2 || level === 3 ? 1.15 : 1)
 
 // Keep contact latched until the fuks steps clear. Holding dash at the rim
@@ -11,16 +12,21 @@ export const walkSpeed = (level) => 4.2 * (level === 1 ? 1.1 : level === 2 || le
 export function slipOnPuddle(n, actor, mark) {
   if (actor.slip || n.lesson || n.afterparty) return false
   actor.stumbleUntil = n.t + slipSeconds
-  actor.slip = { mark, until: actor.stumbleUntil }
+  actor.slip = { mark, at: n.t, until: actor.stumbleUntil, landed: false }
   actor.speed = 0
   n.effect('splash', 0.85, actor)
-  n.effect('chuckle', 0.65, actor)
   return true
 }
 
-export function leavePuddle(n, actor) {
+export function tickSlip(n, actor) {
   const slip = actor.slip
-  if (slip && n.t >= slip.until && (distance(actor, slip.mark) > stopRadius + 0.25 || !n.puddles.includes(slip.mark)))
+  if (!slip) return
+  if (!slip.landed && n.t >= slip.at + slipImpact && n.t < slip.until) {
+    slip.landed = true
+    n.effect('plop', .92, actor)
+    n.effect('chuckle', .65, actor)
+  }
+  if (n.t >= slip.until && (distance(actor, slip.mark) > stopRadius + 0.25 || !n.puddles.includes(slip.mark)))
     actor.slip = null
 }
 
@@ -108,7 +114,7 @@ function avoid(p, ox, oz, marks, slide) {
 
 export function walk(state, input, dt) {
   const { p, people, helper } = state
-  leavePuddle(state, p)
+  tickSlip(state, p)
   const drunk = state.impairment
   // Controls are in floor coordinates, independent of the animated facing.
   // Dash accelerates through the same contact solver as an ordinary step.

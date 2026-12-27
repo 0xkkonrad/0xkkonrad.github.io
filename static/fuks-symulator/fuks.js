@@ -1,9 +1,9 @@
 import { brushTail } from './fox.js'
 import * as T from './vendor/three.module.min.js'
-import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, gold, bottleOpener } from './models.js'
+import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, panel, gold, bottleOpener } from './models.js'
 import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
-import { slipSeconds } from './physics.mjs'
+import { slipImpact, slipSeconds } from './physics.mjs'
 import { balance, invite, lateralPlant } from './balance.mjs'
 import { shade } from './hall.js'
 import { drinkLimit } from './service.mjs'
@@ -14,6 +14,44 @@ const V = T.Vector3,
   mix = T.MathUtils.lerp
 const cream = 0xfff3d9
 const passWeight = (gesture, t) => (gesture ? pulse(t - gesture.at, 0, 0.098, 0.047, 0.246) : 0)
+
+// The boots go first. Hang for a beat, land, then rock onto the heels.
+// Sample the gameplay clock so a slow frame can't delay the recovery.
+function arc(age, start, duration) {
+  const u = clamp((age - start) / duration)
+  return 4 * u * (1 - u)
+}
+function pratfall(age) {
+  return {
+    age,
+    flat: (.24 * smooth(age / .1) + .76 * smooth((age - .13) / (slipImpact - .13))) * (1 - smooth((age - .55) / .2)),
+    panic: pulse(age, 0, .1, .075, .14),
+    air: arc(age, .035, slipImpact - .035),
+    rebound: arc(age, slipImpact, .16),
+    tuck: pulse(age, .52, .18, .008, .135),
+    hop: arc(age, .758, slipSeconds - .758),
+    cap: arc(age, .1, .34) + .32 * arc(age, .44, .145) + .35 * arc(age, .741, slipSeconds - .741),
+  }
+}
+
+// All three orbit together in a single draw, only during the dazed beat.
+function dizzyStars(parent) {
+  const stars = group(parent, 0, .78, 1)
+  for (let i = 0; i < 3; i++) {
+    const star = group(stars, .56 * Math.sin(i * PI * 2 / 3), 0, .56 * Math.cos(i * PI * 2 / 3))
+    const tip = j => {
+      const a = j * PI / 5 + i
+      const r = j % 2 ? .073 : .171
+      return [r * Math.sin(a), 0, r * Math.cos(a)]
+    }
+    for (let j = 0; j < 10; j++)
+      panel(star, j % 2 ? 0xffc80b : 0xfff59b, [0, .045, 0], tip(j), tip(j + 1))
+  }
+  bake(stars)
+  stars.visible = false
+  return stars
+}
+
 // Each segment is modelled on +Y. Match both ends of a sleeve or trouser
 // to the actual joint positions, including during the turn and the lunge.
 function segment(parent, colour, r1, r2, cuff = false) {
@@ -114,6 +152,7 @@ export function fuks(scene, stein, helper = false) {
     bodyTurn = group(root),
     hip = group(bodyTurn)
   const { body, head, hat, skin, suit, mouth, eyes, banda } = person(hip, 9, helper ? 'runner' : 'hero')
+  const hatRest = hat.position.clone()
   body.scale.set(0.86, 0.76, 0.88)
   body.position.y = -0.49
   body.rotation.y = PI
@@ -161,6 +200,7 @@ export function fuks(scene, stein, helper = false) {
   ball(snow, 0xf6fcff, 0, 0, 0, .165, .165, .165, true)
   bake(snow)
   const plume = !helper && brushTail(hat, 0.14, 0.073, -0.164)
+  const stars = dizzyStars(bodyTurn)
   const opener = !helper && bottleOpener(banda)
   if (opener) opener.position.set(.282, .841, -.191)
   const contact = shade(root, 0, 0.026, 0, 1.27, 0.91)
@@ -169,9 +209,10 @@ export function fuks(scene, stein, helper = false) {
     const { p, t } = n
     snow.visible = !!n.snowball && !n.hands.some(Boolean) && !n.drinking && !n.toasting
     const { phase, stride, run, turn, roll, brake, rest, gulp, drinkTime, brace, cough, wash, sweep } = m
-    // Reuse the ragged landing without triggering the end-of-game camera.
-    const slipAge = p.slip?.until > t ? t - p.slip.until + slipSeconds : -1
-    const slip = pulse(slipAge, 0, 0.22, 0.29, slipSeconds - 0.51)
+    // Keep the final collapse and the reduced-motion fall separate.
+    const slipAge = p.slip?.until > t ? t - p.slip.at : -1
+    const flop = slipAge >= 0 && !m.reduced && !m.fall ? pratfall(slipAge) : null
+    const slip = flop ? flop.flat : pulse(slipAge, 0, 0.22, 0.29, slipSeconds - 0.51)
     const fall = Math.max(m.fall, slip)
     const gait = balance(n, m)
     const sip = gait.toast ? gait.sip : m.sip
@@ -225,7 +266,7 @@ export function fuks(scene, stein, helper = false) {
     const bob = (0.046 + 0.066 * run) * Math.sin(phase - 0.24) ** 2 * stride
     const swing = Math.cos(phase) * stride,
       bounce = amount * (bob - 0.032 * stride + 0.012 * fidget) + 0.042 * gait.bounce * Math.sin(2 * phase)
-    const land = Math.max(pulse(t - n.lostAt, 0.56, 0.11, 0.015, 0.32), amount * pulse(slipAge, 0.09, 0.12, 0.04, 0.23))
+    const land = flop ? pulse(slipAge, slipImpact - .055, .055, 0, .075) : pulse(t - n.lostAt, 0.56, 0.11, 0.015, 0.32)
     const victory =
       n.midnight && n.phase === 'play' && !holding && !n.drinking && !n.recovery && !serving
         ? pulse(t, 300, 0.21, 0.56, 0.27)
@@ -332,6 +373,31 @@ export function fuks(scene, stein, helper = false) {
     blush.visible = n.impairment > 0 || (drinkTime >= 0 && m.progress > 0.3)
     blush.scale.y = 0.39 + n.impairment * 0.22
     eyes.scale.y = fall > 0.5 || gulp > 0.4 || cough > 0.38 || rest > 0.9 || t % 3.8 < 0.085 ? 0.09 : 1 + 0.43 * teeter
+    hat.position.copy(hatRest)
+    stars.visible = false
+    if (flop) {
+      const { panic, air, rebound, tuck, hop, cap } = flop
+      hip.position.y += .18 * air + .115 * rebound - .19 * tuck + .055 * hop
+      hip.position.z -= .15 * panic + .085 * air
+      hip.rotation.x += .13 * panic - .21 * rebound - .51 * tuck + .105 * hop
+      hip.rotation.z += .19 * panic - .125 * rebound + .085 * tuck
+      head.rotation.x += .33 * slip + .22 * tuck - .21 * hop
+      head.rotation.z += .23 * panic - .21 * rebound
+      // The cap keeps going as its owner changes direction. Local +Z
+      // points up once the fuks is flat on his back.
+      hat.position.x -= .41 * cap
+      hat.position.y += .39 * cap * (1 - .51 * slip)
+      hat.position.z += .19 * cap * slip
+      hat.rotation.z += .48 * cap - .27 * rebound - .23 * tuck
+      mouth.scale.y += 2.45 * panic + 1.45 * slip
+      eyes.scale.y = land > .1 ? .09 : 1 + .83 * panic + .44 * rebound
+      const dazed = pulse(slipAge, slipImpact, .066, .153, .078)
+      if (dazed > 0) {
+        stars.visible = true
+        stars.rotation.y = (slipAge - slipImpact) * 9
+        stars.scale.setScalar(dazed)
+      }
+    }
     contact.scale.set(1.24 - bounce, 1.03 + fall * 0.85, 1)
     contact.position.z = fall * 0.32
     if (delivery) {
@@ -412,6 +478,17 @@ export function fuks(scene, stein, helper = false) {
         s * 0.056 * high + s * 0.24 * fall,
       )
       l.hip.set(s * 0.132, 0.018, 0).applyMatrix4(hip.matrix)
+      if (flop) {
+        const { age, tuck } = flop
+        const out = pulse(age, .026 + i * .055, .11, .38 - i * .055, .18)
+        const kick = .55 + s * .49 * Math.sin((age - .19) * 23)
+        boot.position.lerp(offset.set(
+          s * (.26 + .105 * kick), l.hip.y + .52 * Math.sin(kick), l.hip.z - .53 * Math.cos(kick),
+        ), out)
+        boot.position.z -= .16 * tuck
+        boot.rotation.x = mix(boot.rotation.x, .93 + kick, out)
+        boot.rotation.z += s * .28 * out
+      }
       leg(l.hip, boot.position, pole.set(s * 0.214, 0.33, -1))
       floorShadows[i].position.copy(boot.position).applyAxisAngle(up, m.pose)
       floorShadows[i].position.y = 0.031
@@ -559,6 +636,16 @@ export function fuks(scene, stein, helper = false) {
       }
       palm.rotation.set(drinkingHand ? angleX : 0.19 + swingArm * (1 - l.loaded), 0.23 * s, -0.07 * s)
       l.shoulder.set(s * 0.256, 0.468, 0).applyMatrix4(hip.matrix)
+      if (flop && !carryingTray && !drinkingHand) {
+        // Windmill the free hand. The absurd priority is saving the beer.
+        const wave = Math.sin(flop.age * 28) * s
+        const reach = pulse(flop.age, 0, .1, .46, .22)
+        const save = hold || empties
+        offset.set(s * (.42 + .14 * wave), save ? .49 : .19 + .37 * wave, save ? -.08 : .32 * Math.cos(flop.age * 28))
+        offset.clampLength(0, .65).add(l.shoulder)
+        offset.y = Math.max(.11, offset.y)
+        palm.position.lerp(offset, reach)
+      }
       // Protect the shoulder during abrupt reversals, without moving
       // the glass away from a fixed spout or the drinker's lips.
       if (!pour && !drinkingHand && !broom.visible && !carryingTray && !fall) {
