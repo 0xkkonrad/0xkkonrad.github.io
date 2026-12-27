@@ -23,11 +23,10 @@ export function collect(n, item) {
   const fastCatch = n.p.speed > 5.1
   n.catchAt = n.t
   n.catches++
-  const points = n.award('catch', fastCatch ? ['fastCatch'] : [], fastCatch ? 125 : 75)
+  n.awardCatch(fastCatch)
   n.patienceChange(5)
   n.effect('catch', 1)
   n.effect('perfect')
-  n.note((fastCatch ? 'W biegu!' : 'Złapany!') + ' +' + points, 1)
 }
 
 function startSlide(n, e) {
@@ -84,7 +83,7 @@ export function returnGlasses(n) {
     const u = clamp((n.t - s.at) / s.duration)
     e.x = s.x + (s.toX - s.x) * u
     e.z = s.z + (s.toZ - s.z) * u
-    if (u > 0 && n.dirty < returnLimit && (distance(n.p, e) < 1.17 || distance(n.p, s.landing) < 1.01)) {
+    if (u > 0 && !(n.p.slip?.until > n.t) && n.dirty < returnLimit && (distance(n.p, e) < 1.17 || distance(n.p, s.landing) < 1.01)) {
       collect(n, e)
     } else if (u >= 1) {
       n.empties.splice(n.empties.indexOf(e), 1)

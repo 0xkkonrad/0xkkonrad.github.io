@@ -1,9 +1,28 @@
 import { draw, nextOpportunity } from './rules.mjs'
-import { clamp, angle, collide, acrossWall, tables, floorMark, stopRadius } from './map.mjs'
+import { clamp, angle, collide, acrossWall, distance, tables, floorMark, stopRadius } from './map.mjs'
 
 export const dashDuration = 0.16
 export const dashCooldown = dashDuration
+export const slipSeconds = 0.9
 export const walkSpeed = (level) => 4.2 * (level === 1 ? 1.1 : level === 2 || level === 3 ? 1.15 : 1)
+
+// Keep contact latched until the fuks steps clear. Holding dash at the rim
+// or retrying the same waypoint must never start another fall.
+export function slipOnPuddle(n, actor, mark) {
+  if (actor.slip || n.lesson || n.afterparty) return false
+  actor.stumbleUntil = n.t + slipSeconds
+  actor.slip = { mark, until: actor.stumbleUntil }
+  actor.speed = 0
+  n.effect('splash', 0.85, actor)
+  n.effect('chuckle', 0.65, actor)
+  return true
+}
+
+export function leavePuddle(n, actor) {
+  const slip = actor.slip
+  if (slip && n.t >= slip.until && (distance(actor, slip.mark) > stopRadius + 0.25 || !n.puddles.includes(slip.mark)))
+    actor.slip = null
+}
 
 export function mug(fill = 0, kind = 'light') {
   return { fill, kind, foam: 0, sx: 0, sz: 0, dx: 0, dz: 0, trail: 0, ready: false }
@@ -53,7 +72,7 @@ export function aisleClosed(block, time) {
 // plane. A dash cannot tunnel through. If a glass lands underfoot, allow
 // outward movement immediately, without shoving the player into furniture.
 function avoid(p, ox, oz, marks, slide) {
-  let held = false
+  let held = null
   for (const o of marks) {
     const x = ox - o.x,
       z = oz - o.z,
@@ -68,12 +87,13 @@ function avoid(p, ox, oz, marks, slide) {
       if (Math.abs(ox + x * out - p.x) + Math.abs(oz + z * out - p.z) < 1e-12) continue
       p.x = ox + x * out
       p.z = oz + z * out
-      held = true
+      held = o
       continue
     }
     if (inward <= 0) continue
     const room = d * Math.max(0, d - stopRadius)
     if (inward <= room) continue
+    held = o
     if (slide) {
       const shift = (inward - room) / (d * d)
       p.x += x * shift
@@ -81,7 +101,6 @@ function avoid(p, ox, oz, marks, slide) {
     } else {
       p.x = ox + dx * (room / inward)
       p.z = oz + dz * (room / inward)
-      held = true
     }
   }
   return held
@@ -89,6 +108,7 @@ function avoid(p, ox, oz, marks, slide) {
 
 export function walk(state, input, dt) {
   const { p, people, helper } = state
+  leavePuddle(state, p)
   const drunk = state.impairment
   // Controls are in floor coordinates, independent of the animated facing.
   // Dash accelerates through the same contact solver as an ordinary step.
@@ -157,7 +177,7 @@ export function walk(state, input, dt) {
   p.x += p.vx * dt
   p.z += p.vz * dt
   if (state.shards.length) avoid(p, ox, oz, state.shards, true)
-  if (state.puddles.length) avoid(p, ox, oz, state.puddles, true)
+  const puddle = state.puddles.length && avoid(p, ox, oz, state.puddles, true)
   let contact = collide(p, people, helper)
   const block = state.block
   if (aisleClosed(block, state.t) && Math.abs(p.x - block.x) < 1.86) {
@@ -198,10 +218,17 @@ export function walk(state, input, dt) {
     const person = contact?.person
     const guest = person === helper ? null : person
     const dodge = drunk === 2 && guest && (!guest.blocking || guest.roaming)
-    if (normal > Math.max(1.5, incoming * (dodge ? 0.83 : 0.6))) {
+    if (puddle && !contact) {
+      p.dashUntil = 0
+      if (slipOnPuddle(state, p, puddle)) {
+        p.vx = p.vz = 0
+        if (state.charge || state.pouring >= 0 || state.recovery) state.release()
+        state.effect('dashImpact')
+      }
+    } else if (normal > Math.max(1.5, incoming * (dodge ? 0.83 : 0.6))) {
       p.dashUntil = 0
       p.stumbleUntil = state.t + 0.35
-      if (person === helper) helper.stumbleUntil = p.stumbleUntil
+      if (person === helper) helper.stumbleUntil = Math.max(helper.stumbleUntil || 0, p.stumbleUntil)
       state.crooked = true
       if (state.hands.some((m) => m && m.fill > 0)) state.stained = true
       state.impactAt = state.t

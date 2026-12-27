@@ -217,6 +217,7 @@ export function offers(state) {
   const practice = state.lesson && state.lessonAction
   function add(obj, type, reach, priority = 0) {
     if (state.lesson && type !== practice) return
+    if (obj === helper && helper.slip?.until > state.t) return
     const d = distance(p, obj)
     if (d > reach || acrossWall(p, obj)) return
     const facing = Math.cos(bearing(p, obj))
@@ -291,6 +292,7 @@ function pickGuest(p, options, last) {
   return best.a
 }
 export function target(state, hover = state.hover) {
+  if (state.p.slip?.until > state.t) return null
   if (state.charge) return state.charge
   if (state.pouring >= 0) return { type: 'tap', obj: state.spout }
   if (state.recovery) return state.recovery

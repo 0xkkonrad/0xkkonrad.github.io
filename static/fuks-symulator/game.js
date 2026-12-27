@@ -6,7 +6,7 @@ import { crowd, quietRoom, tableBeat } from './applause.js'
 import { challenge } from './challenge.js'
 import { createGuestbook } from './guestbook.js'
 import { createCamera } from './camera.js'
-import { bench, discover, door, fixtures, gardenRoute, ground, rest, stepGarden, stroll, tripod, visibleFixture } from './garden.mjs'
+import { bench, discover, door, fixtures, gardenRoute, goldenOpener, ground, rest, stepGarden, stroll, tripod, visibleFixture } from './garden.mjs'
 import { gardenSound } from './garden-sound.js'
 import { canThrow, stepSnow, throwSnow } from './snowball.mjs'
 import { postcards, renderEnding } from './postcards.js'
@@ -569,7 +569,7 @@ function goOutside(arrival = false) {
   $('arrivalCall').setAttribute('aria-label', 'Fuksie! Podejdź do drzwi')
   $('serviceSignal').hidden = true
   resetInput()
-  garden = stroll(winterEnabled && winterSeason(), arrival)
+  garden = stroll(winterEnabled && winterSeason(), arrival, night.hasOpener)
   garden.beforeService = !!foyer
   if (foyer) {
     night.snowball = foyer.snowball
@@ -815,7 +815,8 @@ function gardenTap(point) {
       return
     }
   }
-  for (const obj of [...fixtures, garden.fox]) {
+  for (const obj of [...fixtures, garden.fox, goldenOpener]) {
+    if (obj === goldenOpener && garden.hasOpener) continue
     if (!visibleFixture(garden.p, obj)) continue
     // The door is above and behind the landing where the walk actually ends.
     if (near(room.project(obj, ground(obj.z) + obj.y)) || (obj === door && near(room.project({ x: 0, z: 0.7 }, 2.8)))) {
@@ -908,7 +909,7 @@ function roam() {
   guestbook.leaveResult()
   const result = night
   night = new Night(fx, result.seed)
-  for (const key of ['score', 'served', 'borrowedTail', 'foxPeek', 'snowball', 'crooked', 'stained', 'preset', 'challenge'])
+  for (const key of ['score', 'served', 'borrowedTail', 'hasOpener', 'foxPeek', 'snowball', 'crooked', 'stained', 'preset', 'challenge'])
     night[key] = result[key]
   Object.assign(night.p, { x: result.p.x, z: result.p.z, yaw: result.p.yaw, goal: result.p.yaw, orbit: result.p.orbit })
   night.t = duration
@@ -1037,6 +1038,7 @@ $('halfPour').title = 'Pół na pół'
 const time = document.querySelector('.clock time')
 let shownSecond
 let lastRun
+let lastNotice
 function runBanner(n) {
   const panel = $('run')
   const award = n.lastAward
@@ -1281,9 +1283,10 @@ function hud(aim = night.aim) {
   if (touch()) touchPad(n, aim)
   const notice = n.notice
   $('notice').toggleAttribute('hidden', !notice)
-  if (notice && $('notice').textContent !== notice.text) {
+  if (notice && notice !== lastNotice) {
+    lastNotice = notice
     $('notice').textContent = notice.text
-    $('notice').className = notice.priority > 1 ? 'bad' : ''
+    $('notice').className = notice.byHelper ? 'runner' : notice.priority > 1 ? 'bad' : ''
   }
   orders(n, room, aim)
   call(n, room, summoned)

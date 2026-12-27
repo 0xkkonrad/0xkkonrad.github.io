@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.min.js'
-import { PI, sides, group, put, box, cyl, gold, welecja, rod, panel, ball, bake, screenPass } from './models.js'
+import { PI, sides, group, put, box, cyl, gold, welecja, rod, panel, ball, bake, bottleOpener, screenPass } from './models.js'
 import { plateCamera, shade } from './hall.js'
 import { house, fence } from './dom-welecki.js'
 import { scenery, sceneryView } from './scenery.js'
-import { bell, bench, concertBeat, concertSeconds, tripod, trees, ground, footHeight, path, cameraDistance } from './garden.mjs'
+import { bell, bench, concertBeat, concertSeconds, goldenOpener, tripod, trees, ground, footHeight, path, cameraDistance } from './garden.mjs'
 import { court } from './garden-court.js'
 import { christmas } from './winter.js'
 import { motion, smooth } from './motion.mjs'
@@ -377,6 +377,53 @@ function wildlife(scene) {
   }
 }
 
+// A glint on the rim, then a short spin above the cap and down to the
+// moving sash. Both seasons use the same prop, even on a mid-walk switch.
+function hiddenOpener(scene, hero, reduced) {
+  const tool = bottleOpener(scene)
+  const glint = group(scene)
+  for (const a of [0, PI / 2]) ball(glint, 0xfffcd3, 0, 0, 0, .035, .188, .035).rotation.z = a
+  bake(glint).material = new T.MeshBasicMaterial({ vertexColors: true })
+  const stud = new T.Vector3(), rotation = new T.Quaternion()
+  const { x, z, y, yaw } = goldenOpener
+  const dx = Math.cos(yaw), dz = -Math.sin(yaw)
+  return (walk, camera, lens) => {
+    const age = walk.t - (walk.openerAt ?? -Infinity)
+    const lifting = walk.hasOpener && age < 1.12 && !reduced && !lens
+    tool.visible = !walk.hasOpener || lifting
+    if (!tool.visible) {
+      glint.visible = false
+      return
+    }
+    const height = ground(z) + y - (walk.winter ? 0 : .045)
+    tool.position.set(x - .31 * dx, height, z - .31 * dz)
+    tool.rotation.set(-PI / 2, PI / 2 + yaw, 0, 'YXZ')
+    tool.scale.setScalar(1.58)
+    if (lifting) {
+      hero.opener.visible = false
+      hero.opener.getWorldPosition(stud)
+      const rise = smooth(age / .36), drop = smooth((age - .72) / .4)
+      tool.position.lerp(stud, rise)
+      tool.position.y += rise * (1 - drop) * 1.98
+      tool.rotation.set(-PI / 2 * (1 - rise), (PI / 2 + yaw) * (1 - rise) + rise * (PI * 2 + walk.p.orbit), 0, 'YXZ')
+      tool.quaternion.slerp(hero.opener.getWorldQuaternion(rotation), drop)
+      tool.scale.setScalar(1.58 + rise * .57 - drop * 1.33)
+    }
+    const size = lifting ? Math.sin(PI * age / 1.12) : reduced ? .55 : Math.max(0, Math.cos(walk.t * 3.1)) ** 8
+    glint.visible = size > .03
+    if (glint.visible) {
+      glint.scale.setScalar(size)
+      glint.quaternion.copy(camera.quaternion)
+      glint.position.copy(tool.position)
+      if (!lifting) {
+        glint.position.x += .47 * dx
+        glint.position.z += .47 * dz
+      }
+      glint.position.y += .065
+    }
+  }
+}
+
 // Built on the first walk only. Reuse the game's GL context and camera, but
 // keep all indoor objects, characters and time out of the exterior scene.
 export function gardenScene(stein, reduced) {
@@ -432,6 +479,7 @@ export function gardenScene(stein, reduced) {
   apparatus.rotation.y = PI + 0.27
   bake(rig).material = matte
   const hero = fuks(scene, stein)
+  const opener = hiddenOpener(scene, hero, reduced)
   const fox = foxModel(scene, reduced)
   const animate = motion()
   let wind = 0
@@ -475,6 +523,7 @@ export function gardenScene(stein, reduced) {
     }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    opener(walk, camera, lens)
     fox(walk, camera, lens)
     animals(wind, dt, walk, hero, lens)
     season.cutaway(camera.position, p, !!lens, season.select(camera))

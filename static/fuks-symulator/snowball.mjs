@@ -2,7 +2,7 @@ import { distance } from './map.mjs'
 import { footHeight } from './garden.mjs'
 
 export function canThrow(n) {
-  return n.snowball && n.phase === 'play' && !n.hands.some(Boolean) && !n.dirty &&
+  return n.snowball && n.phase === 'play' && !(n.p.slip?.until > n.t) && !n.hands.some(Boolean) && !n.dirty &&
     !n.eks && !n.cantus && !n.recovery && !n.charge && !n.prep &&
     !n.drinking && !n.toasting && n.pouring < 0
 }

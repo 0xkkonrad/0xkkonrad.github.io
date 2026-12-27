@@ -208,7 +208,7 @@ export class Night {
     this.streak = 0
     this.longest = 0
     this.medals = new Set()
-    this.helper.catches = this.helper.washed = 0
+    this.helper.points = this.helper.catches = this.helper.washed = 0
     this.delegated = this.leader = this.remembered = 0
     this.perfectRun = this.bestPerfect = 0
     this.finishAt = this.lostPerfectAt = this.perfectEksAt = this.lastRepeat = -Infinity
@@ -265,9 +265,9 @@ export class Night {
   get clock() {
     return this.lastClock ?? clockText(this.elapsed)
   }
-  note(text, seconds = 2, priority = 0) {
+  note(text, seconds = 2, priority = 0, byHelper = false) {
     if (this.notice?.until > this.t && this.notice.priority > priority) return
-    this.notice = { text, until: this.t + seconds, priority }
+    this.notice = { text, until: this.t + seconds, priority, byHelper }
   }
   say(g, words, duration = 3.35) {
     g.words = words
@@ -479,7 +479,7 @@ export class Night {
       this.effect('flourish', this.multiplier)
     }
   }
-  award(kind, risks, base = 0, { flat = 0, before = this.score } = {}) {
+  award(kind, risks, base = 0, { flat = 0, before = this.score, byHelper = false } = {}) {
     // Every delivery advances the chain. For catches the fast value replaces
     // the ordinary one. A perfect pour earns its step at the tap only.
     const ordinary = kind === 'delivery' || (kind === 'catch' && !risks.length)
@@ -488,11 +488,16 @@ export class Night {
     this.chain(progress)
     const points = base * this.multiplier * this.toastBonus
     this.score += points + flat
+    if (byHelper) this.helper.points += this.score - before
     this.lastAward = {
       at: this.t, kind, risks, points: this.score - before, progress,
       combo: this.combo, multiplier: this.multiplier, previous,
     }
     return points
+  }
+  awardCatch(fast, byHelper = false) {
+    const points = this.award('catch', fast ? ['fastCatch'] : [], fast ? 125 : 75, { byHelper })
+    this.note((fast ? 'W biegu!' : 'Złapany!') + ' +' + points, 1, 0, byHelper)
   }
   startRound(available, host, seatsToServe = 3, familiar = null) {
     // One table shares one deadline. Reserve enough space in the ticket row.
@@ -663,7 +668,7 @@ export class Night {
       (long ? 50 : 0)
     const teamwork = teamBonus(this, o, byHelper)
     const stein = o.porcelain && m.porcelain ? porcelainBonus : 0
-    const points = this.award('delivery', risks, base, { flat: teamwork + stein, before })
+    const points = this.award('delivery', risks, base, { flat: teamwork + stein, before, byHelper })
     this.patienceChange(o.level === 2 ? 2 : perfect ? 8 : 5)
     if (!this.waiting.length && Number.isFinite(this.next)) this.next = Math.min(this.next, this.t + 2.35)
     this.longest = Math.max(this.streak, this.longest)
@@ -692,9 +697,11 @@ export class Night {
                   ? '  ·  W punkt!'
                   : ''),
       1.18,
+      0,
+      byHelper,
     )
     if (teamwork) {
-      this.note((teamwork === 150 ? 'Zgrany duet' : 'Zastępstwo') + '  +' + teamwork, 2, 1)
+      this.note((teamwork === 150 ? 'Zgrany duet' : 'Zastępstwo') + '  +' + this.lastAward.points, 2, 1, byHelper)
       this.effect('flourish', 3)
     }
     if (this.t === this.finishAt) this.landAt = this.t + g.toastFrom.duration
@@ -864,6 +871,7 @@ export class Night {
   }
   use(aim = this.aim) {
     if (this.cantus?.verse?.active && !this.eks) return
+    if (this.p.slip?.until > this.t || (aim?.obj === this.helper && this.helper.slip?.until > this.t)) return
     if (this.eks && (this.eks.active || aim?.type !== 'sweep')) {
       this.gulp()
       return
@@ -976,7 +984,7 @@ export class Night {
     }
   }
   discard(kind, i = this.hands.findIndex(Boolean)) {
-    if (this.lesson) return
+    if (this.lesson || this.p.slip?.until > this.t) return
     const m = this.hands[i]
     if (!m || this.phase !== 'play' || this.eks || this.pouring >= 0) return
     if ((kind === 'throw' || kind === 'drink') && m.fill > 0 && !this.freeReturns) {

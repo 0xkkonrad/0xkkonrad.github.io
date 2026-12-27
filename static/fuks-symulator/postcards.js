@@ -62,6 +62,7 @@ function details(n) {
   ])
   column('Na sali', [
     ['Twoje złapane kufle', n.catches],
+    ['Drugi fuks · punkty', points(n.helper.points)],
     ['Drugi fuks · podane', n.delegated],
     ['Drugi fuks · umyte', n.helper.washed],
     ['Drugi fuks · złapane', n.helper.catches],

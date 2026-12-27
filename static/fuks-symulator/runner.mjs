@@ -2,6 +2,7 @@ import { acrossWall, angle, aisleClear, distance, handOffReach, stopRadius, walk
 import { inviteToast } from './sobriety.mjs'
 import { canCarry, pick, prepPlan } from './service.mjs'
 import { pathBetween } from './route.mjs'
+import { leavePuddle, slipOnPuddle } from './physics.mjs'
 
 const tour = [
   [-2.47, -3.04],
@@ -57,9 +58,10 @@ function collectOnRoute(n) {
 
 export function saveReturn(n, landing, porcelain = false) {
   const f = n.helper
-  if (f.job || f.eks || n.t < (f.nextWash || 0) || distance(f, landing) > 1.66) return false
+  if (f.job || f.eks || f.slip?.until > n.t || n.t < (f.nextWash || 0) || distance(f, landing) > 1.66) return false
   startWash(n, 1, porcelain)
   f.catches++
+  n.awardCatch(false, true)
   n.effect('catch', 0.78, f)
   quip(n, ['Mam go! Ty leć dalej!', 'Ho, ho! O włos!', 'Cały! Aż sam się dziwię.'])
   return true
@@ -81,6 +83,11 @@ function blockedStep(n, target, dx, dz) {
   const f = n.helper
   const mark = obstruction(f, n.shards, dx, dz) || obstruction(f, n.puddles, dx, dz)
   if (!mark) return false
+  if (mark.spill && f.speed > 3 && slipOnPuddle(n, f, mark)) {
+    f.words = 'O rety!'
+    f.until = f.slip.until
+    return true
+  }
   f.speed = 0
   // Double back to the cross aisle, keeping the original errand and
   // waypoint intact. Never detour recursively if another spill appears.
@@ -228,12 +235,14 @@ function shortcut(n) {
 
 export function runHelper(n, dt) {
   const f = n.helper
+  leavePuddle(n, f)
   if (f.pair?.until < n.t) f.pair = null
-  f.split = propose(n)
   if (n.t < f.stumbleUntil) {
+    f.split = null
     f.speed = 0
     return
   }
+  f.split = propose(n)
   if (n.toastHost === f || (n.offer?.g === f && n.offer.at + 2.5 > n.t && distance(n.p, f) < 3.2)) {
     f.speed = 0
     f.yaw = Math.atan2(n.p.x - f.x, n.p.z - f.z)

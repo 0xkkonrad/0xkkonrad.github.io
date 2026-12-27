@@ -124,9 +124,20 @@
 }
 .ticket.bonus .orderMark { background: #982b28; }
 .ticket.porcelain .orderMark { background: #19304b url('./assets/porcelain.png') center / 90% no-repeat; }
+#notice.runner::before {
+  content: '';
+  display: inline-block;
+  width: 1.28em;
+  height: 1.28em;
+  margin-right: .38em;
+  vertical-align: -.29em;
+  border-radius: 50%;
+}
 #tickets .ticket.runner::before {
   width: .33em;
   height: .33em;
+}
+#tickets .ticket.runner::before, #notice.runner::before {
   background: var(--cream) url('./assets/faces.webp') 100% 33.333% / 500% 400% no-repeat;
 }
 #tickets .ticket.runner { border-color: #139571; }

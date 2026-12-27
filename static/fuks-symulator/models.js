@@ -577,6 +577,26 @@ function whiskers(face, hair, style, s, distant) {
   }
 }
 
+// The stud is the pivot. Leave a real opening between the lip and the tooth
+// so the cap lifter reads against both the water and the black jacket.
+export function bottleOpener(parent) {
+  const tool = group(parent)
+  const brass = 0xffb016, shine = 0xffeb82
+  box(tool, brass, 0, -.119, 0, .084, .247, .04)
+  cyl(tool, brass, 0, 0, 0, .05, .05, .043, 14).rotation.x = PI / 2
+  cyl(tool, shine, 0, 0, 0, .024, .024, .053, 12).rotation.x = PI / 2
+  box(tool, shine, -.028, -.126, 0, .012, .16, .044)
+  for (const s of sides) {
+    rod(tool, brass, [s * .028, -.218, 0], [s * .081, -.268, 0], .032, .025)
+    rod(tool, brass, [s * .081, -.263, 0], [s * .06, -.378, 0], .026, .024)
+  }
+  box(tool, shine, 0, -.26, 0, .137, .036, .037)
+  box(tool, brass, 0, -.375, 0, .15, .043, .048)
+  box(tool, shine, 0, -.35, 0, .074, .031, .042)
+  bake(tool)
+  return tool
+}
+
 // One continuous fold over the right shoulder and round the opposite hip.
 // The black fuks cap has its own palette, separate from the green band.
 function sash(body, id, distant = false) {

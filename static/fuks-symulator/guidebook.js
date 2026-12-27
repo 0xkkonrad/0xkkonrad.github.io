@@ -30,7 +30,7 @@ const tips = [
     'Zryw',
     'Rozpędź się na prostej',
     'Nawet z pełnym kuflem nie uronisz kropli, dopóki w nic nie wpadniesz.',
-    'Przed zakrętem zwolnij. Zwłaszcza po trzecim.',
+    'Zryw w kałużę? Lądujesz na plecach.',
   ],
   [
     'Cierpliwość',
@@ -58,7 +58,8 @@ const tips = [
   [
     'Łapanie',
     'Łap w biegu',
-    'Wypatruj błękitnego koła od strony kuchni. Złapany kufel to 75 pkt, w pełnym biegu 125.',
+    'Wypatruj błękitnego koła od strony kuchni. Za złapanie masz 75 pkt, w biegu 125.',
+    'Kolega też łapie. Punkty macie wspólne.',
   ],
   [
     'Zmywanie',

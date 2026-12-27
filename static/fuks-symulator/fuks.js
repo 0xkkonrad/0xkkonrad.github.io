@@ -1,8 +1,9 @@
 import { brushTail } from './fox.js'
 import * as T from './vendor/three.module.min.js'
-import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, gold } from './models.js'
+import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, gold, bottleOpener } from './models.js'
 import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
+import { slipSeconds } from './physics.mjs'
 import { balance, invite, lateralPlant } from './balance.mjs'
 import { shade } from './hall.js'
 import { drinkLimit } from './service.mjs'
@@ -160,12 +161,18 @@ export function fuks(scene, stein, helper = false) {
   ball(snow, 0xf6fcff, 0, 0, 0, .165, .165, .165, true)
   bake(snow)
   const plume = !helper && brushTail(hat, 0.14, 0.073, -0.164)
+  const opener = !helper && bottleOpener(banda)
+  if (opener) opener.position.set(.282, .841, -.191)
   const contact = shade(root, 0, 0.026, 0, 1.27, 0.91)
   const floorShadows = sides.map(() => shade(root, 0, 0.027, 0, 0.55, 0.69))
   function animate(n, m, dt) {
     const { p, t } = n
     snow.visible = !!n.snowball && !n.hands.some(Boolean) && !n.drinking && !n.toasting
-    const { phase, stride, run, turn, roll, brake, rest, gulp, drinkTime, fall, brace, cough, wash, sweep } = m
+    const { phase, stride, run, turn, roll, brake, rest, gulp, drinkTime, brace, cough, wash, sweep } = m
+    // Reuse the ragged landing without triggering the end-of-game camera.
+    const slipAge = p.slip?.until > t ? t - p.slip.until + slipSeconds : -1
+    const slip = pulse(slipAge, 0, 0.22, 0.29, slipSeconds - 0.51)
+    const fall = Math.max(m.fall, slip)
     const gait = balance(n, m)
     const sip = gait.toast ? gait.sip : m.sip
     if (lastState !== n) {
@@ -189,7 +196,7 @@ export function fuks(scene, stein, helper = false) {
     const fidget = Math.sin(t * 3.79)
     const posing = n.photoPose || 0
     const carryingTray = !!n.tray
-    const setAside = smooth(sweep / 0.62)
+    const setAside = Math.max(smooth(sweep / 0.62), slip)
     carrying += ((carryingTray ? 1 : 0) - carrying) * ease(18, dt)
     const catching = pulse(t - (n.catchAt ?? -Infinity), 0, 0.085, 0.045, 0.36)
     if (n.pouring >= 0) pouringSlot = n.pouring
@@ -218,7 +225,7 @@ export function fuks(scene, stein, helper = false) {
     const bob = (0.046 + 0.066 * run) * Math.sin(phase - 0.24) ** 2 * stride
     const swing = Math.cos(phase) * stride,
       bounce = amount * (bob - 0.032 * stride + 0.012 * fidget) + 0.042 * gait.bounce * Math.sin(2 * phase)
-    const land = pulse(t - n.lostAt, 0.56, 0.11, 0.015, 0.32)
+    const land = Math.max(pulse(t - n.lostAt, 0.56, 0.11, 0.015, 0.32), amount * pulse(slipAge, 0.09, 0.12, 0.04, 0.23))
     const victory =
       n.midnight && n.phase === 'play' && !holding && !n.drinking && !n.recovery && !serving
         ? pulse(t, 300, 0.21, 0.56, 0.27)
@@ -249,7 +256,14 @@ export function fuks(scene, stein, helper = false) {
     const stretch = m.focus
     root.position.set(mix(p.x, m.tapX - 0.47, stretch), 0, mix(p.z, 8.845, stretch))
     root.rotation.y = -p.yaw + angle(PI - 0.248 + p.yaw) * stretch
-    if (!helper) banda.rotation.z = n.crooked ? -.085 : 0
+    if (!helper) {
+      banda.rotation.z = n.crooked ? -.085 : 0
+      opener.visible = !!n.hasOpener
+      if (opener.visible) {
+        const swing = amount * (.31 * stride * Math.cos(phase - .52) + .19 * turn)
+        opener.rotation.set(.32 + swing, -.56, .04 - swing * .43, 'YXZ')
+      }
+    }
     damp.visible = !helper && !!n.stained
     bodyTurn.rotation.y = m.pose
     const twist = -serving * 0.31 + 0.23 * windup
@@ -525,7 +539,7 @@ export function fuks(scene, stein, helper = false) {
         z = mix(z, tray.position.z, supporting)
       }
       x = mix(x, s * 0.65, fall)
-      y = mix(y, 0.19 + 0.18 * land, fall)
+      y = mix(y, 0.19 + 0.18 * land + (hold ? 0.19 * slip : 0), fall)
       z = mix(z, 0.42, fall)
       palm.position.set(x, y, z)
       if ((pour || l.pickup < 0.996) && hold) {
@@ -557,7 +571,7 @@ export function fuks(scene, stein, helper = false) {
         for (let slot = 0; slot < drinks.length; slot++) {
           const glass = drinks[slot],
             mug = n.hands[slot]
-          glass.root.visible = !!mug && n.pouring !== slot && fall < 0.05
+          glass.root.visible = !!mug && n.pouring !== slot && m.fall < 0.05
           if (!glass.root.visible) continue
           // Fan by visible position so serving any slot closes the gap.
           const rank = visible++
@@ -624,7 +638,7 @@ export function fuks(scene, stein, helper = false) {
       broom.quaternion.setFromUnitVectors(up, offset.normalize())
     }
   }
-  return { root, animate, returns, hat, body }
+  return { root, animate, returns, hat, body, opener }
 }
 
 // The other fuks uses the same joints and foot timing on his existing circuit.
@@ -686,6 +700,7 @@ export function helper(scene, stein) {
     actor.hands[0] = state.lesson?.demo || f.job?.m
     p.x = f.x
     p.z = f.z
+    p.slip = f.slip
     const facing = PI - f.yaw
     p.spin = angle(facing - p.yaw) / Math.max(dt, 0.001)
     if (f.rushUntil > state.t && f.rushUntil !== actor.rushUntil) {

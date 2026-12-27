@@ -16,6 +16,12 @@ export const snowmen = [[-2.75, 1.66], [-7.5, -15.3]].map(([x, z]) => ({
 }))
 export const fixtures = [door, bench, tripod, fountain, bell, snowdrift, ...snowmen]
 export const basins = [fountain, { x: -12, z: -15 }, { x: 12, z: -15 }]
+// On the outer lip of the little lily bowl, out of sight of the main path.
+const rim = Math.PI / 5
+export const goldenOpener = {
+  x: basins[1].x + 1.38 * Math.sin(rim), z: basins[1].z + 1.38 * Math.cos(rim),
+  y: 0.53, yaw: rim, reach: 1.15,
+}
 export const trees = [
   [-2.85, 16.65, 1.28],
   [-7.8, 10.1, 1],
@@ -185,8 +191,8 @@ export function gardenRoute(p, goal) {
 }
 
 // This clock belongs to the walk. No orders, traffic, guests or service timers
-// are advanced here. Only a completed rest can affect the waiting night.
-export function stroll(winter = false, arrival = false) {
+// are advanced here. Finds and a completed rest carry back into the hall.
+export function stroll(winter = false, arrival = false, hasOpener = false) {
   // Start near the lower bend, looking straight at the steps. Forward on the
   // stick follows the camera, so the first push takes you towards the door.
   const z = arrival ? 13.5 : 3.25
@@ -196,6 +202,7 @@ export function stroll(winter = false, arrival = false) {
     outside: true,
     arrival,
     winter,
+    hasOpener,
     snowball: false,
     p: { winter, x, z, vx: 0, vz: 0, spin: 0, speed: 0, yaw: arrival ? -orbit : Math.PI, orbit, nextDash: 0, dashUntil: 0 },
     t: 0,
@@ -259,6 +266,11 @@ export function stepGarden(walk, n, dt, input) {
         return
       }
     } else gardenBounds(p)
+    if (!walk.hasOpener && distance(p, goldenOpener) <= goldenOpener.reach) {
+      walk.hasOpener = n.hasOpener = true
+      walk.openerAt = walk.t
+      walk.effect?.('ready', 1)
+    }
     p.vx = (p.x - ox) / h
     p.vz = (p.z - oz) / h
     p.speed = Math.hypot(p.vx, p.vz)
