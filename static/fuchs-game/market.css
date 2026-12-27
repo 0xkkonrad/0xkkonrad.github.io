@@ -1,0 +1,256 @@
+.market {
+  clear: both;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--cream);
+  container-type: inline-size;
+}
+.market * {
+  min-width: 0;
+}
+#panel .market :is(button, label, h3) {
+  margin: 0;
+}
+.market button {
+  min-height: 42px;
+  overflow-wrap: anywhere;
+}
+.market .m-main {
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 700;
+}
+.market .m-main:hover {
+  background: var(--cream);
+}
+.market .m-danger {
+  border-color: #ff9179;
+  color: #ffb49f;
+}
+.market .m-error {
+  color: #ffcfad;
+  background: #522521;
+  padding: 0.5em 0.8em;
+  border-left: 2px solid #ff9179;
+}
+.market .m-error:empty {
+  display: none;
+}
+.market .m-row,
+.market .m-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.market .m-row {
+  flex-wrap: wrap;
+}
+.market .m-row:has(.m-field) {
+  align-items: end;
+}
+.market .m-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.56rem;
+}
+.market .m-card,
+.market .m-player {
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  text-align: left;
+  background: linear-gradient(120deg, #19514b, #123436 68%);
+  border-color: #628078;
+  padding: 0.7em;
+}
+.market button:hover {
+  border-color: var(--gold);
+}
+.market button[aria-pressed='true'] {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+  background: #27504b;
+  color: var(--gold);
+}
+.market .m-card[aria-pressed='true'] b:after {
+  content: ' ✓';
+  color: var(--mint);
+}
+#panel .market .m-card img,
+.market .m-face {
+  display: block;
+  width: 3.2em;
+  height: 3.2em;
+  flex: none;
+}
+.market .m-face {
+  background-color: #061f20;
+  background-image: url('./assets/faces.webp');
+  background-size: 500% 400%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--coat),
+    0 0 0 4px var(--line);
+}
+.market small {
+  display: block;
+  color: #bfd8cd;
+  font-weight: 500;
+  font-size: 0.87em;
+  margin-top: 0.13em;
+}
+.market .m-selection {
+  border-top: 1px solid var(--line);
+  padding-top: 1em;
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.market .m-summary {
+  gap: 0.95em;
+  padding-inline: 0.25em;
+  overflow-wrap: anywhere;
+}
+.market .m-summary strong {
+  color: var(--gold);
+  font:
+    600 1.28em/1.1 Georgia,
+    serif;
+}
+.market .m-facts {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.92em;
+  gap: 0.35em 1.2em;
+}
+.market .m-facts span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+#panel .market .m-field {
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35em;
+  color: var(--gold);
+  font-size: 0.9em;
+}
+.market .m-field input {
+  width: 100%;
+  color: var(--cream);
+  padding-block: 0.48em;
+  font-size: 1rem;
+  height: 2.65rem;
+}
+.market .m-field input[type='color'] {
+  padding: 0.18em;
+  cursor: pointer;
+}
+.market .m-sliders {
+  border-block: 1px solid var(--line);
+  padding-block: 0.6em;
+  display: grid;
+  gap: 0.32em;
+}
+#panel .market .m-sliders label {
+  display: grid;
+  grid-template-columns: minmax(6em, 25%) 1fr 3.5em;
+}
+.market input {
+  accent-color: var(--gold);
+}
+.market input[type='range'] {
+  padding: 0;
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+  min-height: 1.9em;
+}
+.market output {
+  text-align: right;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.market .m-toggle {
+  flex: 1 1 9em;
+  cursor: pointer;
+}
+#panel .market .m-toggle {
+  justify-content: flex-start;
+}
+.market input[type='checkbox'] {
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0;
+  cursor: pointer;
+  flex: none;
+}
+.market .m-player {
+  justify-content: center;
+  padding: 0.56em;
+}
+.market .m-player .m-face {
+  width: 2.45em;
+  height: 2.45em;
+}
+.market .m-fields {
+  grid-template-columns: 2fr 1fr;
+}
+.market .m-gallery {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 0.32rem;
+}
+.market .m-gallery button {
+  padding: 0.15em;
+  aspect-ratio: 1;
+  background-color: #183937;
+  min-height: 0;
+}
+.market .m-gallery button:hover {
+  background-color: #325d56;
+}
+.market .m-gallery .m-face {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  box-shadow: none;
+  border-radius: 0;
+}
+.market > button {
+  justify-self: start;
+}
+@container (max-width: 505px) {
+  .market .m-gallery {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .market .m-card {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.35em;
+    padding: 0.5em;
+  }
+  .market .m-row button {
+    flex: 1 0 auto;
+    padding-inline: 0.66em;
+  }
+  #panel .market .m-row .m-field {
+    flex-basis: 100%;
+  }
+  .market .m-player {
+    font-size: 0.94rem;
+  }
+  .market .m-summary {
+    font-size: 0.92rem;
+  }
+}
+@container (max-width: 340px) {
+  .market .m-gallery {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .market .m-player .m-face {
+    width: 2em;
+    height: 2em;
+  }
+}
