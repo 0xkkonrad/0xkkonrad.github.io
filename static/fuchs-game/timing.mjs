@@ -57,13 +57,8 @@ export function targetBand(n, timing, power, kind, base) {
             ? 0.106 - 0.02 * skill
             : 0.13 - 0.041 * skill
   const gold =
-    (pass
-      ? 0.044 - 0.015 * skill
-      : half
-        ? 0.03 - 0.008 * skill
-        : syrup
-          ? 0.037 - 0.011 * skill
-          : 0.037 - 0.013 * skill) + boost
+    (pass ? 0.044 - 0.015 * skill : half ? 0.03 - 0.008 * skill : syrup ? 0.037 - 0.011 * skill : 0.037 - 0.013 * skill) +
+    boost
   const error = power - center
   return { power, center, width, gold, error, perfect: Math.abs(error) <= gold }
 }

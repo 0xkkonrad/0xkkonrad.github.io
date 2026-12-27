@@ -1,0 +1,90 @@
+/* Art deco pictures (icons.mjs). They are opaque paintings, not strokes: nothing here can recolour them. */
+.icon {
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+}
+
+/* Mugs drunk: one mug and a count. Five painted mugs do not fit next to the clock at a size that still reads. The
+   count and the bar under it take the colour of the level of impairment, which a picture cannot. */
+.clock,
+#drinks {
+  min-width: 0;
+}
+#drinks {
+  align-items: center;
+  gap: 0.1em;
+}
+#drinks .icon {
+  width: max(22px, 1.5em);
+  height: max(22px, 1.5em);
+}
+#drinks b {
+  font-size: 1.2em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+#stock {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+#stock [role='meter'] {
+  color: var(--cream);
+  text-align: center;
+  min-width: 1.75em;
+  flex: none;
+}
+#stock:not(:has([hidden])) {
+  font-size: 0.92em;
+}
+#stock [role='meter'] span {
+  display: flex;
+  gap: 2px;
+  margin-top: 0.12em;
+}
+#stock [role='meter'] i {
+  flex: 1;
+  height: 0.37em;
+  background: #425353;
+}
+#stock [role='meter'] .filled {
+  background: var(--aqua);
+}
+
+/* Tap tags. orders.js marks a tag `bare` when its picture would leave the screen or touch the next tag. */
+.tapName {
+  gap: 0.32em;
+}
+.tapName .icon {
+  width: max(28px, 1.5em);
+  height: max(28px, 1.5em);
+  margin-left: -0.2em;
+}
+.tapName.bare .icon {
+  display: none;
+}
+@media (min-width: 1001px) {
+  /* The taps stand as far apart as the screen is high. On a wide and short window the pictured tags follow that. */
+  .tapName {
+    font-size: clamp(17px, min(1.65vw, 3vh), 32px);
+  }
+  .tapName .icon {
+    width: 1.75em;
+    height: 1.75em;
+  }
+}
+
+#stock img.icon, #headHint img.icon, #halfPour img.icon {
+  width: 1.65em; height: 1.65em; object-fit: contain; vertical-align: middle;
+}
+#stock .cleanMugs { display:inline-flex; align-items:center; gap:.18em }
+@media (max-width: 700px), (max-height: 540px) {
+  #stock img.icon { width: 17px; height: 17px }
+}

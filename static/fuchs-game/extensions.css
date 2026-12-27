@@ -1,0 +1,58 @@
+body:not([data-view='menu']) #extraBar { display:none }
+#extraBar { display:flex }
+#tools #edition { width:auto; padding-inline:.82em; gap:.3em; font-size:.88em; aspect-ratio:auto; border-right:1px solid #d6aa635c }
+#tools #duo { border-right:1px solid #d6aa635c }
+.international h1 { font-size:23cqw }
+#extensions { width:min(94vw, 37em); font-size:clamp(16px,1.25vw,23px); scrollbar-color:#bf9c60 var(--ink) }
+#extensions h2 { font-size:clamp(1.34em,5vw,2em); color:var(--gold); padding-right:1.55em; overflow-wrap:anywhere; margin-bottom:.55em }
+#extensions h3, #extensions p { margin:.72em 0; line-height:1.32 }
+#extensions form { float:right }
+#extensions button, #extensions :is(input, select, textarea) {
+  color:inherit; font:inherit; min-height:44px; margin:.22em .4em .22em 0;
+  padding:.42em .76em; border:1px solid #647c72; max-width:100%;
+  background:var(--green); vertical-align:middle
+}
+#extensions button:hover, #extensions summary:hover { border-color:var(--gold); color:var(--gold) }
+#extensions button:is(.active,.primary,.m-main), #extensions button[aria-pressed=true] {
+  color:var(--ink); background:var(--gold); border-color:var(--gold)
+}
+#extensions .close { margin:0; border:none; font-size:1.6em; background:none; padding:0; min-width:44px }
+#extensions .problem { color:var(--warning); padding:.45em }
+#extensions label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between }
+#extensions :is(input,select) { margin-right:0; background-color:var(--ink) }
+#extensions input[type=color] { padding:.1em; width:2.55em }
+#extensions input[type=checkbox] { width:1.35em }
+#extensions textarea { width:100%; min-height:5em; user-select:text; overflow-wrap:anywhere }
+#extensions .editionGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:1em; gap: .4em }
+#extensions .editionGrid button { flex-direction:column; padding:.78em .16em; margin:0; gap:.25em; overflow-wrap:anywhere; text-wrap:balance }
+#extensions .editionGrid img { height:2.6em; max-width:5em }
+#extensions .langs { display:flex; flex-wrap:wrap; gap:.33em }
+#extensions .langs button { flex:1; padding-inline:.4em; margin:0 }
+#extensions summary { cursor:pointer; padding:.65em 0; border-bottom:1px solid #58645f }
+#extensions details p { white-space:pre-line }
+#extensions audio { width:100% }
+#extensions .preview { padding:.6em; display:flex; justify-content:space-between; align-items:center; margin-bottom:.4em }
+#extensions .preview > * { width:31%; height:clamp(4em,15vw,9em); stroke:none; object-fit:contain }
+#extensions .preview > svg:first-of-type { width:19% }
+#extensions .row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.32em; margin:.56em 0 }
+#extensions .about { padding:clamp(14px,3vw,34px); text-shadow:0 1px 5px #000; background:linear-gradient(90deg,#021114ed,#0b282b50),url('./assets/poster.jpg') center / cover }
+#extensions .about p { max-width:24em }
+#extensions .facades { display:grid; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)) }
+#extensions .facades button { flex-direction:column; font-size:.89em; padding-inline:.25em }
+#extensions .facades img { width:100%; height:5em; object-fit:contain }
+#exports { margin-top:.7em }
+#exports a { color:var(--gold); overflow-wrap:anywhere }
+#extensions .market button { margin:0 }
+#extensions .market .m-gallery button { padding:0 }
+#extensions .market input[type=range] { padding:0 }
+@media (max-width:430px) {
+  #extensions .row { justify-content:flex-start }
+  #extensions input[type=color] { width:2em }
+  #extensions .row { font-size:.88em }
+  #home nav > button { overflow-wrap:anywhere }
+}
+.localPair { display:flex; background:var(--gold); height:100dvh; gap:2px }
+.localPair iframe { border:0; flex:1; min-width:0; min-height:0 }
+@media (orientation:portrait) { .localPair { flex-direction:column } }
+#partnerWait { position:fixed; top:40%; left:50%; transform:translateX(-50%); color:var(--gold); background:var(--ink); padding:.5em 1em; z-index:12; pointer-events:none }
+#partnerWait:empty { display:none }

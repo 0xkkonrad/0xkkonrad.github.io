@@ -1,11 +1,15 @@
+import { edition } from './edition.js'
 import * as T from './vendor/three.module.min.js'
-import { affiliation, colours, bandColours, isFilister, style as capStyle } from './regalia.mjs'
+import { affiliation, colours, bandColours, isFilister } from './regalia.mjs'
 
 export const PI = Math.PI
 export const gold = 0xe7ac53,
   silver = 0xb9cbd2,
   black = 0x12141d
-export const welecja = colours.welecja
+// The original affiliation ids also direct guest behaviour and dialogue.
+// Change only their clothing and the enamel shared with the house fixtures.
+const capStyle = edition.classic ? 0 : edition.design.hat
+export const welecja = edition.classic ? colours.welecja : edition.design.colors.map(hex => parseInt(hex.slice(1), 16))
 export const sides = [-1, 1]
 
 export function put(parent, obj, x = 0, y = 0, z = 0) {
@@ -132,9 +136,7 @@ export function bake(root) {
     const size = index?.count ?? position.count
     for (let i = 0; i < size; i++) {
       const j = (index ? index.array[i] : i) * 3
-      const x = source[j],
-        y = source[j + 1],
-        z = source[j + 2]
+      const x = source[j], y = source[j + 1], z = source[j + 2]
       pos[offset] = (t[0] * x + t[4] * y + t[8] * z + t[12]) * w
       pos[offset + 1] = (t[1] * x + t[5] * y + t[9] * z + t[13]) * w
       pos[offset + 2] = (t[2] * x + t[6] * y + t[10] * z + t[14]) * w
@@ -163,12 +165,8 @@ export function bake(root) {
 function flatNormals(p) {
   const n = new Float32Array(p.length)
   for (let i = 0; i < p.length; i += 9) {
-    const ax = p[i + 6] - p[i + 3],
-      ay = p[i + 7] - p[i + 4],
-      az = p[i + 8] - p[i + 5]
-    const bx = p[i] - p[i + 3],
-      by = p[i + 1] - p[i + 4],
-      bz = p[i + 2] - p[i + 5]
+    const ax = p[i + 6] - p[i + 3], ay = p[i + 7] - p[i + 4], az = p[i + 8] - p[i + 5]
+    const bx = p[i] - p[i + 3], by = p[i + 1] - p[i + 4], bz = p[i + 2] - p[i + 5]
     const x = Math.fround(ay * bz - az * by)
     const y = Math.fround(az * bx - ax * bz)
     const z = Math.fround(ax * by - ay * bx)
@@ -208,19 +206,16 @@ function stitch(p, c, points, width, segments) {
 // The otok follows the temples. The cloth above it has a rolled seam and
 // shallow folds, with a flat centre for the embroidery. All parts bake into
 // the existing head mesh (or the moving hat joint on a fuks).
-function capCloth(cap, distant) {
-  const [colour, middle, bottom] = colours.welecja
+function capCloth(cap, kind, distant) {
+  const [colour, middle, bottom] = edition.classic ? colours[kind] : welecja
+  const fuks = kind === 'fuks'
   const n = distant ? 10 : 20
   const rim = (width, depth, y, lift, folds = 0) =>
     Array.from({ length: n }, (_, i) => {
       const t = (i * 2 * PI) / n
       const front = Math.max(0, Math.cos(t))
       const crease = folds * (0.006 * Math.sin(5 * t + 0.6) + 0.004 * Math.cos(7 * t))
-      return [
-        (width + crease) * Math.sin(t),
-        y + lift * front ** 2 + crease * 0.66,
-        (depth + crease) * Math.cos(t),
-      ]
+      return [(width + crease) * Math.sin(t), y + lift * front ** 2 + crease * 0.66, (depth + crease) * Math.cos(t)]
     })
   let last = rim(0.252, 0.258, -0.035, 0.053)
   const lining = []
@@ -235,43 +230,58 @@ function capCloth(cap, distant) {
     facets(cap, c, data)
     last = next
   }
-  let centre
-  if (capStyle === 4) {
-    // The Stürmer folds forward over its strap. Tilt the crown as it
-    // rises and shift its centre toward the peak of the visor.
-    const ivory = 0xfff0d7
-    const fold = (radius, depth, y, z, slope) =>
-      rim(radius, depth, y, 0).map(([x, h, d]) => [x, h - slope * d, d + z])
-    band(ivory, rim(0.253, 0.263, 0.056, 0.034))
-    band(ivory, fold(0.23, 0.245, 0.145, 0.011, 0.2))
-    band(ivory, fold(0.229, 0.209, 0.19, 0.114, 0.4))
-    band(ivory, fold(0.214, 0.181, 0.201, 0.133, 0.45))
-    band(colour, fold(0.201, 0.169, 0.206, 0.131, 0.45))
-    band(ivory, fold(0.184, 0.154, 0.211, 0.129, 0.45))
-    centre = [0, 0.211, 0.129]
-  } else {
-    band(bottom, rim(0.255, 0.262, 0.012, 0.048))
-    band(middle, rim(0.256, 0.263, 0.04, 0.042))
-    if (capStyle === 1) {
-      // The Teller overhang is in the crown only. A wider visor would
-      // leave daylight between its ends and the sides of the head.
-      band(gold, rim(0.259, 0.266, 0.046, 0.042))
-      band(colour, rim(0.342, 0.346, 0.089, 0.018))
-      band(colour, rim(0.339, 0.343, 0.133, 0))
-      band(colour, rim(0.327, 0.332, 0.146, 0))
-      centre = [0, 0.146, 0]
+  if (!edition.classic) {
+    let centre
+    if (capStyle === 4) {
+      // The Stürmer folds forward over its strap. Tilt the crown as it
+      // rises and shift its centre toward the peak of the visor.
+      const ivory = 0xfff0d7
+      const fold = (radius, depth, y, z, slope) =>
+        rim(radius, depth, y, 0).map(([x, h, d]) => [x, h - slope * d, d + z])
+      band(ivory, rim(0.253, 0.263, 0.056, 0.034))
+      band(ivory, fold(0.23, 0.245, 0.145, 0.011, 0.2))
+      band(ivory, fold(0.229, 0.209, 0.19, 0.114, 0.4))
+      band(ivory, fold(0.214, 0.181, 0.201, 0.133, 0.45))
+      band(colour, fold(0.201, 0.169, 0.206, 0.131, 0.45))
+      band(ivory, fold(0.184, 0.154, 0.211, 0.129, 0.45))
+      centre = [0, 0.211, 0.129]
     } else {
-      band(colour, rim(0.263, 0.27, 0.049, 0.042, 0.3))
-      band(colour, rim(0.261, 0.267, 0.096, 0.019, 0.8))
-      band(colour, rim(0.242, 0.249, 0.122, 0.009, 1))
-      band(gold, rim(0.235, 0.242, 0.126, 0.008, 1))
-      band(colour, rim(0.206, 0.211, 0.138, 0))
-      centre = [0, 0.138, 0]
+      band(bottom, rim(0.255, 0.262, 0.012, 0.048))
+      band(middle, rim(0.256, 0.263, 0.04, 0.042))
+      if (capStyle === 1) {
+        // The Teller overhang is in the crown only. A wider visor would
+        // leave daylight between its ends and the sides of the head.
+        band(gold, rim(0.259, 0.266, 0.046, 0.042))
+        band(colour, rim(0.342, 0.346, 0.089, 0.018))
+        band(colour, rim(0.339, 0.343, 0.133, 0))
+        band(colour, rim(0.327, 0.332, 0.146, 0))
+        centre = [0, 0.146, 0]
+      } else {
+        band(colour, rim(0.263, 0.27, 0.049, 0.042, 0.3))
+        band(colour, rim(0.261, 0.267, 0.096, 0.019, 0.8))
+        band(colour, rim(0.242, 0.249, 0.122, 0.009, 1))
+        band(gold, rim(0.235, 0.242, 0.126, 0.008, 1))
+        band(colour, rim(0.206, 0.211, 0.138, 0))
+        centre = [0, 0.138, 0]
+      }
     }
+    const top = []
+    for (let i = 0; i < n; i++) top.push(...last[i], ...last[(i + 1) % n], ...centre)
+    facets(cap, capStyle === 4 ? 0xfff7e6 : colour, top)
+    return
   }
+  band(bottom, rim(0.255, 0.262, 0.017, 0.047))
+  band(middle, rim(0.256, 0.263, 0.037, 0.045))
+  if (!distant) {
+    band(colour, rim(0.263, 0.27, 0.049, 0.042, 0.3))
+    band(colour, rim(0.261, 0.267, 0.096, 0.019, 0.8))
+    band(colour, rim(0.242, 0.249, 0.122, 0.009, 1))
+    band(fuks ? 0x393941 : 0xd7e2e8, rim(0.235, 0.242, 0.126, 0.008, 1))
+  }
+  band(colour, rim(0.206, 0.211, 0.138, 0))
   const top = []
-  for (let i = 0; i < n; i++) top.push(...last[i], ...last[(i + 1) % n], ...centre)
-  facets(cap, capStyle === 4 ? 0xfff7e6 : colour, top)
+  for (let i = 0; i < n; i++) top.push(...last[i], ...last[(i + 1) % n], 0, 0.138, 0)
+  facets(cap, colour, top)
 }
 
 function facets(p, colour, data) {
@@ -310,8 +320,45 @@ function capPeak(cap, distant) {
   if (shine.length) facets(cap, 0x464958, shine)
 }
 
+function rosette(parent, colour, distant = false) {
+  const loop = [
+    [0, 0, -0.011],
+    [0.026, 0, 0.093],
+    [0.026, 0, 0.134],
+    [0, 0, 0.151],
+    [-0.026, 0, 0.134],
+    [-0.026, 0, 0.093],
+    [0, 0, -0.011],
+  ]
+  for (let i = 0; i < 6; i++) {
+    const petal = group(parent)
+    petal.rotation.y = (i * PI) / 3
+    stitch(petal, colour, loop, distant ? 0.009 : 0.006, distant ? 6 : 12)
+  }
+}
+
+// The pointed star dips across each rounded loop. The loops cross again
+// around an open hexagon in the middle of the Polonia barwówka.
+function poloniaRosette(crown, distant) {
+  const cord = 0xfff6df
+  const width = distant ? 0.0058 : 0.0039
+  for (let i = 0; i < 6; i++) {
+    const sector = group(crown)
+    sector.rotation.y = (i + 0.5) * PI / 3
+    const tip = 0.193
+    const z = tip * Math.cos(PI / 6)
+    stitch(sector, cord, [
+      [-tip / 2, 0, z], [-0.052, 0, 0.135], [0, 0, 0.122], [0.052, 0, 0.135], [tip / 2, 0, z],
+    ], width, distant ? 4 : 8)
+    stitch(sector, cord, [
+      [-0.0554, 0, 0.032], [-0.039, 0, 0.071], [-0.024, 0, 0.139], [-0.018, 0, 0.173],
+      [0, 0, 0.187], [0.018, 0, 0.173], [0.024, 0, 0.139], [0.039, 0, 0.071], [0.0554, 0, 0.032],
+    ], width, distant ? 8 : 16)
+  }
+}
+
 function embroideredStar(cap) {
-  const [, fill, centre] = colours.welecja
+  const [, fill, centre] = welecja
   const crown = group(cap, 0, 0.14, 0)
   const tip = (i) => {
     const radius = i % 2 ? 0.082 : 0.186
@@ -358,16 +405,16 @@ function barrelCap(cap, distant) {
   const drum = group(cap, 0, 0.073, -0.046)
   drum.rotation.x = -0.12
   const n = distant ? 12 : 28
-  colours.welecja.forEach((c, i) => cyl(drum, c, 0, (2.5 - i) * 0.036, 0, 0.184, 0.184, 0.036, n))
+  welecja.forEach((c, i) => cyl(drum, c, 0, (2.5 - i) * 0.036, 0, 0.184, 0.184, 0.036, n))
   for (const y of [0, 0.108]) cyl(drum, gold, 0, y, 0, 0.187, 0.187, 0.007, n)
-  cyl(drum, colours.welecja[0], 0, 0.112, 0, 0.171, 0.171, 0.005, n)
+  cyl(drum, welecja[0], 0, 0.112, 0, 0.171, 0.171, 0.005, n)
   flourish(group(drum, 0, 0.117, 0), gold)
 }
 
 function cords(cap) {
   // Drape three cords along the front strap between the two brass studs.
   for (const s of sides) ball(cap, gold, s * 0.263, 0.057, 0, 0.023)
-  colours.welecja.forEach((c, i) => {
+  welecja.forEach((c, i) => {
     const path = Array.from({ length: 11 }, (_, j) => {
       const t = (j * PI) / 10
       return [0.261 * Math.cos(t), 0.069 - i * 0.017 + Math.sin(t) * 0.01, 0.272 * Math.sin(t)]
@@ -376,17 +423,28 @@ function cords(cap) {
   })
   const fold = group(cap, 0, 0.218, 0.129)
   fold.rotation.x = Math.atan(0.45)
-  flourish(fold, colours.welecja[1])
+  flourish(fold, gold)
 }
 
-export function dekiel(p, _kind, x, y, z, distant = false) {
+export function dekiel(p, kind, x, y, z, distant = false) {
   const cap = group(p, x, y, z)
-  if (capStyle === 3) barrelCap(cap, distant)
-  else {
-    capCloth(cap, distant)
-    capPeak(cap, distant)
+  if (capStyle === 3) {
+    barrelCap(cap, distant)
+    return cap
+  }
+  capCloth(cap, kind, distant)
+  capPeak(cap, distant)
+  if (!edition.classic) {
     if (capStyle === 2) embroideredStar(cap)
     if (capStyle === 4) cords(cap)
+    return cap
+  }
+  if (kind === 'welecja') rosette(group(cap, 0, 0.141, 0), 0xe1eaf2, distant)
+  if (kind === 'polonia') poloniaRosette(group(cap, 0, 0.141, 0), distant)
+  if (kind === 'arkonia') {
+    const tip = (i) => [0.197 * Math.sin((2 * PI * i) / 7), 0, 0.197 * Math.cos((2 * PI * i) / 7)]
+    const crown = group(cap, 0, 0.141, 0)
+    for (let i = 0; i < 7; i++) stitch(crown, 0xfffdfa, [tip(i), tip(i + 2)], 0.008, 1)
   }
   return cap
 }
@@ -467,11 +525,7 @@ function skull(face, skin, jaw) {
     [-0.249, chin, 0.125, 0.067],
     [-0.263, 0, 0, 0.067],
   ]) {
-    const ring = Array.from({ length: 10 }, (_, i) => [
-      w * Math.sin((i * PI) / 5),
-      y,
-      z + d * Math.cos((i * PI) / 5),
-    ])
+    const ring = Array.from({ length: 10 }, (_, i) => [w * Math.sin((i * PI) / 5), y, z + d * Math.cos((i * PI) / 5)])
     if (previous)
       for (let i = 0; i < 10; i++) {
         const j = (i + 1) % 10
@@ -649,19 +703,18 @@ function whiskers(face, hair, style, s, distant) {
 // so the cap lifter reads against both the water and the black jacket.
 export function bottleOpener(parent) {
   const tool = group(parent)
-  const brass = 0xffb016,
-    shine = 0xffeb82
-  box(tool, brass, 0, -0.119, 0, 0.084, 0.247, 0.04)
-  cyl(tool, brass, 0, 0, 0, 0.05, 0.05, 0.043, 14).rotation.x = PI / 2
-  cyl(tool, shine, 0, 0, 0, 0.024, 0.024, 0.053, 12).rotation.x = PI / 2
-  box(tool, shine, -0.028, -0.126, 0, 0.012, 0.16, 0.044)
+  const brass = 0xffb016, shine = 0xffeb82
+  box(tool, brass, 0, -.119, 0, .084, .247, .04)
+  cyl(tool, brass, 0, 0, 0, .05, .05, .043, 14).rotation.x = PI / 2
+  cyl(tool, shine, 0, 0, 0, .024, .024, .053, 12).rotation.x = PI / 2
+  box(tool, shine, -.028, -.126, 0, .012, .16, .044)
   for (const s of sides) {
-    rod(tool, brass, [s * 0.028, -0.218, 0], [s * 0.081, -0.268, 0], 0.032, 0.025)
-    rod(tool, brass, [s * 0.081, -0.263, 0], [s * 0.06, -0.378, 0], 0.026, 0.024)
+    rod(tool, brass, [s * .028, -.218, 0], [s * .081, -.268, 0], .032, .025)
+    rod(tool, brass, [s * .081, -.263, 0], [s * .06, -.378, 0], .026, .024)
   }
-  box(tool, shine, 0, -0.26, 0, 0.137, 0.036, 0.037)
-  box(tool, brass, 0, -0.375, 0, 0.15, 0.043, 0.048)
-  box(tool, shine, 0, -0.35, 0, 0.074, 0.031, 0.042)
+  box(tool, shine, 0, -.26, 0, .137, .036, .037)
+  box(tool, brass, 0, -.375, 0, .15, .043, .048)
+  box(tool, shine, 0, -.35, 0, .074, .031, .042)
   bake(tool)
   return tool
 }
@@ -669,8 +722,8 @@ export function bottleOpener(parent) {
 // One continuous fold over the right shoulder and round the opposite hip.
 // The black fuks cap has its own palette, separate from the green band.
 function sash(body, id, distant = false) {
-  const stripe = bandColours[affiliation(id)]
-  const width = id === 9 ? 0.111 : id === 1 ? 0.059 : 0.042
+  const stripe = edition.classic ? bandColours[affiliation(id)] : welecja
+  const width = id === 9 ? 0.111 / stripe.length : id === 1 ? 0.059 : 0.042
   const path = distant
     ? [
         [-0.296, 1.334, 0.215],
@@ -686,29 +739,21 @@ function sash(body, id, distant = false) {
       ]
   for (const side of sides) {
     for (let i = 1; i < path.length; i++) {
-      const point = ([x, y, z], h) => [
-        x + h * (z ? 0.65 : x > 0 ? 0 : 1),
-        y + h * (z ? 0.76 : x > 0 ? 1 : 0),
-        z * side,
-      ]
+      const point = ([x, y, z], h) => [x + h * (z ? 0.65 : x > 0 ? 0 : 1), y + h * (z ? 0.76 : x > 0 ? 1 : 0), z * side]
       stripe.forEach((col, j) => {
         const h = width * (stripe.length / 2 - j)
-        panel(
-          body,
-          col,
-          point(path[i - 1], h),
-          point(path[i], h),
-          point(path[i], h - width),
-          point(path[i - 1], h - width),
-        )
+        panel(body, col, point(path[i - 1], h), point(path[i], h), point(path[i], h - width), point(path[i - 1], h - width))
       })
     }
   }
 }
 
-export function person(p, id, player = false, jacket) {
+export function person(p, id, player = false) {
+  const role = player === 'hero' ? 0 : player === 'runner' ? 1 : -1
+  const costume = !edition.classic && role >= 0 ? edition.cast?.[role] : null
+  if (costume) id = costume.id
   const [hair, original, tie, style, specs, skin] = cast[id]
-  const suit = jacket ?? original
+  const suit = costume ? parseInt(costume.jacket.slice(1), 16) : original
   const f = characters[id]
   const kind = affiliation(id),
     elder = isFilister(id)
@@ -735,27 +780,12 @@ export function person(p, id, player = false, jacket) {
       [s * 0.249, 1.22, 0.182],
       [0, 0.916, 0.208],
     )
-    panel(
-      body,
-      0xffffff,
-      [s * 0.116, 1.406, 0.107],
-      [0, 1.334, 0.206],
-      [s * 0.095, 1.26, 0.209],
-      [s * 0.16, 1.362, 0.16],
-    )
+    panel(body, 0xffffff, [s * 0.116, 1.406, 0.107], [0, 1.334, 0.206], [s * 0.095, 1.26, 0.209], [s * 0.16, 1.362, 0.16])
     if (bow) ball(body, tie, s * 0.065, 1.299, 0.217, 0.078, 0.064, 0.033)
   }
   ball(body, tie, 0, 1.297, 0.229, 0.043, 0.039, 0.037)
   if (!bow)
-    panel(
-      body,
-      tie,
-      [-0.021, 1.29, 0.213],
-      [-0.045, 1.08, 0.211],
-      [0, 1.013, 0.21],
-      [0.045, 1.08, 0.211],
-      [0.021, 1.29, 0.213],
-    )
+    panel(body, tie, [-0.021, 1.29, 0.213], [-0.045, 1.08, 0.211], [0, 1.013, 0.21], [0.045, 1.08, 0.211], [0.021, 1.29, 0.213])
   ball(body, gold, 0.19, 1.224, 0.204, 0.021, 0.022, 0.008)
   panel(body, shirt, [0.181, 1.13, 0.185], [0.229, 1.179, 0.183], [0.286, 1.128, 0.175])
   const banda = player === 'hero' ? group(body) : body
@@ -765,6 +795,8 @@ export function person(p, id, player = false, jacket) {
   head.scale.set(f.width / f.build, (f.jaw === 'long' ? 1.09 : f.jaw === 'round' ? 0.95 : 1) / f.height, 1)
   const face = group(head, 0, 0.06, 0)
   skull(face, skin, f.jaw)
+  // The brimless Tönnchen leaves the top of the original open face visible.
+  if (capStyle === 3) ball(face, hair, 0, 0.197, 0, 0.236, 0.076, 0.199, true)
   ball(face, hair, 0, 0.079, -0.078, 0.257, 0.207, 0.192, true)
   const eyes = group(face, 0, 0.012, 0.223)
   const mouth = group(face, 0, -0.145, 0.235)
@@ -784,8 +816,9 @@ export function person(p, id, player = false, jacket) {
   const forelock = f.pose === 'swagger' || id === 3 || id === 8
   if (!elder)
     for (let i = -1; i <= 1; i++) {
-      ball(face, hair, 0.071 * i, 0.162 + (forelock ? 0.025 * i : 0), 0.175, 0.087, 0.047, 0.04).rotation.z =
-        forelock ? 0.62 : 0.28
+      ball(face, hair, 0.071 * i, 0.162 + (forelock ? 0.025 * i : 0), 0.175, 0.087, 0.047, 0.04).rotation.z = forelock
+        ? 0.62
+        : 0.28
     }
   const hat = dekiel(face, kind, 0, 0.171, -0.015)
   hat.rotation.set(-0.035, 0, f.tilt)
@@ -796,7 +829,7 @@ export function person(p, id, player = false, jacket) {
       const a = i * 0.415
       const curl = ball(
         face,
-        player === 'runner' ? 0x381e19 : i % 2 ? 0x753622 : 0x8e4828,
+        costume ? hair : player === 'runner' ? 0x381e19 : i % 2 ? 0x753622 : 0x8e4828,
         Math.sin(a) * 0.214,
         -0.017 + 0.023 * Math.cos(i * 3),
         -Math.cos(a) * 0.221,
@@ -874,26 +907,7 @@ export function person(p, id, player = false, jacket) {
   const setDistant = (distant) => {
     skinMesh.geometry = distant ? crowd : detail
   }
-  return {
-    id,
-    profile: f,
-    body,
-    head,
-    eyes,
-    mouth,
-    arm,
-    other,
-    hand,
-    elbow,
-    legs,
-    thighs,
-    stain,
-    setDistant,
-    disposeGeometry() {
-      detail.dispose()
-      crowd.dispose()
-    },
-  }
+  return { id, profile: f, body, head, eyes, mouth, arm, other, hand, elbow, legs, thighs, stain, setDistant }
 }
 
 // Share the live skeleton between both meshes. Keep the distinctive hair,
@@ -1048,8 +1062,7 @@ function packJoints(body, joints) {
   mesh.frustumCulled = false
   // Do this product once per visible joint instead of once per vertex.
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
-    for (let i = 0; i < joints.length; i++)
-      bones[i].multiplyMatrices(camera.matrixWorldInverse, joints[i].matrixWorld)
+    for (let i = 0; i < joints.length; i++) bones[i].multiplyMatrices(camera.matrixWorldInverse, joints[i].matrixWorld)
   }
   return mesh
 }

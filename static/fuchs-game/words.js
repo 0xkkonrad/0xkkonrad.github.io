@@ -49,12 +49,8 @@ const extra = {
     'Play free on one keyboard or send a private room code. One pours while the other serves.|Spielt kostenlos an einer Tastatur oder teilt einen Raumcode. Einer zapft, der andere serviert.|Zagrajcie za darmo na jednej klawiaturze lub wyślijcie sobie kod pokoju. Jeden nalewa, drugi podaje.|Spēlējiet bez maksas ar vienu tastatūru vai dalieties ar istabas kodu. Viens lej, otrs pasniedz.|Mängige tasuta ühel klaviatuuril või jagage toakoodi. Üks valab, teine serveerib.',
   verse:
     'Who knows the next line?|Wer kennt die nächste Zeile?|Kto zna kolejny wers?|Kurš zina nākamo rindu?|Kes teab järgmist rida?',
-  songCopy:
-    'Five original songs for each of five cities. Listen before the round and earn points for the right line.|Fünf Städte, je fünf neue Lieder. Hör vor der Runde rein und hol Punkte für die richtige Zeile.|Pięć miast, w każdym pięć nowych piosenek. Posłuchaj przed rundą i zdobywaj punkty za trafny wers.|Piecās pilsētās pa piecām jaunām dziesmām. Noklausies tās pirms spēles un pelni punktus par īsto rindu.|Viis linna, igas viis uut laulu. Kuula enne mängu ja kogu õige rea eest punkte.',
   souvenir:
     'Sign the guestbook|Ins Gästebuch eintragen|Wpis do księgi gości|Ieraksts viesu grāmatā|Kirjuta külalisteraamatusse',
-  souvenirCopy:
-    'Sign a postcard with your score and medals. Your last eight rounds stay on this device.|Unterschreibe deine Postkarte mit Punkten und Abzeichen. Die letzten acht Runden bleiben auf diesem Gerät.|Podpisz pocztówkę z wynikiem i odznakami. Osiem ostatnich rund zostaje na tym urządzeniu.|Paraksti pastkarti ar rezultātu un medaļām. Pēdējie astoņi raundi glabājas šajā ierīcē.|Allkirjasta postkaart oma tulemuse ja medalitega. Viimased kaheksa vooru jäävad sellesse seadmesse.',
   unsupported:
     'This game requires WebGL 2.|Dieses Spiel benötigt WebGL 2.|Gra wymaga WebGL 2.|Spēlei vajadzīgs WebGL 2.|Mäng vajab WebGL 2 tuge.',
   builtIn:
@@ -131,10 +127,6 @@ const extra = {
   leave: 'Leave|Verlassen|Wyjdź|Iziet|Välju',
   photo: 'Postcard|Postkarte|Pocztówka|Pastkarte|Postkaart',
   how: 'How to play|Spielregeln|Jak grać|Kā spēlēt|Kuidas mängida',
-  guide1:
-    'Pick a drink at the bottom, then the matching guest above. Your character runs there.|Wähle unten ein Getränk und dann oben den passenden Gast. Dein Fuchs läuft los.|Wybierz napój na dole, a potem gościa u góry. Fuks sam dobiegnie.|Izvēlies dzērienu apakšā un tad viesi augšā. Fuksis aizskries pats.|Vali alt jook ja siis ülalt sobiv külaline. Rebane jookseb ise.',
-  guide2:
-    'Three full mugs, four empties. Wash at the sink to restock the bar.|Drei volle Krüge, vier leere. Spül sie ab, damit der Vorrat reicht.|Trzy pełne kufle, cztery puste. Umyj je w zlewie, żeby uzupełnić zapas.|Trīs pilni kausi, četri tukši. Nomazgā tos izlietnē, lai pietiktu visiem.|Kolm täis kannu, neli tühja. Pese need kraanikausis puhtaks.',
   guide3:
     'Stop the needle in green for bonus points. Every guest has a deadline.|Für Extrapunkte zählt der grüne Bereich. Jeder Gast hat nur begrenzt Geduld.|Zatrzymaj wskaźnik na zielonym polu, by zdobyć premię. Goście tracą cierpliwość.|Apturi rādītāju zaļajā zonā, lai iegūtu papildu punktus. Viesu pacietībai ir robeža.|Peata osuti lisapunktide jaoks rohelises alas. Külaliste kannatus on piiratud.',
   help: 'Choose a drink below, then a guest above.|Unten Getränk wählen, oben Gast bedienen.|Na dole wybierz napój, u góry gościa.|Apakšā izvēlies dzērienu, augšā viesi.|Vali alt jook, ülalt külaline.',

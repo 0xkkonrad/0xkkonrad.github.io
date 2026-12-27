@@ -1,8 +1,8 @@
-import { escutcheon } from './architecture.js'
-import { design } from './regalia.mjs'
+import { edition } from './edition.js'
+import { shield } from './shield.js'
 import { rows, guests, clamp, stations, foyerRug } from './map.mjs'
-
-import { drinks } from './map.mjs'
+import { heatSeconds, boilSeconds, potFor, secondPot } from './tea.mjs'
+import { drinks } from './service.mjs'
 import * as T from './vendor/three.module.min.js'
 import {
   PI,
@@ -54,13 +54,7 @@ function radial(shadow = false) {
 }
 const soft = radial(),
   dark = radial(true)
-const contact = new T.MeshBasicMaterial({
-  map: dark,
-  color: 0x160b16,
-  transparent: true,
-  opacity: 0.73,
-  depthWrite: false,
-})
+const contact = new T.MeshBasicMaterial({ map: dark, color: 0x160b16, transparent: true, opacity: 0.73, depthWrite: false })
 const shine = new T.MeshBasicMaterial({ color: 0xfff0b5 })
 export function shade(p, x, y, z, w, d) {
   const o = put(p, new T.Mesh(square, contact), x, y + 0.002, z)
@@ -136,7 +130,9 @@ function hallBadge(parent, x, y, z, w, h) {
   g.scale.setScalar(Math.min(w / 0.84, h))
   const ink = 0x11232a,
     steel = 0x819aaa
-  const [, white, blue] = welecja
+  const [first, white, blue] = welecja
+  const plume = edition.classic ? 0x269261 : new T.Color(first).multiplyScalar(1.4)
+  const tip = edition.classic ? 0x457ba9 : new T.Color(blue).multiplyScalar(0.7)
   const plate = (colour, depth, ...points) => panel(g, colour, ...points.map(([u, v]) => [u, v, depth]))
   box(g, ink, 0, 0, 0, 0.795, 0.95, 0.01)
 
@@ -149,16 +145,8 @@ function hallBadge(parent, x, y, z, w, h) {
     leaf(0xffda73, 0.013, [0.251, 0.053], [0.295, 0.118], [0.332, -0.09])
     leaf(gold, 0.011, [0.243, -0.045], [0.333, -0.127], [0.218, -0.257], [0.264, -0.14])
     leaf(0xd38c32, 0.011, [0.136, -0.272], [0.256, -0.244], [0.188, -0.355])
-    leaf(
-      s < 0 ? welecja[0] : blue,
-      0.021,
-      [0.015, 0.246],
-      [0.078, 0.391],
-      [0.168, 0.425],
-      [0.204, 0.385],
-      [0.12, 0.355],
-    )
-    leaf(s < 0 ? welecja[0] : blue, 0.023, [0.015, 0.246], [0.106, 0.379], [0.187, 0.398], [0.12, 0.349])
+    leaf(s < 0 ? plume : blue, 0.021, [0.015, 0.246], [0.078, 0.391], [0.168, 0.425], [0.204, 0.385], [0.12, 0.355])
+    leaf(s < 0 ? first : tip, 0.023, [0.015, 0.246], [0.106, 0.379], [0.187, 0.398], [0.12, 0.349])
     leaf(gold, 0.055, [0, 0.211], [0.086, 0.272], [0.07, 0.2], [0, 0.189])
   }
   plate(white, 0.024, [0, 0.24], [-0.038, 0.399], [0, 0.456], [0.038, 0.399])
@@ -168,7 +156,17 @@ function hallBadge(parent, x, y, z, w, h) {
   for (const i of [-1, 0, 1]) box(g, white, i * 0.04, 0.145, 0.089, 0.013, 0.066, 0.005)
   plate(gold, 0.058, [0, 0.296], [0.05, 0.209], [0, 0.19], [-0.05, 0.209])
 
-  escutcheon(g, design, 0, -0.162, 0.091, 0.49)
+  if (!edition.classic) return shield(g)
+
+  // Bevel the shield with a narrow brass rim. Keep the diagonal fields
+  // broad enough to read behind the guests at the head table.
+  const rim = [
+    [-0.27, 0.09], [0.27, 0.09], [0.239, -0.112], [0.16, -0.293],
+    [0, -0.444], [-0.16, -0.293], [-0.239, -0.112],
+  ]
+  plate(gold, 0.034, ...rim)
+  plate(ink, 0.039, ...rim.map(([u, v]) => [u * 0.965, v * 0.965 - 0.005]))
+  shield(g)
 }
 function frame(p, x, y, z, w, h, badge = false) {
   box(p, walnut, x, y, z, w + 0.14, h + 0.14, 0.087)
@@ -197,8 +195,7 @@ function flag(p, x, h, s) {
     fold[i] + j * 0.039,
   ]
   for (let i = 0; i < 8; i++)
-    for (let j = 0; j < 3; j++)
-      panel(g, welecja[j], point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1))
+    for (let j = 0; j < 3; j++) panel(g, welecja[j], point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1))
   for (let i = 0; i < 8; i++) panel(g, linen, point(i, 3), point(i + 1, 3), point(i + 1, 3.025), point(i, 3.025))
 }
 export function rapier(p, x, y, z, angle, length = 1.46) {
@@ -210,8 +207,7 @@ export function rapier(p, x, y, z, angle, length = 1.46) {
   ball(g, gold, 0, -0.27, 0, 0.049)
   rod(g, silver, [-0.17, 0, 0], [0.17, 0, 0], 0.017)
   // A rounded three-colour basket, with metal ribs and knuckle bow.
-  for (let i = 0; i < 3; i++)
-    cyl(g, welecja[i], 0, -0.012 - 0.05 * i, 0, 0.157 - i * 0.022, 0.136 - i * 0.022, 0.051)
+  for (let i = 0; i < 3; i++) cyl(g, welecja[i], 0, -0.012 - 0.05 * i, 0, 0.157 - i * 0.022, 0.136 - i * 0.022, 0.051)
   for (let i = 0; i < 8; i++) {
     const t = group(g)
     t.rotation.y = (PI * i) / 4
@@ -256,8 +252,7 @@ export function plateCamera(scene, hall, { x, y, z } = stations.camera) {
     rod(camera, gold, [0.215 * s, -0.174, 0.02], [0.215 * s, -0.174, 0.3], 0.02)
     rod(camera, silver, [0.215 * s, 0.079, 0.014], [0.215 * s, -0.163, 0.28], 0.012)
   }
-  for (let i = 0; i < 6; i++)
-    box(camera, i % 2 ? plum : black, 0, 0, 0.04 + i * 0.034, 0.356 - i * 0.014, 0.3 - i * 0.008, 0.038)
+  for (let i = 0; i < 6; i++) box(camera, i % 2 ? plum : black, 0, 0, 0.04 + i * 0.034, 0.356 - i * 0.014, 0.3 - i * 0.008, 0.038)
   box(camera, gold, 0, 0, 0.245, 0.31, 0.277, 0.027)
   box(camera, black, 0, 0, 0.259, 0.29, 0.26, 0.017)
   for (const [color, r, d] of [
@@ -354,7 +349,7 @@ function gardenFoyer(side, floor) {
   portal(doors, 0, -0.01, 2.45)
   box(doors, oak, 0, 0, 0.53, 2.61, 0.05, 1.07)
   for (const s of sides) {
-    roomWall(doors, 1.31 * s, 0.48, 1.04, (-s * PI) / 2)
+    roomWall(doors, 1.31 * s, 0.48, 1.04, -s * PI / 2)
     box(doors, walnut, s * 1.25, 1.84, 0.62, 0.1, 0.21, 0.75)
     for (const d of [0.42, 0.75]) {
       rod(doors, gold, [1.21 * s, 1.82, d], [1.08 * s, 1.91, d], 0.026)
@@ -363,6 +358,7 @@ function gardenFoyer(side, floor) {
   }
   const rug = group(floor, foyerRug.x, 0.034, foyerRug.z)
   rug.scale.x = 0.82
+  // The guide identifies the garden door by this green rug in every language.
   const green = 0x11634c
   box(rug, green, 0, 0, 0, 2.42, 0.016, 1.74)
   box(rug, gold, 0, 0.01, 0, 2.28, 0.005, 1.6)
@@ -387,10 +383,11 @@ function gardenFoyer(side, floor) {
   for (let i = -2; i <= 2; i++) box(doors, wood, i * 0.565, 1.34, 0.177, i ? 0.056 : 0.141, 2.68, 0.07)
   for (const y of [0.55, 1.24, 1.94, 2.61]) box(doors, wood, 0, y, 0.17, 2.29, 0.066, 0.07)
 }
-function roomWall(p, x, z, length, rotation, color = design.wall) {
+function roomWall(p, x, z, length, rotation, color = 0x465854) {
   const g = group(p, x, 0, z)
   g.rotation.y = rotation
-  box(g, color, 0, 1.77, 0, length, 3.54, 0.145)
+  const paint = edition.classic ? color : edition.design.wall
+  box(g, paint, 0, 1.77, 0, length, 3.54, 0.145)
   box(g, walnut, 0, 0.525, 0.083, length, 1.05, 0.061)
   const n = Math.ceil(length / 0.49),
     w = length / n
@@ -401,9 +398,16 @@ function roomWall(p, x, z, length, rotation, color = design.wall) {
   }
   return g
 }
+const [hallSign, clubSign, kitchenSign] = {
+  de: ['FESTSAAL', 'CLUBZIMMER', 'KÜCHE'],
+  pl: ['SALA KOMERSZOWA', 'SALA KLUBOWA', 'KUCHNIA'],
+  en: ['GREAT HALL', 'CLUB ROOM', 'KITCHEN'],
+  lv: ['LIELĀ ZĀLE', 'KLUBA TELPA', 'VIRTUVE'],
+  et: ['SUUR SAAL', 'KLUBITUBA', 'KÖÖK'],
+}[edition.classic ? 'pl' : edition.lang]
 function portal(p, x, z, width, name) {
   for (const s of sides) box(p, wood, x + (s * width) / 2, 1.4, z, 0.15, 2.8, 0.29)
-  box(p, design.wall, x, 3.14, z, width + 0.18, 0.79, 0.153)
+  box(p, edition.classic ? 0x405250 : edition.design.wall, x, 3.14, z, width + 0.18, 0.79, 0.153)
   box(p, oak, x, 2.742, z, width + 0.25, 0.091, 0.31)
   if (!name) return
   for (const s of sides) {
@@ -418,7 +422,7 @@ function portal(p, x, z, width, name) {
     ctx.fillStyle = '#ffde9e'
     ctx.font = 'bold 54px Georgia, serif'
     ctx.textAlign = 'center'
-    ctx.fillText(s > 0 === z < 0 ? name : 'FUCHS!', 320, 79, 602)
+    ctx.fillText((s > 0) === (z < 0) ? name : hallSign, 320, 79, 602)
     const map = new T.CanvasTexture(c)
     map.colorSpace = T.SRGBColorSpace
     const text = put(sign, new T.Mesh(square, new T.MeshBasicMaterial({ map, transparent: true })), 0, 0, 0.17)
@@ -514,8 +518,7 @@ function lounge(p, lights, back) {
   box(p, 0x592220, 2.5, 0.027, -9.43, 5.7, 0.009, 3.48)
   for (const s of sides) box(p, 0xb78b49, 2.5, 0.034, -9.43 + 1.57 * s, 5.45, 0.006, 0.028)
   box(p, wood, 2.12, 0.475, -8.87, 1.47, 0.082, 0.73)
-  for (const s of sides)
-    for (const t of sides) box(p, walnut, 2.12 + s * 0.58, 0.231, -8.87 + t * 0.24, 0.083, 0.46, 0.081)
+  for (const s of sides) for (const t of sides) box(p, walnut, 2.12 + s * 0.58, 0.231, -8.87 + t * 0.24, 0.083, 0.46, 0.081)
   candle(p, 2.1, 0.526, -8.87, 0.256, lights)
   bottle(p, 2.56, 0.524, -8.84, walnut)
   for (const x of [-4.6, 2.14]) {
@@ -572,11 +575,7 @@ function songbooks(club) {
     const nod = Math.sin(t * 2.7)
     const grumble = q.grumbleUntil > n.t ? clamp((n.t - q.grumbleUntil + 2.35) * 5) : 0
     volume.position.y = 1.15 + nod * 0.012 - 0.064 * grumble
-    head.rotation.set(
-      0.57 + nod * 0.042 - grumble * (0.78 + 0.12 * Math.sin(t * 6)),
-      0.15 * Math.sin(t * 1.35),
-      -0.09,
-    )
+    head.rotation.set(0.57 + nod * 0.042 - grumble * (0.78 + 0.12 * Math.sin(t * 6)), 0.15 * Math.sin(t * 1.35), -0.09)
     eyes.scale.y = t % 3.6 > 3.45 ? 0.04 : 1
     mouth.scale.y = 1 + (0.25 + 0.69 * grumble) * Math.sin(t * 13) + 0.91 * grumble
   }
@@ -628,9 +627,7 @@ function packagedDrink(tap, id) {
   cyl(lid, 0x48bcf8, 0, 0.022, 0, 0.065, 0.064, 0.009)
   bake(lid)
   bake(vessel)
-  const mouthX = 0,
-    mouthY = 0.733,
-    mouthZ = 0
+  const mouthX = 0, mouthY = .733, mouthZ = 0
   let last = 0,
     tilt = 0
   return (n, reduced) => {
@@ -664,78 +661,44 @@ function packagedDrink(tap, id) {
 }
 const firelight = new T.MeshBasicMaterial({ vertexColors: true })
 function kettleModel(tap, station) {
-  box(tap, 0x263936, 0, 0.048, 0, 0.68, 0.095, 0.57)
-  cyl(tap, 0x543b32, 0, 0.105, 0, 0.255, 0.255, 0.045, 18)
-  cyl(tap, gold, 0, 0.265, 0, 0.266, 0.255, 0.028, 20)
-  ball(tap, gold, 0, 0.56, 0, 0.063, 0.055, 0.063)
-  line(
-    tap,
-    walnut,
-    [
-      [-0.215, 0.39, 0],
-      [-0.215, 0.69, 0],
-      [0, 0.765, 0],
-      [0.215, 0.69, 0],
-      [0.215, 0.39, 0],
-    ],
-    0.039,
-    8,
-  )
-  rod(tap, gold, [0.324, 0.409, 0.09], [0.37, 0.51, 0.093], 0.065, 0.047)
+  box(tap, 0x263936, 0, .048, 0, .68, .095, .57)
+  cyl(tap, 0x543b32, 0, .105, 0, .255, .255, .045, 18)
+  cyl(tap, gold, 0, .265, 0, .266, .255, .028, 20)
+  ball(tap, gold, 0, .56, 0, .063, .055, .063)
+  line(tap, walnut, [[-.215,.39,0],[-.215,.69,0],[0,.765,0],[.215,.69,0],[.215,.39,0]], .039, 8)
+  rod(tap, gold, [.324,.409,.09], [.37,.51,.093], .065, .047)
 
   // Only the enamel changes colour. Each hob has its own clock and vertex colours.
   const enamel = group(tap)
-  const cold = new T.Color(0x246459),
-    hot = new T.Color(0xff2112),
-    tint = cold.clone()
-  cyl(enamel, cold, 0, 0.516, 0, 0.191, 0.217, 0.048, 18)
-  ball(enamel, cold, 0, 0.335, 0, 0.275, 0.233, 0.245, true)
-  rod(enamel, cold, [0.155, 0.284, 0.054], [0.324, 0.409, 0.09], 0.093, 0.062)
+  const cold = new T.Color(0x246459), hot = new T.Color(0xff2112), tint = cold.clone()
+  cyl(enamel, cold, 0, .516, 0, .191, .217, .048, 18)
+  ball(enamel, cold, 0, .335, 0, .275, .233, .245, true)
+  rod(enamel, cold, [.155,.284,.054], [.324,.409,.09], .093, .062)
   const colors = bake(enamel).geometry.attributes.color
   let previousHeat = 0
 
-  const fire = group(tap, 0, 0.115, 0)
+  const fire = group(tap, 0, .115, 0)
   for (let i = 0; i < 10; i++) {
-    const a = (i * PI) / 5
-    const x = 0.29 * Math.cos(a),
-      z = 0.28 * Math.sin(a)
-    const h = i % 2 ? 0.52 : 0.32
-    rod(fire, 0xff5914, [x, 0, z], [x * 1.25, h, z * 1.25], 0.098, 0.002)
-    rod(fire, 0xffdf55, [x * 1.2, 0, z * 1.2], [x * 1.28, h * 0.6, z * 1.28], 0.072, 0.002)
+    const a = i * PI / 5
+    const x = .29 * Math.cos(a), z = .28 * Math.sin(a)
+    const h = i % 2 ? .52 : .32
+    rod(fire, 0xff5914, [x,0,z], [x*1.25,h,z*1.25], .098, .002)
+    rod(fire, 0xffdf55, [x*1.2,0,z*1.2], [x*1.28,h*.6,z*1.28], .072, .002)
   }
   bake(fire).material = firelight
 
-  const steam = group(tap, 0.37, 0.52, 0.09)
+  const steam = group(tap, .37, .52, .09)
   for (const i of [-1, 0, 1]) {
-    const x = i * 0.13
-    line(
-      steam,
-      0xfff9e3,
-      [
-        [x * 0.3, 0, 0],
-        [x - 0.03, 0.19, 0],
-        [x + 0.07, 0.4, 0],
-        [x, 0.63, 0],
-        [x + 0.075, 0.82 - 0.16 * Math.abs(i), 0],
-      ],
-      0.035,
-      10,
-    )
+    const x = i * .13
+    line(steam, 0xfff9e3, [[x*.3,0,0],[x-.03,.19,0],[x+.07,.4,0],[x,.63,0],[x+.075,.82-.16*Math.abs(i),0]], .035, 10)
   }
   bake(steam).material = firelight
   const mess = group(tap)
-  for (const [x, z, r] of [
-    [-0.19, 0.18, 0.17],
-    [0.15, 0.22, 0.21],
-    [0.29, 0.135, 0.16],
-  ])
-    ball(mess, 0xb96832, x, 0.104, z, r, 0.013, r * 0.64)
+  for (const [x,z,r] of [[-.19,.18,.17],[.15,.22,.21],[.29,.135,.16]]) ball(mess, 0xb96832, x, .104, z, r, .013, r*.64)
   bake(mess)
   bake(tap)
   return (n, reduced) => {
-    const pot = n.kettle,
-      heatSeconds = 3.6,
-      boilSeconds = 11.4
+    const pot = potFor(n, station)
     if (!pot) return
     const ready = pot.phase === 'ready'
     const heating = pot.phase === 'heating'
@@ -749,10 +712,10 @@ function kettleModel(tap, station) {
     const risk = ready ? clamp(1 - (pot.boilAt - n.t) / boilSeconds, 0, 1) : 0
     const t = reduced ? 0 : n.t
     fire.visible = heating || ready
-    fire.scale.y = (0.36 + 0.64 * heat + 0.55 * risk) * (1 + 0.11 * Math.sin(13 * t))
+    fire.scale.y = (.36 + .64 * heat + .55 * risk) * (1 + .11 * Math.sin(13 * t))
     steam.visible = ready || pot.phase === 'steeped'
-    steam.scale.setScalar(ready ? 1 + 0.55 * risk + 0.08 * Math.sin(6 * t) : 0.65)
-    steam.rotation.z = 0.08 * Math.sin(4 * t)
+    steam.scale.setScalar(ready ? 1 + .55 * risk + .08 * Math.sin(6 * t) : .65)
+    steam.rotation.z = .08 * Math.sin(4 * t)
     mess.visible = pot.phase === 'dirty'
   }
 }
@@ -764,7 +727,7 @@ function counter(g, lights) {
   box(g, oak, 0.36, 1.054, -2.92, 6.72, 0.037, 1.286)
   for (let i = 0; i < 9; i++) box(g, oak, (i - 3.5) * 0.72, 0.504, -2.268, 0.607, 0.72, 0.036)
   candle(g, -2.85, 1.075, -3.28, 0.37, lights)
-  return drinks.map((d) => {
+  return [...drinks, secondPot].map((d) => {
     const tap = group(g, -d.x, 1.074, -2.847)
     const handle = group(tap, 0, 0.63, 0.184)
     let animate
@@ -809,8 +772,7 @@ function banquet(g, lights, head = false) {
   const table = group(g, 0, 0.865, 0)
   const k = head ? 0 : 1
   box(table, walnut, 0, -0.059, 0, 5.37, 0.104, 1.079)
-  for (let i = 0; i < 6; i++)
-    box(table, i % 3 === 1 ? 0x905330 : 0x9e5e37, 0, -0.008, (i - 2.5) * 0.181, 5.365, 0.029, 0.18)
+  for (let i = 0; i < 6; i++) box(table, i % 3 === 1 ? 0x905330 : 0x9e5e37, 0, -0.008, (i - 2.5) * 0.181, 5.365, 0.029, 0.18)
   for (const s of sides) {
     for (const q of sides) box(table, walnut, s * 2.52, -0.472, q * 0.427, 0.087, 0.932, 0.088)
     for (const x of head ? [0.8, 2.39] : [0.86, 2.39]) {
@@ -821,8 +783,8 @@ function banquet(g, lights, head = false) {
     book(table, s * 1.01, 0.016, 0.275, s === -1)
   }
   if (!k) {
-    box(table, welecja[0], 0, -0.003, 0, 5.391, 0.034, 1.103)
-    box(table, welecja[0], 0, -0.403, 0.548, 5.398, 0.823, 0.029)
+    box(table, edition.classic ? 0x00614b : welecja[0], 0, -0.003, 0, 5.391, 0.034, 1.103)
+    box(table, edition.classic ? 0x064733 : new T.Color(welecja[0]).multiplyScalar(0.58), 0, -0.403, 0.548, 5.398, 0.823, 0.029)
     for (const s of sides) {
       const blade = rapier(table, s * 0.723, 0.164, 0.351 + s * 0.07, (s * PI) / 2)
       blade.rotation.y = -0.115 * s
@@ -969,26 +931,21 @@ function householdFixtures(scene) {
     return part
   }
   const window = fixture(stations.window, PI / 2)
-  box(window, walnut, 0, 1.64, -0.04, 1.6, 1.36, 0.12)
-  box(window, 0x294e55, 0, 1.64, 0.04, 1.41, 1.19, 0.035)
-  for (const [x, y] of [
-    [-0.36, 1.95],
-    [0.27, 1.77],
-    [0.03, 2.1],
-  ])
-    ball(window, linen, x, y, 0.07, 0.02, 0.02, 0.008)
-  box(window, oak, 0, 0.93, 0.12, 1.78, 0.08, 0.28)
-  const casement = group(window, -0.72, 1.64, 0.08)
-  for (const y of [-0.6, 0, 0.6]) box(casement, linen, 0.72, y, 0, 1.45, 0.05, 0.06)
-  for (const x of [0, 0.72, 1.44]) box(casement, linen, x, 0, 0, 0.052, 1.25, 0.06)
-  box(casement, gold, 1.32, -0.02, 0.04, 0.04, 0.2, 0.05)
+  box(window, walnut, 0, 1.64, -.04, 1.6, 1.36, .12)
+  box(window, 0x294e55, 0, 1.64, .04, 1.41, 1.19, .035)
+  for (const [x,y] of [[-.36,1.95],[.27,1.77],[.03,2.1]]) ball(window, linen,x,y,.07,.02,.02,.008)
+  box(window, oak, 0, .93, .12, 1.78, .08, .28)
+  const casement = group(window, -.72, 1.64, .08)
+  for (const y of [-.6,0,.6]) box(casement, linen, .72,y,0,1.45,.05,.06)
+  for (const x of [0,.72,1.44]) box(casement, linen,x,0,0,.052,1.25,.06)
+  box(casement, gold, 1.32,-.02,.04,.04,.2,.05)
   bake(casement)
   bake(window)
   const mirror = fixture(stations.mirror, -PI / 2)
-  box(mirror, walnut, 0, 1.5, 0, 0.95, 1.76, 0.11)
-  box(mirror, gold, 0, 1.5, 0.065, 0.87, 1.66, 0.08)
-  box(mirror, 0x9cb4bb, 0, 1.5, 0.12, 0.76, 1.54, 0.025)
-  for (const x of [-0.22, 0.04]) rod(mirror, 0xc0d4ca, [x, 1.56, 0.14], [x + 0.26, 1.87, 0.14], 0.01)
+  box(mirror, walnut, 0,1.5,0,.95,1.76,.11)
+  box(mirror, gold, 0,1.5,.065,.87,1.66,.08)
+  box(mirror, 0x9cb4bb,0,1.5,.12,.76,1.54,.025)
+  for (const x of [-.22,.04]) rod(mirror,0xc0d4ca,[x,1.56,.14],[x+.26,1.87,.14],.01)
   bake(mirror)
   const cabinet = fixture(stations.cupboard, PI)
   box(cabinet, walnut, 0, 0.69, -0.47, 2.56, 1.35, 1.54)
@@ -1012,18 +969,7 @@ function householdFixtures(scene) {
     cyl(reserve, 0xc1dbce, x, 0.17, 0, 0.16, 0.14, 0.34, 12)
     cyl(reserve, gold, x, 0.34, 0, 0.165, 0.165, 0.026, 12)
     cyl(reserve, 0x426064, x, 0.354, 0, 0.136, 0.136, 0.01, 12)
-    line(
-      reserve,
-      gold,
-      [
-        [x * 1.5, 0.26, 0],
-        [x * 2.15, 0.26, 0],
-        [x * 2.15, 0.09, 0],
-        [x * 1.5, 0.09, 0],
-      ],
-      0.026,
-      7,
-    )
+    line(reserve, gold, [[x * 1.5, 0.26, 0], [x * 2.15, 0.26, 0], [x * 2.15, 0.09, 0], [x * 1.5, 0.09, 0]], 0.026, 7)
   }
   bake(reserve)
   return (n) => {
@@ -1034,7 +980,7 @@ function householdFixtures(scene) {
   }
 }
 
-export function hall(scene, signs) {
+export function hall(scene) {
   const lights = []
   const floor = group(scene)
   for (let i = 0; i < 48; i++) {
@@ -1069,14 +1015,12 @@ export function hall(scene, signs) {
     side.userData.side = s
     sidesOfRoom.push(side)
     if (s === 1) {
-      const start = stations.garden.z - 1.31,
-        end = stations.garden.z + 1.31
+      const start = stations.garden.z - 1.31, end = stations.garden.z + 1.31
       roomWall(side, 6.6, (start - 6.765) / 2, start + 6.765, -PI / 2)
       roomWall(side, 6.6, (end + 6.765) / 2, 6.765 - end, -PI / 2)
       gardenFoyer(side, floor)
     } else roomWall(side, -6.6, 0, 13.53, PI / 2)
-    for (const z of [-5.64, s === 1 ? -0.94 : -1.58, 2, s === 1 ? 6.18 : 5.49])
-      lamp(side, 6.462 * s, z, (-s * PI) / 2)
+    for (const z of [-5.64, s === 1 ? -0.94 : -1.58, 2, s === 1 ? 6.18 : 5.49]) lamp(side, 6.462 * s, z, (-s * PI) / 2)
     for (const z of s === 1 ? [0.05] : [0.05, 3.773]) frameTurn(side, 6.45 * s, 2.052, z, (-s * PI) / 2)
     roomWall(side, 6.6 * s, -9, 4.7, (-s * PI) / 2, clubGreen)
     roomWall(side, 6.6 * s, 9.02, 4.7, (-s * PI) / 2, 0x868579)
@@ -1090,7 +1034,7 @@ export function hall(scene, signs) {
     for (const z of [-2.56, 2.37, 5.17]) chandelier(ceiling, s * 2.65, z)
   }
   bake(floor)
-  portal(north, 4.269, -6.7, 2.235, signs.club)
+  portal(north, 4.269, -6.7, 2.235, clubSign)
   for (const s of sides) box(hall, gold, s * 1.72, 0.52, 6.7, 0.15, 1.04, 0.26)
   const crest = group(north, 0, 0, -2.33)
   frame(crest, 0, 2.28, -4.198, 1.13, 1.33, true)
@@ -1158,15 +1102,15 @@ export function hall(scene, signs) {
   const enclosure = group(scene)
   roomWall(enclosure, 0, 11.33, 13.3, PI, 0x868579)
   for (const s of sides) roomWall(enclosure, s * 4.19, 6.7, 4.96, PI)
-  portal(enclosure, 0, 6.7, 3.42, signs.bar)
+  portal(enclosure, 0, 6.7, 3.42, kitchenSign)
   bake(enclosure)
   function cutaway(p, camera, frustum, finder = false) {
     enclosure.visible = finder
     apparatus.visible = !finder && !!p
     for (const [mesh, bounds] of chunks) mesh.visible = frustum.intersectsBox(bounds)
     for (const wall of sidesOfRoom) wall.visible = camera.position.x * wall.userData.side < 6.45
-    bar.visible = kitchen.visible = true
-    club.visible = true
+    bar.visible = kitchen.visible = finder || (!!p && p.z > 1.65)
+    club.visible = finder || (!!p && p.z < 0)
     back.visible = club.visible && camera.position.z > -11.15
     furniture.visible = hall.visible = finder || !p || p.z < 10.8
     ceiling.visible = finder || !p
@@ -1182,7 +1126,4 @@ export function hall(scene, signs) {
     for (const tap of taps) tap.animate?.(n, reduced)
   }
   return { halos, taps, clockwork, cutaway, props }
-}
-export function batchLights(root) {
-  batchFixtures(root, lightMaterial(), [])
 }

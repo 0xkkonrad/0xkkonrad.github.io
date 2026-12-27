@@ -1,88 +1,275 @@
 <!doctype html>
-<html lang="de">
+<html lang="pl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#071e21" />
+    <meta name="theme-color" content="#091919" />
     <meta name="referrer" content="no-referrer" />
-    <meta
-      name="description"
-      content="Fuchs! Ein Abend im Verbindungshaus. Zapfen, servieren und mitsingen. Kostenlos allein, zu zweit an einer Tastatur oder online spielen."
-    />
+    <title>Fuchs!</title>
+    <meta name="description" content="Die ganze Kneipe ruft nach dir. Fünf Minuten bis Mitternacht." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="de_DE" />
+    <meta property="og:url" content="https://kkonrad.com/fuchs-game/" />
     <meta property="og:title" content="Fuchs! · Ein Abend im Verbindungshaus" />
-    <meta property="og:image" content="https://kkonrad.com/fuchs-game/assets/poster.jpg" />
+    <meta property="og:description" content="Die ganze Kneipe ruft nach dir. Fünf Minuten bis Mitternacht." />
+    <meta property="og:image" content="https://kkonrad.com/fuchs-game/assets/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Fuchs! Ein Gast winkt dir zu." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta property="og:type" content="website" />
-    <title>Fuchs! · Ein Abend im Verbindungshaus</title>
-    <link rel="icon" href="assets/dekiel.svg" />
-    <link rel="preload" href="assets/limelight.woff2" as="font" crossorigin />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="market.css" />
-    <link rel="stylesheet" href="album.css" />
+    <meta name="twitter:title" content="Fuchs! · Ein Abend im Verbindungshaus" />
+    <meta name="twitter:description" content="Die ganze Kneipe ruft nach dir. Fünf Minuten bis Mitternacht." />
+    <meta name="twitter:image" content="https://kkonrad.com/fuchs-game/assets/share.jpg" />
+    <meta name="twitter:image:alt" content="Fuchs! Ein Gast winkt dir zu." />
+    <link rel="icon" href="./assets/dekiel.svg" type="image/svg+xml" />
+    <link rel="preload" as="font" href="./assets/limelight.woff2" crossorigin />
+    <link rel="preload" as="font" href="./assets/jost.woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./menu.css" />
+    <link rel="stylesheet" href="./ranking.css" />
+    <link rel="stylesheet" href="./recipes.css" />
+    <link rel="stylesheet" href="./icons.css" />
+    <link rel="stylesheet" href="./rush.css" />
+    <link rel="stylesheet" href="./verse.css" />
+    <link rel="stylesheet" href="./summons.css" />
+    <link rel="stylesheet" href="./postcards.css" />
+    <link rel="stylesheet" href="./challenge.css" />
+    <link rel="stylesheet" href="./garden.css" />
+    <link rel="stylesheet" href="./hud.css" />
+    <link rel="stylesheet" href="./tiles.css" />
+    <link rel="stylesheet" href="./extensions.css" />
+    <link rel="stylesheet" href="./market.css" />
   </head>
-  <body>
+  <body data-view="menu">
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="leftClick" viewBox="0 0 24 24">
+        <rect x="5" y="2" width="14" height="20" rx="7" />
+        <path d="M5 10h14m-7 0V2" />
+        <path d="M5 10V9a7 7 0 0 1 7-7v8Z" fill="currentColor" />
+      </symbol>
+      <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM7 9v6m10-6v6m4-9v12" /></symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM7 9v6m10-5 5 5m0-5-5 5" /></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 3l6 6m6 6 6 6" /></symbol>
+      <symbol id="bars" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3" /></symbol>
+      <symbol id="nextIcon" viewBox="0 0 24 24"><path d="M2 12h20m-7-7 7 7-7 7M10 8l4 4-4 4" /></symbol>
+      <symbol id="lifeIcon" viewBox="0 0 24 24"><path d="M12 21 3.8 13C-2 7 5.7-1 12 6 18.3-1 26 7 20.2 13Z" /></symbol>
+      <symbol id="clockIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    </svg>
+    <canvas id="world" aria-hidden="true"></canvas>
+    <output id="foxSpeech" hidden></output>
     <main>
-      <header>
-        <a class="wordmark" href="./"><img src="assets/dekiel.svg" alt="" />Fuchs<span>!</span></a>
-        <nav id="menu"></nav>
-        <select id="lang" aria-label="Deutsch · Polski · English · Latviešu · Eesti">
-          <option value="de">Deutsch</option>
-          <option value="pl">Polski</option>
-          <option value="en">English</option>
-          <option value="lv">Latviešu</option>
-          <option value="et">Eesti</option>
-        </select>
-      </header>
-      <section id="hero">
-        <canvas id="world"></canvas>
-        <article>
-          <div class="overline" id="brand"></div>
-          <h1>Fuchs<span>!</span></h1>
-          <h2 id="tag"></h2>
-          <p id="pitch"></p>
-          <div id="play"></div>
-          <button id="how"></button>
-        </article>
-        <div id="venue"></div>
-      </section>
-      <section id="designs">
-        <div>
-          <h2 id="yourHouse"></h2>
-          <button id="design"></button>
-        </div>
-        <div id="houses"></div>
-      </section>
-      <section id="invitation">
-        <div class="flyer">
-          <img src="assets/icons/tankard.webp" alt="" />
-          <h2></h2>
-          <p></p>
-          <button></button>
-        </div>
-        <div class="flyer">
-          <img src="assets/icons/guidebook.webp" alt="" />
-          <h2></h2>
-          <p></p>
-          <button></button>
-        </div>
-        <div class="flyer">
-          <img src="assets/icons/album.webp" alt="" />
-          <h2></h2>
-          <p></p>
-          <button></button>
+      <section id="home">
+        <div class="poster">
+          <div class="crown" aria-hidden="true"><img src="./assets/dekiel.svg" alt="" /></div>
+          <h1>Fuks<span>!</span></h1>
+          <div class="signature" aria-hidden="true"><i></i></div>
+          <nav aria-label="Menu główne">
+            <div class="startOptions">
+              <button id="play" disabled>
+                Graj <small class="sessionLength">5 min</small><svg><use href="#nextIcon" /></svg>
+              </button>
+              <button id="tutorial" disabled>Samouczek</button>
+            </div>
+            <button id="challenge">
+              <img class="icon" src="./assets/icons/trophy.webp" alt="" draggable="false" />Wyzwania
+            </button>
+            <button id="ranking" type="button" aria-haspopup="dialog" aria-controls="board">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 48 48" stroke="none">
+                <path fill="#d89e4a" d="M2 40h44v3H2zM24 2l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/>
+                <path fill="#ffe5a0" d="M24 2l3 7 8 1-11 3-7 10 2-8-6-5 8-1z"/>
+                <path fill="#a2c6c7" d="M3 29h12v10H3z"/>
+                <path fill="#e1f4ec" d="M3 29h12v3H3z"/>
+                <path fill="#db9149" d="M33 33h12v6H33z"/>
+                <path fill="#ffb965" d="M33 33h12v2H33z"/>
+                <path fill="#efb351" d="M17 24h14v15H17z"/>
+                <path fill="#fff0b5" d="M17 24h14v3H17z"/>
+                <path fill="#624024" d="M21 31l4-3h1v8h2v1h-7v-1h2v-5l-2 2z"/>
+              </svg>
+              <span>Ranking<small id="record" hidden></small></span>
+            </button>
+            <button id="tips">
+              <img class="icon" src="./assets/icons/guidebook.webp" alt="" draggable="false" />Poradnik
+            </button>
+            <button id="rules">
+              <img class="icon" src="./assets/icons/keys.webp" alt="" draggable="false" />Sterowanie
+            </button>
+            <button id="album">
+              <img class="icon" src="./assets/icons/album.webp" alt="" draggable="false" />Pocztówki
+            </button>
+          </nav>
         </div>
       </section>
-      <footer></footer>
+      <section id="hud" hidden>
+        <button id="skipLesson" hidden>Pomiń <svg aria-hidden="true"><use href="#nextIcon" /></svg></button>
+        <div id="lessonCue" hidden><span aria-hidden="true">➤</span><strong role="status"></strong></div>
+        <div id="pocket">
+          <div class="clock">
+            <div class="shiftClock">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></svg>
+              <small id="shiftName" hidden></small><time aria-label="Czas do północy" aria-describedby="shiftName"></time>
+              <span id="nightTimeline" aria-hidden="true"><i></i></span>
+            </div>
+            <span id="drinks"></span>
+          </div>
+          <div id="mood" role="meter" aria-label="Cierpliwość sali" aria-valuemin="0" aria-valuemax="100">
+            <span>Cierpliwość</span>
+            <div><i></i></div>
+          </div>
+          <div id="stock"></div>
+          <div id="scoreLine">
+            <b id="livePoints"></b><small>pkt</small>
+            <div id="chain" hidden>
+              <b></b><span id="chainSteps" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="toastBonus" hidden></span>
+            </div>
+          </div>
+        </div>
+        <div id="tickets" aria-label="Zamówienia"></div>
+        <div id="run" hidden><strong></strong><span></span></div>
+        <div id="tags"></div>
+        <div id="way" hidden><span>➤</span><strong></strong></div>
+        <div id="answer">
+          <div id="pagina" hidden>
+            <button id="number" aria-controls="digits"><strong>Pagina!</strong><span></span><b></b><time></time></button><i></i>
+          </div>
+          <div id="digits" hidden></div>
+        </div>
+        <section id="fiducit" aria-labelledby="fidTitle" hidden>
+          <div>
+            <header><h2 id="fidTitle">Fiducit!</h2><b id="fidTime"></b></header>
+            <button type="button" id="pitch" aria-label="Śpiewaj. W górę lub w dół zmieniasz wysokość głosu.">
+              <span class="partner"><b>◆ Fuks</b></span>
+              <span class="player"><b>Ty ●</b></span>
+            </button>
+            <div class="fidTrack"><i></i></div>
+            <footer><strong role="status" id="fidStatus"></strong><span id="fidKeys"></span></footer>
+          </div>
+        </section>
+        <section id="volume" hidden>
+          <div class="binding">
+            <h2>Śpiewnik</h2>
+            <small>Warszawa · 2010</small>
+            <p id="query"></p>
+            <div class="leaves"></div>
+            <section id="songOpening" hidden>
+              <button id="backIndex"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></svg>Indeks pieśni</button>
+              <b></b>
+              <h3></h3>
+              <p></p>
+            </section>
+            <div class="pageTabs"></div>
+            <button id="closeBook">Zamknij śpiewnik</button>
+          </div>
+        </section>
+        <section id="rhythm" hidden>
+          <div id="heckle" hidden></div>
+          <div class="tempo">
+            <div class="eksHeading">
+              <h2>Eks!</h2>
+              <strong id="beatCue"></strong>
+              <span id="swallows" role="progressbar" aria-label="Łyki" aria-valuemin="0" aria-valuemax="5"></span>
+            </div>
+            <div id="tiltGauge" aria-hidden="true">
+              <span id="tiltTarget"></span>
+              <i id="tiltNeedle"></i>
+            </div>
+            <div class="eksGrip">
+              <div id="eksWarning" hidden>
+                <span id="eksLives" role="img"></span>
+                <span id="eksClock"><svg aria-hidden="true"><use href="#clockIcon" /></svg><time></time></span>
+                <strong id="eksExtra" role="status" hidden>Drugi kufel!</strong>
+              </div>
+              <span id="beatHelp"></span>
+              <button id="gulp" aria-label="Przechyl kufel"></button>
+            </div>
+          </div>
+        </section>
+        <div id="mirrorTools" role="group" aria-label="Lustro" hidden><button id="straighten">Popraw bandę</button><button id="wipeSuit">Wytrzyj piwo</button><button id="leaveMirror">Wróć</button></div>
+        <span id="toastMarker" hidden aria-hidden="true">🍻</span>
+        <button id="joinToast" type="button" hidden><span>🍻 Toast</span><small>×2 pkt · 20 s<br>+1 kufel</small></button>
+        <div id="aim" hidden></div>
+        <div id="dest" hidden></div>
+        <div id="meter" hidden>
+          <div class="action"><span id="halfPour" hidden></span><span id="doing"></span><span id="headHint" hidden></span></div>
+          <div id="power"><i id="otherZone" hidden></i><i id="zone"></i> <i id="foamMark" hidden></i><b id="needle"></b></div>
+          <strong id="prompt"></strong>
+        </div>
+        <div id="call"></div>
+        <div id="hint"></div>
+        <div id="notice" role="status"></div>
+        <button id="backInside" type="button"><span>↩</span> Do sali <kbd>Esc</kbd></button>
+        <button id="arrivalCall" type="button" hidden aria-label="Fuksie! Podejdź do drzwi">Fuksie!</button>
+        <div id="touch">
+          <div id="stick" hidden><i></i></div>
+          <div id="stickHome" aria-hidden="true"><i></i></div>
+          <button id="dash" type="button" aria-label="Zryw">
+            <svg viewBox="0 0 36 22" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 3l8 8-8 8" opacity=".45"/><path d="M14 3l8 8-8 8" opacity=".75"/><path d="M24 3l8 8-8 8"/>
+            </svg>
+          </button>
+          <button id="use" data-state="idle" aria-label="Nic w zasięgu"><b></b><small></small></button>
+        </div>
+      </section>
+      <section id="summons" hidden>
+        <span class="face" aria-hidden="true"></span>
+        <div class="writ">
+          <header id="eventCaller"></header>
+          <h2 id="eventName"></h2>
+          <strong id="eventSubject"></strong>
+          <span id="pageTime" hidden></span>
+          <div
+            id="alertScreen"
+            hidden
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="eventName"
+            aria-describedby="eventSubject"
+          >
+            <button id="acknowledge">Ruszam<kbd>Enter</kbd></button>
+          </div>
+        </div>
+      </section>
+      <button id="countIn" hidden aria-label="Pomiń odliczanie"><time></time><strong></strong></button>
+      <div id="serviceSignal" hidden><small></small><strong></strong></div>
+      <section id="ending" hidden></section>
+      <div id="tools">
+        <div id="extraBar" hidden>
+          <button type="button" id="edition" aria-haspopup="dialog"><span></span> ▾</button>
+          <button type="button" id="duo" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M2 20v-2a6 6 0 0112 0v2M15 5a3 3 0 010 6m2 2a6 6 0 015 6v1"/></svg>
+          </button>
+        </div>
+        <button id="audio" aria-label="Wycisz" title="Dźwięk (M)">
+          <svg><use href="#sound" /></svg>
+        </button>
+        <button id="screen" aria-label="Pełny ekran" title="Pełny ekran (F)">
+          <svg><use href="#expand" /></svg>
+        </button>
+        <button id="pause" aria-label="Pauza" title="Pauza (Esc)" hidden>
+          <svg><use href="#bars" /></svg>
+        </button>
+      </div>
+      <div id="problem" role="alert" hidden></div>
     </main>
-    <section id="game" hidden></section>
-    <dialog>
+    <dialog id="dialog" aria-labelledby="modalHeading"></dialog>
+    <dialog id="board" aria-labelledby="boardTitle">
+      <header><h2 id="boardTitle">Ranking</h2><button id="closeBoard" aria-label="Zamknij">×</button></header>
+      <p id="boardScope"></p>
+      <form id="scoreForm" hidden>
+        <label for="nickname">Pseudonim</label>
+        <input id="nickname" placeholder="anonimowy fuks" autocomplete="off" autocapitalize="words" maxlength="16" spellcheck="false" />
+        <button class="gold" type="submit">Zapisz</button>
+      </form>
+      <p id="boardStatus" role="status"></p>
+      <button id="refreshBoard" hidden>Spróbuj ponownie</button>
+      <ol id="standings"></ol>
+    </dialog>
+    <dialog id="extensions" aria-labelledby="extensionTitle">
       <form method="dialog"><button class="close" aria-label="×">×</button></form>
       <div id="panel"></div>
     </dialog>
-    <output id="status" role="status"></output>
-    <script src="vendor/peerjs.min.js"></script>
-    <script type="module" src="app.js"></script>
+    <noscript>Włącz JavaScript, aby zagrać.</noscript>
+    <script type="module" src="./boot.js"></script>
   </body>
 </html>
