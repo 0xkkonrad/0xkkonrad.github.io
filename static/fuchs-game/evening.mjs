@@ -1,3 +1,5 @@
+import { edition } from './edition.js'
+
 export const duration = 300
 export const shifts = [
   { at: 0, label: 'Otwarcie' },
@@ -12,7 +14,7 @@ export function shiftAt(elapsed) {
 export const grades = [
   { points: 1000, title: 'Fuks' },
   { points: 2500, title: 'Wzorowy fuks' },
-  { points: 5000, title: 'Duma Welecji' },
+  { points: 5000, title: edition.classic ? 'Duma Welecji' : 'Duma korporacji' },
 ]
 
 export function clockLeft(seconds) {

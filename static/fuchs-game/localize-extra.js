@@ -1,5 +1,5 @@
 // Challenge, invitation and leaderboard vocabulary. Values in braces come
-// from the original Fuks! challenge record, retaining the shared seed format.
+// from the original challenge record, retaining the shared seed format.
 export const extra = `
 Knajpa dnia · {0}|Daily challenge · {0}|Kneipe des Tages · {0}|Dienas izaicinājums · {0}|Päeva väljakutse · {0}
 Ile kufli do północy?|How many mugs before midnight?|Wie viele Krüge bis Mitternacht?|Cik kausu līdz pusnaktij?|Mitu kannu enne südaööd?

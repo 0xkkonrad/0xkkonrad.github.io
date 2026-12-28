@@ -36,10 +36,6 @@ const men = {
   lv: ['Oldermanis', 'Filistrs', 'Pianists'],
   et: ['Vanamees', 'Vilistlane', 'Pianist'],
 }
-// The original name banks already have some women's names at even seats.
-// Substitute only these two seats when alternating the guest models.
-const mixedNames = { de: ['Gregor', 'Leon'], en: ['Miles', 'Leo'], lv: ['Lauris', 'Linards'], et: ['Kaarel', 'Lauri'] }
-
 export function societyTerms(lang, society) {
   const base = culture[lang] || culture.en
   const alternate = women[lang] || women.en
@@ -65,9 +61,7 @@ export function guestIdentity(lang, society, { model, role, rank }) {
   const rankLabel = role === 'olderman' ? titles.mentor
     : role === 'pianist' ? titles.pianist
     : role === 'filister' || rank === 'filister' ? titles.elder : terms.senior
-  const swap = society === 'mixed' && (model === 8 || model === 14)
-  const name = (swap && mixedNames[lang]?.[model === 8 ? 0 : 1]) || terms.names[model]
-  return { name, rankLabel }
+  return { name: terms.names[model], rankLabel }
 }
 
 // The first order is always for seat 2. A moustache is no longer a useful cue

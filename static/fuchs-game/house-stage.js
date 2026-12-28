@@ -85,7 +85,10 @@ export function mountHouse(canvas) {
       node.geometry?.dispose()
       if(node.material && node.material!==matte)materials.add(node.material)
     })
-    for(const material of materials)material.dispose()
+    for(const material of materials) {
+      material.map?.dispose()
+      material.dispose()
+    }
     root.clear()
     wave=null
   }
@@ -95,7 +98,7 @@ export function mountHouse(canvas) {
     const model=group(root)
     if(view==='exterior') {
       model.position.z=3
-      wave=house(model,matte,false,d)
+      wave=house(model,matte,false,d.house===0 ? null : d)
       grounds(model,matte)
       if(d.flag===3)wave=null
     } else if(view==='hall')hallModel(model,matte,d)

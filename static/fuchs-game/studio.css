@@ -1,4 +1,4 @@
-/* The menu stays on the Fuks! poster. Keep all play modes in one column. */
+/* Keep play modes together on the poster. */
 #home .poster { width:min(81%,56dvh,740px) }
 #home .crown img {width:35%}
 #home .signature {margin:1cqw 0 2cqw}
@@ -56,7 +56,7 @@
 #extensions[data-page] button.primary:hover {background:var(--cream)}
 #extensions :is(#lobby,.builderPane,.editorActions,#editorTabs) :is(button,input,select) {margin:0}
 #extensions :is(#lobby,.builderPane,#editorTabs) button:focus-visible {outline-offset:-3px}
-#editorTabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 1em;clear:both;border-block:1px solid var(--line);position:sticky;top:0;z-index:2;background:var(--ink)}
+#editorTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 1em;clear:both;border-block:1px solid var(--line);position:sticky;top:0;z-index:2;background:var(--ink)}
 #extensions #editorTabs button {font-size:1.1em;background:var(--ink);border:0;border-bottom:3px solid transparent;padding:.44em .15em}
 #extensions #editorTabs button[aria-pressed=true] {border-color:var(--gold);color:var(--gold);background:var(--green)}
 #extensions .classicCopy {display:block;color:#ffdd97;margin-bottom:1em}
@@ -153,8 +153,6 @@
 #extensions .editorActions {position:sticky;bottom:0;background:var(--ink);z-index:2;padding-block:.56em .24em;box-shadow:0 2em 0 var(--ink)}
 #extensions .playerCard[aria-pressed=true] strong {background:#123a38}
 #extensions .playerCard[aria-pressed=true] strong:before {content:'✓ ';}
-#extensions .market .m-card[aria-pressed=true] small,#extensions .market .m-card[aria-pressed=true] b:after {color:#14332b}
-#extensions .modPane:has(.m-field) ~ .editorActions {display:none}
 #invite {clear:both;text-align:center}
 #invite .playerCard {border-color:var(--line);box-shadow:none}
 #invite .portraitFrame canvas {height:clamp(84px,18dvh,9em)}

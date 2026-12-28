@@ -15,7 +15,7 @@ export const index = regional
 // to use the original machine-readable rank, role and model keys.
 const society = edition.classic ? undefined : edition.pack.society
 export function localGuest(g) {
-  if (!regional && society !== 'women' && society !== 'mixed') return
+  if (edition.classic) return
   Object.assign(g, guestIdentity(lang, society, g))
 }
 

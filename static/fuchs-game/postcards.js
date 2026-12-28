@@ -1,7 +1,7 @@
 import { challenge } from './challenge.js'
 import { rating, replayTip } from './rating.mjs'
 import { starsMarkup } from './rating.js'
-import { newNight, track, closeNight, takePhoto, signPage, recordSubjects, points, decimal } from './moments.mjs'
+import { newNight, track, closeNight, takePhoto, signPage, recordSubjects, displayCard, points, decimal } from './moments.mjs'
 import { printCard, asFile, canSend, download } from './print.js'
 import { icon as picture } from './icons.mjs'
 
@@ -240,15 +240,16 @@ function browse(box, rolls, requested, retake, remember) {
     }
     for (const [i, button] of [...labels.children].entries()) button.setAttribute('aria-current', String(i === current))
     if (!labels.hidden) labels.children[current].scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    stage.setAttribute('aria-label', card.title)
+    const displayed = displayCard(card)
+    stage.setAttribute('aria-label', displayed.title)
     stage.replaceChildren()
     status.textContent = ''
     file = null
     const dare = $('#dareButton')
-    challenge.offer(dare, card, () => file)
+    challenge.offer(dare, displayed, () => file)
     more.hidden = !manual && choices.hidden && dare.hidden
     send.disabled = save.disabled = true
-    printCard(card, roll.frames[frame], original)
+    printCard(displayed, roll.frames[frame], original)
       .then((canvas) => {
         if (turn !== token || !box.open) return
         stage.append(canvas)
@@ -334,7 +335,7 @@ function browse(box, rolls, requested, retake, remember) {
   send.onclick = async () => {
     if (!file) return
     try {
-      await navigator.share({ files: [file], title: 'Fuks!' })
+      await navigator.share({ files: [file], title: 'Fuchs!' })
     } catch (error) {
       if (error.name !== 'AbortError') status.textContent = 'Nie udało się udostępnić. Pobierz obraz i wyślij go znajomym.'
     }

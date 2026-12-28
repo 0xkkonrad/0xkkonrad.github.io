@@ -1,5 +1,6 @@
 import { edition } from './edition.js'
 import { houseFinish, houseDetails } from './architecture.js'
+import { elevations } from './house-exterior.js'
 import * as T from './vendor/three.module.min.js'
 import { PI, sides, group, put, box, cyl, rod, panel, ball, bake, gold } from './models.js'
 import { colours } from './regalia.mjs'
@@ -33,15 +34,7 @@ function windowBay(wall, light, x, y, z, arch, glow, ledge) {
 
 // A projecting centre bay, rusticated plinth and four dormers based on
 // Welecja's prewar photograph. The garden elevation is an interpretation.
-export function house(scene, matte, winter, design = edition.classic ? null : edition.design) {
-  const preview = arguments.length > 3
-  const style = design?.house ?? 0
-  const finish = design && houseFinish(design)
-  const plaster = finish?.plaster ?? stone
-  const ledge = finish?.trim ?? limestone
-  const roofColor = finish?.roof ?? slate
-  const wall = group(scene),
-    light = group(scene)
+function originalWalls(wall, light, winter, plaster, ledge) {
   box(wall, plaster, 0, 4.4, -3.72, 13.2, 7.7, 7.44)
   box(wall, 0xa59582, 0, 0.41, -3.74, 13.32, 1.75, 7.61)
   // Return both cornices around the sides. The uphill elevation has
@@ -78,14 +71,36 @@ export function house(scene, matte, winter, design = edition.classic ? null : ed
     box(wall, ledge, 0, y, -0.08, 13.6, 0.15, 0.55)
     box(wall, ledge, 0, y, 0.37, 5.44, 0.15, 0.43)
   }
+}
+
+export function house(scene, matte, winter, design = edition.classic ? null : edition.design) {
+  const preview = arguments.length > 3
+  const style = design?.house ?? 0
+  const finish = design && houseFinish(design)
+  const plaster = finish?.plaster ?? stone
+  const ledge = finish?.trim ?? limestone
+  const roofColor = finish?.roof ?? slate
+  const wall = group(scene), light = group(scene)
+  const build = elevations[style]
+  if (build) build(wall, light, winter, finish, windowBay)
+  else originalWalls(wall, light, winter, plaster, ledge)
+
+  // Keep the doorway, stair rails and all eight treads aligned with the walk.
+  const modern = style === 7 || style === 8
+  const frame = modern ? roofColor : oak
   for (const k of sides) {
-    windowBay(wall, light, k * 4.54, 2.95, 0.047, false, 0xffbc61, ledge)
-    windowBay(wall, light, k * 4.54, 6.17, 0.047, false, k > 0 ? 0xf9aa63 : 0x59657d, ledge)
-    windowBay(wall, light, k * 1.2, 5.78, 0.42, true, 0xffdb8d, ledge)
-    box(wall, oak, k * 0.666, 2.9, 0.52, 1.32, 3.08, 0.22)
+    if (!build) {
+      windowBay(wall, light, k * 4.54, 2.95, 0.047, false, 0xffbc61, ledge)
+      windowBay(wall, light, k * 4.54, 6.17, 0.047, false, k > 0 ? 0xf9aa63 : 0x59657d, ledge)
+      windowBay(wall, light, k * 1.2, 5.78, 0.42, true, 0xffdb8d, ledge)
+    }
+    box(wall, frame, k * 0.666, 2.9, 0.52, 1.32, 3.08, 0.22)
     box(light, 0xffd277, k * 0.665, 3.14, 0.639, 1.08, 2.3, 0.036)
-    for (const y of [2.78, 3.55]) box(wall, oak, k * 0.665, y, 0.688, 1.11, 0.065, 0.065)
-    box(wall, oak, k * 0.665, 3.12, 0.683, 0.054, 2.31, 0.06)
+    if (modern) box(wall, frame, k * .665, 3.83, .688, 1.11, .065, .065)
+    else {
+      for (const y of [2.78, 3.55]) box(wall, oak, k * 0.665, y, 0.688, 1.11, 0.065, 0.065)
+      box(wall, oak, k * 0.665, 3.12, 0.683, 0.054, 2.31, 0.06)
+    }
     box(wall, gold, k * 0.159, 2.59, 0.732, 0.061, 0.37, 0.08)
     box(wall, ledge, k * 1.57, 2.95, 0.52, 0.31, 3.15, 0.4)
     for (const z of [0.87, 2.24]) {
@@ -95,7 +110,7 @@ export function house(scene, matte, winter, design = edition.classic ? null : ed
     }
     rod(wall, oak, [k * 1.49, 2.16, 0.87], [k * 1.49, 1, 2.24], 0.085)
     for (let i = 0; i < 6; i++) cyl(wall, oak, k * 1.49, 0.71 + i * 0.17, 2.05 - i * 0.184, 0.041, 0.064, 0.88)
-    if (style === 2 && k > 0) continue
+    if (build || (style === 2 && k > 0)) continue
     // Keep the chimney cap clear of the Baltic wing's higher ridge.
     const stack = style === 4 && k > 0 ? 5.28 : k * 4.12
     box(wall, 0xb9a797, stack, 9.91, -3.64, 0.84, 2.47, 1.36)
@@ -106,7 +121,39 @@ export function house(scene, matte, winter, design = edition.classic ? null : ed
     box(wall, 0x825232, 0, i * 0.195 - 0.13, 2.18 - i * 0.194, 2.96, 0.205, 0.255)
     box(wall, 0xc98e5d, 0, i * 0.195 - 0.038, 2.18 - i * 0.194, 3.07, 0.052, 0.289)
   }
-  box(wall, ledge, 0, 4.51, 0.58, 3.71, 0.21, 0.65)
+  if (!modern) box(wall, ledge, 0, 4.51, 0.58, 3.71, 0.21, 0.65)
+  if (!build) originalRoof(wall, light, winter, style, plaster, roofColor, finish)
+  if (!design) {
+    // The number tile beside the doors.
+    const tile = document.createElement('canvas')
+    tile.width = tile.height = 128
+    const ctx = tile.getContext('2d')
+    ctx.fillStyle = '#134268'
+    ctx.fillRect(0, 0, 128, 128)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#fff9e3'
+    ctx.font = 'bold 88px Georgia'
+    ctx.fillText('4', 64, 81)
+    ctx.font = 'bold 19px sans-serif'
+    ctx.fillText('Fuchs!', 64, 110)
+    const map = new T.CanvasTexture(tile)
+    map.colorSpace = T.SRGBColorSpace
+    put(wall, new T.Mesh(new T.PlaneGeometry(0.625, 0.625), new T.MeshBasicMaterial({ map })), 2.12, 3.04, 0.406)
+  } else houseDetails(wall, light, design, winter, finish)
+  // The garden updates its cell index on each camera change. A rotating
+  // studio object has no such selector and always draws the full mesh.
+  const glass = new T.MeshBasicMaterial({ vertexColors: true })
+  if (preview) {
+    bake(wall).material = matte
+    bake(light).material = glass
+  } else {
+    scenery(wall, matte)
+    scenery(light, glass)
+  }
+  return design?.flag === 3 ? () => {} : flag(scene, matte, design)
+}
+
+function originalRoof(wall, light, winter, style, plaster, roofColor, finish) {
   const roof = style && style !== 3 ? [
     [8.24, 6.97, 0.76],
     [9.44, 5.96, -1.65],
@@ -146,38 +193,15 @@ export function house(scene, matte, winter, design = edition.classic ? null : ed
     box(light, x < 0 ? 0xffb354 : 0x56637b, x, 9.27, 0.692, 0.97, 1.04, 0.03)
     box(wall, oak, x, 9.27, 0.715, 0.054, 1.14, 0.06)
   }
-  if (!design) {
-    // The number tile beside the doors.
-    const tile = document.createElement('canvas')
-    tile.width = tile.height = 128
-    const ctx = tile.getContext('2d')
-    ctx.fillStyle = '#134268'
-    ctx.fillRect(0, 0, 128, 128)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#fff9e3'
-    ctx.font = 'bold 88px Georgia'
-    ctx.fillText('4', 64, 81)
-    ctx.font = 'bold 19px sans-serif'
-    ctx.fillText('Fuks!', 64, 110)
-    const map = new T.CanvasTexture(tile)
-    map.colorSpace = T.SRGBColorSpace
-    put(wall, new T.Mesh(new T.PlaneGeometry(0.625, 0.625), new T.MeshBasicMaterial({ map })), 2.12, 3.04, 0.406)
-  } else houseDetails(wall, light, design, winter, finish)
-  // The garden updates its cell index on each camera change. A rotating
-  // studio object has no such selector and always draws the full mesh.
-  const glass = new T.MeshBasicMaterial({ vertexColors: true })
-  if (preview) {
-    bake(wall).material = matte
-    bake(light).material = glass
-  } else {
-    scenery(wall, matte)
-    scenery(light, glass)
-  }
-  return design?.flag === 3 ? () => {} : flag(scene, matte, design)
 }
 
 function flag(scene, matte, design) {
   const pole = group(scene)
+  if (design?.house >= 6) {
+    // The new upper storeys have no projecting bay behind the flag socket.
+    box(pole, iron, -2.45, 6.3, .259, .139, .146, .555)
+    ball(pole, gold, -2.45, 6.3, .512, .105)
+  }
   rod(pole, iron, [-2.45, 6.3, 0.5], [-2.45, 8.71, 2.23], 0.071)
   ball(pole, gold, -2.45, 8.79, 2.27, 0.116)
   bake(pole).material = matte

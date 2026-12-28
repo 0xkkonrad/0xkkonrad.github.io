@@ -1,7 +1,6 @@
-import { houseCodeFormat, houses, rules, defaultCast, valid, decode, encode } from './config.js'
+import { houseCodeFormat, houses, builtIn, welecjaCode, normalizeCode, defaultCast, valid, decode, encode } from './config.js'
 
-// Resolve once before creating any meshes, song decks, or a Night. Every edition
-// runs the same modules. A Fuks link must ignore all previously selected mods.
+// Resolve the house before creating meshes, song decks or a Night.
 export const api = '' // Set to the project's Worker origin when checkout is live.
 export async function post(path, data) {
   if (!api) throw Error('Support service unavailable')
@@ -24,43 +23,42 @@ export function read(key) {
   }
 }
 export const languages = { de: 'Deutsch', pl: 'Polski', en: 'English', lv: 'Latviešu', et: 'Eesti' }
-export const standard = { version: 1, title: '', rules: rules[0], cast: defaultCast }
-export const builtIn = (key) => /^F[1-4]$/.test(key) && houses[Number(key[1]) - 1]
+export const standard = { version: 1, cast: defaultCast }
+
 export const custom = houseCodeFormat
 export function resolve(search, fallback, saved = {}) {
   const q = new URLSearchParams(search)
-  const requested = q.get('house') || q.get('preset')
+  const requested = q.get('house') || q.get('preset') || q.get('code')
   const lang = [q.get('lang'), saved.lang, fallback, 'de'].find((s) => Object.hasOwn(languages, s))
-  let code = requested || (q.has('lang') ? null : saved.house) || (lang === 'pl' ? 'FUKS' : 'F1')
+  let code = normalizeCode(requested || (q.has('lang') ? null : saved.house)) || 'F1'
   let invalid = false
-  if (code.toUpperCase() === 'FUKS') code = 'FUKS'
-  if (code !== 'FUKS' && !builtIn(code) && !custom(code)) {
-    invalid = true
+  if (code !== welecjaCode && !builtIn(code) && !custom(code)) {
+    invalid = Boolean(requested)
     code = 'F1'
   }
-  const classic = code === 'FUKS'
-  const mod = !classic && (q.has('mod') ? q.get('mod') : requested || q.has('lang') ? null : saved.pack)
+  const classic = code === welecjaCode
+  const players = q.get('players') ?? q.get('mod') ?? (requested || q.has('lang') ? null : saved.pack)
   let pack = standard
-  if (mod) {
-    try { pack = decode(mod) } catch { invalid = true }
+  if (!classic && players) {
+    try { pack = decode(players) } catch { invalid = true }
   }
   return {
     code, classic, lang: classic ? 'pl' : lang, design: builtIn(code) || houses[0],
     pack, cast: JSON.stringify(pack.cast) === JSON.stringify(defaultCast) ? null : pack.cast,
-    rules: JSON.stringify(pack.rules) === JSON.stringify(rules[0]) ? null : pack.rules,
+    rules: null,
     invalid,
   }
 }
 export function link({ code, lang, pack }, params = {}) {
   const qs = new URLSearchParams({ lang, house: code })
-  if (code !== 'FUKS' && JSON.stringify(pack) !== JSON.stringify(standard)) qs.set('mod', encode(pack))
+  if (code !== welecjaCode && JSON.stringify(pack) !== JSON.stringify(standard)) qs.set('players', encode(pack))
   for (const [k,v] of Object.entries(params)) qs.set(k, v)
   return location.origin + location.pathname + '?' + qs
 }
 const browser = typeof document !== 'undefined'
 export const edition = browser
   ? resolve(location.search, navigator.language.slice(0, 2), { lang: read('lang'), house: read('house'), pack: read('pack') })
-  : resolve('?house=FUKS')
+  : resolve('?house=' + welecjaCode)
 if (custom(edition.code)) {
   try {
     const { config } = await post('load', { code: edition.code })

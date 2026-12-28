@@ -136,7 +136,7 @@ Trafisz dwa razy?|Can you hit it twice?|Triffst du zweimal?|Trāpīsi divreiz?|K
 Co do milimetra.|To the millimeter.|Millimetergenau.|Līdz milimetram.|Millimeetri täpsusega.
 Trafisz w gwiazdkę?|Can you hit the star?|Triffst du den Stern?|Trāpīsi zvaigznītē?|Kas tabad tähte?
 Już północ!|Midnight already!|Schon Mitternacht!|Jau pusnakts!|Juba kesköö!
-Ostatni dzwonek w Domu Weleckim.|Last call at the chapter house.|Letzte Runde im Verbindungshaus.|Pēdējais zvans konventa dzīvoklī.|Viimane kell konvendis.
+Ostatni dzwonek na kwaterze.|Last call at the chapter house.|Letzte Runde im Verbindungshaus.|Pēdējais zvans konventa dzīvoklī.|Viimane kell konvendis.
 Ile kufli zdążysz podać?|How many mugs can you serve in time?|Wie viele Krüge schaffst du noch?|Cik kausu paspēsi pasniegt?|Mitu kannu jõuad serveerida?
 Trzy kufle na czas.|Three mugs on time.|Drei Krüge rechtzeitig.|Trīs kausi laikā.|Kolm kannu õigel ajal.
 Zdążysz przy dwóch stołach?|Can you serve two tables in time?|Schaffst du zwei Tische?|Paspēsi apkalpot divus galdus?|Kas jõuad kahe lauani?

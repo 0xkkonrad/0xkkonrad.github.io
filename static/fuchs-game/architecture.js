@@ -1,7 +1,7 @@
-import { PI, sides, box, cyl, rod, panel, ball, gold } from './models.js'
+import { PI, sides, group, box, cyl, rod, panel, ball, gold } from './models.js'
 import { houseShield } from './shield.js'
 
-// All four elevations retain the original building envelope, eight-step
+// All eight elevations retain the original building envelope, eight-step
 // stair, photographer's window, sight lines and garland attachment points.
 // The different roof structures are above the walking camera.
 export const finishes = {
@@ -9,6 +9,10 @@ export const finishes = {
   2: { plaster: 0xc2a188, roof: 0x414457, seam: 0x282938 },
   3: { plaster: 0xffe6bc, roof: 0x496777, seam: 0x2d4556 },
   4: { plaster: 0xb65f42, roof: 0x6f3741, seam: 0x4e2c34 },
+  5: { plaster: 0xe8cfaa, roof: 0x546170, seam: 0x394856, trim: 0xfff2d6 },
+  6: { plaster: 0xf4dfbb, roof: 0x61372c, seam: 0x41231d, trim: 0x98532e },
+  7: { plaster: 0xf9f8ee, roof: 0x3c5262, seam: 0x273b47, trim: 0x255978 },
+  8: { plaster: 0xc38a55, roof: 0x344853, seam: 0x21333d, trim: 0x774731 },
 }
 
 const timber = 0x502e29, snow = 0xf2f7ff
@@ -20,11 +24,11 @@ export function exteriorColors(design) {
   return {
     plaster: hex(design.plaster, defaults.plaster),
     roof: hex(design.roof, defaults.roof),
-    trim: hex(design.trim, 0xffe9bd),
+    trim: hex(design.trim, defaults.trim ?? 0xffe9bd),
   }
 }
 
-// One palette for the entrance, all four elevations, the roof and the
+// One palette for the entrance, all elevations, the roof and the
 // architectural details. Roof courses follow the chosen tile colour.
 export function houseFinish(design) {
   const { plaster, roof, trim } = exteriorColors(design)
@@ -207,7 +211,7 @@ function baltic(wall, light, winter, finish) {
 
 // A broad, fluted hanging with separate folds in each stripe, a pointed
 // hem, metallic piping and a tassel. Keep the cloth clear of the masonry.
-function hanging(wall, x, colors) {
+function hanging(wall, x, colors, anchor = .02) {
   const width = 1.02, count = 18
   const point = (i, bottom) => {
     const u = i / count - .5
@@ -217,7 +221,7 @@ function hanging(wall, x, colors) {
   rod(wall, timber, [x - .63, 7.67, .5], [x + .63, 7.67, .5], .049)
   for (const s of sides) {
     ball(wall, gold, x + s * .635, 7.67, .5, .079)
-    rod(wall, timber, [x + s * .41, 7.67, .02], [x + s * .41, 7.67, .5], .04)
+    rod(wall, timber, [x + s * .41, 7.67, anchor], [x + s * .41, 7.67, .5], .04)
     const i = s > 0 ? count : 0
     rod(wall, gold, point(i, false), point(i, true), .021)
   }
@@ -236,23 +240,26 @@ function hanging(wall, x, colors) {
 export function houseDetails(wall, light, design, winter, finish) {
   const style = design.house
   const decorate = [halfTimber, gothic, mansard, baltic][style - 1]
-  decorate(wall, light, winter, finish)
-  // Place the house colours on the door jamb, where the original house
-  // has its address plaque. All decorations bake with the original scenery.
-  houseShield(wall, 2.09, 3.04, 0.43, 0.62, design)
+  decorate?.(wall, light, winter, finish)
+  // The portico's inner column stands in front of the usual plaque.
+  if (style === 5) houseShield(wall, 2.43, 3.04, .565, .62, design)
+  else houseShield(wall, 2.09, 3.04, .43, .62, design)
   if (design.banners === 3) return
+  // Hang outside the chalet's balustrade and the projecting modern glazing.
+  const rail = style >= 6 ? group(wall, 0, style === 6 ? .08 : 0, style === 6 ? .48 : .22) : wall
   for (const s of sides) {
     if (style === 4 && s < 0) continue // Leave the narrow hall windows clear.
-    const x = s * 3.03
+    const x = s * (style === 5 ? 3.26 : 3.03)
     if (design.banners === 2) {
-      hanging(wall, x, design.colors)
+      hanging(rail, x, design.colors, rail === wall ? .02 : -.5)
       continue
     }
-    box(wall, timber, x, 7.21, 0.24, 0.78, 0.08, 0.11)
+    if (style >= 5) rod(rail, timber, [x, 7.21, -.5], [x, 7.21, .24], .042)
+    box(rail, timber, x, 7.21, 0.24, 0.78, 0.08, 0.11)
     for (let i = 0; i < 3; i++) {
       const u = x + (i - 1) * 0.187
-      box(wall, design.colors[i], u, 6.34, 0.238, 0.187, 1.69, 0.058)
-      panel(wall, design.colors[i], [u - 0.094, 5.5, 0.25], [u, 5.29, 0.25], [u + 0.094, 5.5, 0.25])
+      box(rail, design.colors[i], u, 6.34, 0.238, 0.187, 1.69, 0.058)
+      panel(rail, design.colors[i], [u - 0.094, 5.5, 0.25], [u, 5.29, 0.25], [u + 0.094, 5.5, 0.25])
     }
   }
 }

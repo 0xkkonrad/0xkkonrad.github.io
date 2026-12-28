@@ -1,4 +1,5 @@
 import { rating } from './rating.mjs'
+import { edition } from './edition.js'
 
 const star = '<path d="m12 2 3 6.6 7.3.8-5.4 5 1.4 7.2-6.3-3.7-6.3 3.7 1.4-7.2-5.4-5 7.3-.8Z"/>'
 export function starsMarkup(count) {
@@ -7,7 +8,7 @@ export function starsMarkup(count) {
   return '<span class="stars" role="img" aria-label="Gwiazdki ' + count + ' z 3">' + icons.join('') + '</span>'
 }
 
-const numerals = new Intl.NumberFormat('pl-PL', { useGrouping: 'always' })
+const numerals = new Intl.NumberFormat(edition.lang, { useGrouping: 'always' })
 export function scoreGoal(n) {
   const { stars, target } = rating(n)
   const next = target === null ? 'Fuchsmajor' : numerals.format(target)

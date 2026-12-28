@@ -49,10 +49,11 @@ export function asFile(canvas, card, original) {
         reject(new Error('PNG encoding failed'))
         return
       }
+      const key = original ? card.key.replace(/^photo-/, '') : card.key
       const filename =
-        (edition.classic ? 'fuks-' : 'fuchs-') +
+        'fuchs-' +
         (original ? edition.lang === 'pl' ? 'zdjecie-' : 'photo-' : '') +
-        card.key
+        key
           .toLowerCase()
           .replace(/[^\p{L}0-9]+/gu, '-')
           .replace(/-$/, '') +

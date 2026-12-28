@@ -1,18 +1,19 @@
-import { edition, read, api, post, languages, builtIn, custom, standard, link } from './edition.js'
-import { houses, valid, encode, decode, packValid, cleanProfile } from './config.js'
+import { edition, read, api, post, languages, custom, standard, link } from './edition.js'
+import { houses, welecjaCode, valid, encode, decode, packValid, cleanProfile } from './config.js'
 import { culture } from './culture.js'
 import { local } from './words.js'
 import { lobby, onlineCast } from './players.js'
 import { editPlayers } from './builder.js'
 import { editHouse, sameHouse, presetCode } from './house-builder.js'
 import { societyTerms } from './societies.js'
-import { market } from './market.js'
+import { shieldSVG } from './shield.js'
 import { songURL } from './sound.js'
 
 // Keep room invitations and creation behind the same switch. Local play uses neither.
 const onlineEnabled = false
 const { lang } = edition
 const c = culture[lang], t = local(lang)
+const songbook = edition.classic ? 'Śpiewnik welecki' : c.songbook
 const tr = (line) => line.split('|')[['en','de','pl','lv','et'].indexOf(lang)]
 const $ = (s) => document.querySelector(s)
 const panel = $('#panel'), dialog = $('#extensions')
@@ -98,31 +99,31 @@ function share(params, active = {code,lang,pack}) {
   area.select()
   wrap.scrollIntoView({ block: 'nearest' })
 }
-function change(next, language = lang, mod = pack, params) {
-  if (next === 'FUKS') {
+function change(next, language = lang, players = pack, params) {
+  if (next === welecjaCode) {
     language = 'pl'
-    mod = standard
+    players = standard
   }
-  if (!write('lang', language) || !write('house', next) || (next !== 'FUKS' && !write('pack', encode(mod)))) {
+  if (!write('lang', language) || !write('house', next) || (next !== welecjaCode && !write('pack', encode(players)))) {
     // The URL remains usable if local storage is unavailable.
-    share(params, {code:next, lang:language, pack:mod})
+    share(params, {code:next, lang:language, pack:players})
     return
   }
-  location.assign(link({ code: next, lang: language, pack: mod }, params))
+  location.assign(link({ code: next, lang: language, pack: players }, params))
 }
 
-function studio(tab='characters',seat=0,fromLobby=false) {
-  draft = { pack: structuredClone(pack), design: structuredClone(design), seat, fromLobby }
+function studio(tab='characters',seat=0,fromLobby=false,houseSection) {
+  draft = { pack: structuredClone(pack), design: structuredClone(design), seat, fromLobby, houseSection }
   return openTab(tab)
 }
 const editor = () => studio('design')
-const store = () => studio('mods')
+const houseCodes = () => studio('design',0,false,'presets')
 function tabBar(tab) {
   dialog.dataset.page='studio'
   dialog.dataset.tab=tab
   const bar=document.createElement('div')
   bar.id='editorTabs'
-  for (const [id,label] of [['characters',t.characters],['design',t.building],['mods',t.mods]]) {
+  for (const [id,label] of [['characters',t.characters],['design',t.building]]) {
     const b=button(bar,label,()=>openTab(id))
     b.id=id
     b.setAttribute('aria-pressed',String(tab===id))
@@ -130,6 +131,7 @@ function tabBar(tab) {
   $('#extensionTitle').after(bar)
 }
 function activeCode(d) {
+  if(edition.classic && d.house===0)return welecjaCode
   return custom(code)&&sameHouse(d,edition.baseDesign) ? code : presetCode(d)
 }
 function draftEdition() {
@@ -165,21 +167,16 @@ async function openTab(tab) {
     cleanup=builder.dispose
     return builder
   }
-  if(tab==='characters') {
-    root.className='builderPane characterPane'
-    root.oninput=()=>$('#shared')?.remove()
-    cleanup=editPlayers({root,t,tr,draft,lang})
-  } else {
-    root.className='modPane'
-    cleanup=market({panel:root,t,c,design:draft.design,pack:draft.pack,apply:p=>{draft.pack=p; draft.undo=[]; draft.redo=[]},share:params=>share(params,draftEdition())})
-  }
-  if(tab==='characters') {
-    row.append(root.querySelector('.history'),root.querySelector('.shuffle'))
-    button(row,t[38],()=>{
-      if ($('#shared')) $('#shared').remove()
-      else share({},draftEdition())
-    }).id='sharePlayers'
-  }
+  // The fixed house has its own cast. Outfit changes start a separate house.
+  if(draft.design.house===0)draft.design=structuredClone(houses[0])
+  root.className='builderPane characterPane'
+  root.oninput=()=>$('#shared')?.remove()
+  cleanup=editPlayers({root,t,tr,draft,lang})
+  row.append(root.querySelector('.history'),root.querySelector('.shuffle'))
+  button(row,t[38],()=>{
+    if ($('#shared')) $('#shared').remove()
+    else share({},draftEdition())
+  }).id='sharePlayers'
   button(row,draft.fromLobby?t.usePair:t.apply,applyEditor,'primary').id='applyEditor'
 }
 function stopSong() {
@@ -188,7 +185,7 @@ function stopSong() {
 }
 function book() {
   const terms = societyTerms(lang, pack.society)
-  show(c.songbook, '<small>' + [terms.novice, terms.senior, c.sash].join(' · ') + '</small>')
+  show(songbook, '<small>' + [terms.novice, terms.senior, c.sash].join(' · ') + '</small>')
   for (const song of c.songs) {
     const el = document.createElement('details')
     el.name = 'song'
@@ -206,7 +203,7 @@ function book() {
 function settings() {
   show(t.language, '<div class="langs"></div><div class="editionGrid"></div>')
   for (const [id, label] of Object.entries(languages)) {
-    // Selecting a language keeps the current team. The original preset has its own button.
+    // Switching out of the Polish house restores the last edited pair.
     button($('.langs'), label, () => {
       if (id === lang) return dialog.close()
       if (!edition.classic) return change(code, id, pack, edition.preview ? {preview:1} : {})
@@ -222,11 +219,11 @@ function settings() {
   function item(id, icon, caption, fn) {
     const el = button(grid, caption, fn)
     el.id = id
-    el.insertAdjacentHTML('afterbegin','<img alt="" src="./assets/' + icon + '">')
+    el.insertAdjacentHTML('afterbegin',icon ? '<img alt="" src="./assets/' + icon + '">' : shieldSVG(design))
   }
-  item('original','dekiel.svg','Fuks!',() => change('FUKS'))
   item('studioLink','icons/shelf.webp',t.editor, () => studio())
-  item('songs','icons/guidebook.webp',c.songbook, book)
+  item('houseLink',edition.classic?'dekiel.svg':null,edition.classic?t[15]+' · '+code:t[15],houseCodes)
+  item('songs','icons/guidebook.webp',songbook,book)
   item('about','icons/album.webp',tr('About the game|Über das Spiel|O grze|Par spēli|Mängust'), about)
   if (session && api)
     button(panel, t[31], async () => location.assign((await post('portal', { proof, session })).url))
@@ -241,13 +238,12 @@ function about() {
     el.innerHTML = '<img src="houses/' + (i+1) + '.svg" alt="">' + t['house'+(i+1)]
   })
   button(panel, t.design, () => editor())
-  button(panel, c.songbook + ' · 14', book)
-  button(panel, 'Fuks!', () => change('FUKS'))
-  button(panel, t[7], store)
+  button(panel, t[15], houseCodes)
+  button(panel, songbook + ' · ' + c.songs.length, book)
 }
 async function load(key) {
-  if (key.toUpperCase() === 'FUKS') return change('FUKS',lang,standard,draft.fromLobby?{duo:1}:{})
-  if (!builtIn(key) && (!custom(key) || !valid((await post('load', {code: key})).config))) throw Error()
+  if (key === welecjaCode) return change(welecjaCode,lang,standard,draft.fromLobby?{duo:1}:{})
+  if (!custom(key) || !valid((await post('load', {code: key})).config)) throw Error()
   change(key, lang, draftEdition().pack, draft.fromLobby?{duo:1}:{})
 }
 function leavePreview() {
@@ -374,20 +370,18 @@ async function init() {
   } else if (q.has('duo')) {
     history.replaceState(null,'',link(edition,edition.preview?{preview:1}:{}))
     together()
-  } else if (q.has('editor')) studio(['characters','design','mods'].includes(q.get('editor'))?q.get('editor'):'characters')
+  } else if (q.get('editor') === 'presets') houseCodes()
+  else if (q.has('editor')) studio(q.get('editor')==='design'?'design':'characters')
   else if (q.has('about')) about()
   else if (q.has('design')) await editor()
 }
 export function extensions(handlers) {
   events = handlers
   document.documentElement.lang = lang
-  if (!edition.classic) $('#volume h2').textContent = lang==='pl' ? 'Śpiewnik' : c.songbook
-  document.title = edition.classic ? 'Fuks!' : 'Fuchs!'
-  $('#volume .binding small').textContent = document.title
-  if (!edition.classic) {
-    $('h1').firstChild.nodeValue = 'Fuchs'
-    document.body.classList.add('international')
-  }
+  $('#volume h2').textContent = songbook
+  const seal = $('#home .signature i')
+  if (edition.classic) seal.className='monogram'
+  else seal.innerHTML = shieldSVG(design)
   const bar = $('#extraBar')
   bar.hidden = false
   $('#edition span').textContent = lang.toUpperCase()
@@ -399,13 +393,12 @@ export function extensions(handlers) {
   const modes = onlineEnabled ? t[3]+' · '+t[4] : t[3]
   $('#duo small').textContent = modes
   $('#studio b').textContent = t.editor
-  $('#studio small').textContent = [t.characters,t.building,t.mods].join(' · ')
+  $('#studio small').textContent = [t.characters,t.building].join(' · ')
   $('#studio').onclick = ()=>studio(edition.preview?'design':'characters')
   if(edition.preview)button(bar,t.preview,editor,'previewLink').id='previewLink'
   $('#duo').onclick = together
   $('#duo').title = t.pairs
   $('#duo').setAttribute('aria-label', t.duo+' · '+modes)
-  if (edition.rules) $('.sessionLength').textContent = Math.floor(pack.rules.seconds/60) + ':' + String(pack.rules.seconds%60).padStart(2,'0')
   dialog.onkeydown = dialog.onkeyup = e => e.stopPropagation()
   dialog.onclose = () => {
     if (dialog.open) return

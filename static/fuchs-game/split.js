@@ -9,7 +9,7 @@ export function split() {
   document.body.replaceChildren()
   document.body.className = 'localPair'
   document.documentElement.lang = edition.lang
-  document.title = (edition.classic ? 'Fuks!' : 'Fuchs!') + ' · ' + t.duo
+  document.title = 'Fuchs! · ' + t.duo
   const seats = []
   const owners = new Map()
   let started = false, closed = false

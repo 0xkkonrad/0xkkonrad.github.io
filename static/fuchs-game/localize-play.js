@@ -1,6 +1,5 @@
 export const play = `
 Fuks|Rookie|Fuchs|Fuksis|Rebane
-Fuks!|Rookie!|Fuchs!|Fuksi!|Rebane!
 Olderman|Mentor|Fuchsmajor|Oldermanis|Vanamees
 Pianista|Pianist|Pianist|Pianists|Pianist
 Filister|Alumnus|Alter Herr|Filistrs|Vilistlane
@@ -13,7 +12,7 @@ Ostatnie zamówienia|Last orders|Letzte Bestellungen|Pēdējie pasūtījumi|Viim
 Pierwszy kufel|First mug|Erster Krug|Pirmais kauss|Esimene kann
 Północ|Midnight|Mitternacht|Pusnakts|Kesköö
 Wzorowy fuks|Model rookie|Musterfuchs|Priekšzīmīgs fuksis|Eeskujulik rebane
-Duma Welecji|Pride of the house|Stolz des Bundes|Konventa lepnums|Konvendi uhkus
+Duma korporacji|Pride of the house|Stolz des Bundes|Konventa lepnums|Konvendi uhkus
 Piąty kufel|Fifth mug|Fünfter Krug|Piektais kauss|Viies kann
 Hańba!|Disgrace!|Schande!|Kauns!|Häbi!
 Fuchsmajor|Mentor|Fuchsmajor|Oldermanis|Vanamees

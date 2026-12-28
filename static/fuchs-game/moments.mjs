@@ -36,7 +36,7 @@ const medals = {
   'Jak zwykle': ['Jak zwykle', '„To samo, fuksie!” Pamiętałem.', 'Ile twarzy zapamiętasz?'],
   'Podwójnie w punkt': ['Podwójnie w punkt', 'W sam środek przy kranie i przy stole.', 'Trafisz dwa razy?'],
   'Piana na życzenie': ['Piana na życzenie', 'Co do milimetra.', 'Trafisz w gwiazdkę?'],
-  'Do rana': ['Już północ!', 'Ostatni dzwonek w Domu Weleckim.', 'Ile kufli zdążysz podać?'],
+  'Do rana': ['Już północ!', edition.classic ? 'Ostatni dzwonek w Domu Weleckim.' : 'Ostatni dzwonek na kwaterze.', 'Ile kufli zdążysz podać?'],
   'Cały stół!': ['Cały stół!', 'Trzy kufle na czas.', 'Zdążysz przy dwóch stołach?'],
   'Suum cuique': ['Suum cuique', 'Osiem podań bez pomyłki.', 'Dasz radę podać dziesięć z rzędu?'],
   'Zgrany duet': ['Zgrany duet', 'Drugi fuks zaniósł już pięć kufli.', 'Ile zaniesiecie we dwóch?'],
@@ -76,6 +76,17 @@ function expose(roll, image) {
   return roll.frames.push(image) - 1
 }
 
+const garden = edition.classic ? 'Ogród Welecji' : culture[edition.lang].house
+
+// Albums span houses and languages. Re-label saved garden photos on display
+// without changing the saved photo or the identity of the selected card.
+export function displayCard(card) {
+  if (edition.classic) return card
+  if (card.category === 'Zdjęcie' && card.title !== 'Z knajpy') return { ...card, title: garden }
+  if (card.key === 'medal-Do rana') return { ...card, line: medals['Do rana'][1] }
+  return card
+}
+
 export function takePhoto(roll, n, image, outside = false) {
   const photos = roll.cards.filter((c) => c.category === 'Zdjęcie')
   const number = Number(photos.at(-1)?.key.split('-')[1] || 0) + 1
@@ -90,7 +101,7 @@ export function takePhoto(roll, n, image, outside = false) {
   const shot = card(
     n,
     'photo-' + number,
-    outside ? [edition.classic ? 'Ogród Welecji' : culture[edition.lang].house, 'Zdjęcie nr ' + number, 'Spotkamy się pod lipą?']
+    outside ? [garden, 'Zdjęcie nr ' + number, 'Spotkamy się pod lipą?']
       : ['Z knajpy', 'Zdjęcie nr ' + number, 'Wpadniesz na następną knajpę?'],
     frame,
     'Zdjęcie',

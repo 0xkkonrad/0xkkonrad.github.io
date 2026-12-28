@@ -3,7 +3,20 @@ export const houses = [
   ['#263959', '#f9edd3', '#ac4238', '#4b586c'],
   ['#782443', '#eed594', '#23312b', '#61303b'],
   ['#246478', '#ddddde', '#131929', '#2e4a60'],
-].map(([a, b, c, wall], i) => ({ colors: [a, b, c], wall, house: i + 1, hat: i + 1, shield: 1 + (i % 3) }))
+  ['#792834', '#e7cc88', '#193655', '#384759'],
+  ['#164941', '#fdf1db', '#bc3330', '#6a4532'],
+  ['#1e4777', '#fff7df', '#f0b22f', '#365c69'],
+  ['#125862', '#ffe8c9', '#b95a31', '#32534b'],
+].map(([a, b, c, wall], i) => ({ colors: [a, b, c], wall, house: i + 1, hat: 1 + (i % 4), shield: 1 + (i % 3) }))
+export const houseIds = houses.map(d => d.house)
+export const welecjaCode = 'Welecja'
+export function normalizeCode(key) {
+  const value = typeof key === 'string' ? key.trim() : ''
+  if (value.toLowerCase() === welecjaCode.toLowerCase()) return welecjaCode
+  return /^f\d+$/i.test(value) ? value.toUpperCase() : value
+}
+const presets = new Map(houses.map(d => ['F' + d.house, d]))
+export const builtIn = key => presets.get(key)
 export const rgb = (s) => typeof s === 'string' && /^#[a-fA-F0-9]{6}$/.test(s)
 // The order of these optional fields is part of the H2 house code.
 export const housePaints = ['plaster','roof','trim','floor','wood','cloth','crown']
@@ -18,26 +31,20 @@ export function valid(d) {
     Array.isArray(d.colors) &&
     d.colors.length === 3 &&
     [...d.colors, d.wall].every(rgb) &&
-    [d.hat, d.house].every((i) => [1, 2, 3, 4].includes(i)) &&
+    [1, 2, 3, 4].includes(d.hat) && houseIds.includes(d.house) &&
     [1, 2, 3].includes(d.shield) &&
     housePaints.every(k=>d[k] === undefined || rgb(d[k])) &&
     Object.entries(houseOptions).every(([k,options])=>d[k] === undefined || options.includes(d[k]))
   )
 }
 
-export const rules = [
-  { seconds: 300, speed: 100, patience: 100, spills: true, music: true },
-  { seconds: 420, speed: 100, patience: 160, spills: false, music: true },
-  { seconds: 120, speed: 110, patience: 70, spills: true, music: false },
-  { seconds: 180, speed: 145, patience: 100, spills: true, music: true },
-]
 export const defaultCast = [
   { name: '', id: 9, jacket: '#26374c' },
   { name: '', id: 3, jacket: '#86383c' },
 ]
 export const beards = ['none','pencil','curl','handlebar','walrus','horseshoe','chops','goatee','beard','fork','shovel']
 export const frames = ['none','round','square','gold','monocle','pince','cat']
-// Shared by the character builder, link importer and mod files. All additions
+// Shared by the character builder and player links. All additions
 // to the v1 outfit are optional so earlier character links stay playable.
 export const styles = {
   model: ['man','woman'],
@@ -82,28 +89,13 @@ export function profile(p) {
     Object.keys(styles).every(k => p[k] === undefined || styles[k].includes(p[k]))
   )
 }
-export function validRules(r) {
-  const within = (n, l, h) => Number.isInteger(n) && n >= l && n <= h
-  return !!(
-    r &&
-    within(r.seconds, 60, 600) &&
-    within(r.speed, 70, 160) &&
-    within(r.patience, 60, 200) &&
-    typeof r.spills === 'boolean' &&
-    typeof r.music === 'boolean'
-  )
-}
 export function packValid(p) {
   return (
     p?.version === 1 &&
     (p.society === undefined || societies.includes(p.society)) &&
-    validRules(p.rules) &&
     Array.isArray(p.cast) &&
     p.cast.length === 2 &&
-    p.cast.every(profile) &&
-    typeof p.title === 'string' &&
-    p.title.length <= 32 &&
-    !/[<>\u0000-\u001f]/.test(p.title)
+    p.cast.every(profile)
   )
 }
 export function encode(pack) {
@@ -120,6 +112,6 @@ export function decode(s) {
     ),
   )
   if (!packValid(p)) throw Error()
-  p.cast = p.cast.map(cleanProfile)
-  return p
+  // Keep the characters from earlier saves. Their shift settings are retired.
+  return {version: 1, cast: p.cast.map(cleanProfile), ...(p.society ? {society:p.society} : {})}
 }

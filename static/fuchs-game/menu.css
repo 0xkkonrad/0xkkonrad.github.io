@@ -1,5 +1,4 @@
-/* A black dekiel above the title. The cyrkiel is a printer's mark on
-   the poster, separate from the fuks's plain cap. */
+/* The active house supplies the seal below the title. */
 #home {
   display: grid;
   place-items: center;
@@ -44,7 +43,7 @@
   transform: scaleX(-1);
 }
 h1 {
-  font-size: 27cqw;
+  font-size: 23cqw;
   line-height: 1;
   letter-spacing: 0.02em;
   margin-top: 3cqw;
@@ -59,6 +58,9 @@ h1 span {
 .signature i {
   width: 10cqw;
   aspect-ratio: 1;
+}
+.signature i svg {width:100%;height:100%;display:block;stroke:none}
+.signature i.monogram {
   background: var(--gold);
   mask: url('./assets/cyrkiel.svg') no-repeat center / contain;
 }

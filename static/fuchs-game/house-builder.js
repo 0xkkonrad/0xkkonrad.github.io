@@ -1,4 +1,5 @@
-import { houses, houseOptions, housePaints } from './config.js'
+import { houses, houseIds, houseOptions, housePaints, normalizeCode, builtIn, welecjaCode } from './config.js'
+import { colours } from './regalia.mjs'
 import { houseWords } from './house-words.js'
 import { mountHouse } from './house-stage.js'
 import { exteriorColors } from './architecture.js'
@@ -15,7 +16,7 @@ const sections={
   hat:['hat','crown','emblem','braid'],
   presets:[],
 }
-const options={...houseOptions,house:[1,2,3,4],hat:[1,2,3,4],shield:[1,2,3]}
+const options={...houseOptions,house:houseIds,hat:[1,2,3,4],shield:[1,2,3]}
 const paints={
   plaster:['#edc688','#ffe6bc','#a8563b','#d3c4a4','#99a69a','#c58073','#6593a4','#555767'],
   roof:['#934438','#5f302b','#414457','#496777','#28524a','#241f2b','#875068','#b37445'],
@@ -76,11 +77,16 @@ async function capThumbnail(img,i,d) {
 
 export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,load,save,saveLabel,leave,classic}) {
   const w=houseWords(t,tr)
+  // Only an already loaded Welecja code has this read-only model. It is
+  // absent from the editable presets and the signed design format.
+  if(classic && !draft.originalHouse && !draft.undo?.length) {
+    draft.design={...houses[0],house:0,colors:colours.welecja.map(n=>'#'+n.toString(16).padStart(6,'0'))}
+  }
   draft.originalHouse??=clone(draft.design)
   const initial=draft.originalHouse
   const undoList=draft.houseUndo??=[]
   const redoList=draft.houseRedo??=[]
-  let tab=draft.houseSection??'exterior'
+  let tab=draft.design.house===0?'presets':draft.houseSection??'exterior'
   let active=true
   const sidebar=el(root,'aside','parts')
   const stage=el(root,'div','stage')
@@ -132,9 +138,11 @@ export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,load,sa
     if(undoList.length>60)undoList.shift()
     redoList.length=0
     draft.design=d
+    if(d.house===0 && tab!=='presets')return select('presets')
     refresh()
   }
   function select(id) {
+    if(id!=='presets' && draft.design.house===0)commit(clone(houses[0]))
     tab=draft.houseSection=id
     title.textContent=w[tab]
     tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.part===tab)))
@@ -148,7 +156,8 @@ export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,load,sa
       b.style.setProperty('--swatch',color)
       b.style.color=contrast(color)
       b.textContent=color.toUpperCase()
-      b.title=w[stripeKeys[i]]+' · '+w.custom
+      b.disabled=d.house===0
+      b.title=b.disabled?welecjaCode:w[stripeKeys[i]]+' · '+w.custom
       b.setAttribute('aria-label',w[stripeKeys[i]]+' '+color)
     })
     rig.update(d,tab)
@@ -200,7 +209,7 @@ export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,load,sa
   function thumbnails(k,d) {
     const gallery=el(fields,'div','miniatures '+k+'Styles')
     const isPreset=k==='presets'
-    const list=isPreset?[1,2,3,4]:options[k]
+    const list=isPreset?houseIds:options[k]
     for(const i of list) {
       const label=isPreset?'F'+i:w.options[k][i-1]
       const b=button(gallery,'','',()=>isPreset?commit(clone(houses[i-1])):change(k,i))
@@ -223,28 +232,36 @@ export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,load,sa
     }
   }
   function presets(d) {
-    thumbnails('presets',d)
     const loadRow=el(fields,'div','loadHouse')
     const input=el(loadRow,'input','')
     input.id='code'
     input.placeholder=t[15]
     input.maxLength=102
     input.autocomplete='off'
+    input.autocapitalize='none'
+    input.spellcheck=false
+    if(d.house===0){
+      input.value=welecjaCode
+      input.onfocus=()=>input.select()
+    }
     input.setAttribute('aria-label',t[15])
     const submit=button(loadRow,'',t[16],async()=>{
-      const k=input.value.trim().replace(/^f[1-4]$|^fuks$/i,s=>s.toUpperCase())
-      if(/^F[1-4]$/.test(k)){
-        commit(clone(houses[Number(k[1])-1]))
+      const k=normalizeCode(input.value)
+      if(builtIn(k)){
+        commit(clone(builtIn(k)))
         select('exterior')
         return
       }
       submit.disabled=true
       try { await load(k) }
-      catch { note.textContent=w.badCode; input.setAttribute('aria-invalid','true'); input.focus() }
+      catch { error.textContent=w.badCode; input.setAttribute('aria-invalid','true'); input.focus() }
       finally { submit.disabled=false }
     })
+    const error=el(loadRow,'span','')
+    error.setAttribute('role','alert')
+    input.oninput=()=>{error.textContent='';input.removeAttribute('aria-invalid')}
     input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit.click()}}
-    button(fields,'originalHouse','Fuks!',()=>load('FUKS'))
+    thumbnails('presets',d)
   }
   function refresh() {
     const d=draft.design,v=values(d)
@@ -265,7 +282,7 @@ export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,load,sa
       }
     }
     if(tab==='crest')svgFile(fields,d,t)
-    note.textContent=({presets:w.presetNote,hat:w.capNote,exterior:classic?t.copyEdition:''})[tab]||''
+    note.textContent=({presets:d.house===0?t.copyEdition:w.presetNote,hat:w.capNote,exterior:classic?t.copyEdition:''})[tab]||''
     display(d)
     if(focused)fields.querySelector('[data-action="'+focused+'"]')?.focus({preventScroll:true})
   }
@@ -276,9 +293,9 @@ export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,load,sa
     const box=modal(root,w.export,t)
     box.classList.add('houseExport')
     const banner=el(box,'div','exportBanner')
-    banner.innerHTML=shieldSVG(d)
+    banner.innerHTML=d.house===0?'<img src="./assets/dekiel.svg" alt="">':shieldSVG(d)
     const links=el(banner,'div','exports')
-    svgFile(links,d,t)
+    if(d.house!==0)svgFile(links,d,t)
     if(rig.snapshot){
       const art=file(links,w.art+' · PNG','Fuchs-'+tab+'.png','#')
       art.onclick=()=>{art.href=rig.snapshot()}

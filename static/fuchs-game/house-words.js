@@ -1,4 +1,5 @@
 import { builderWords } from './builder-text.js'
+import { houseIds } from './config.js'
 
 const labels={
   exterior:'Exterior|Fassade|Elewacja|Fasāde|Fassaad',
@@ -42,7 +43,7 @@ export function houseWords(t,tr) {
   for(const [k,s] of Object.entries(labels))w[k]=tr(s)
   for(const [k,rows] of Object.entries(options))w.options[k]=rows.map(tr)
   w.house=t.facade
-  w.options.house=[1,2,3,4].map(i=>t['house'+i])
+  w.options.house=houseIds.map(i=>t['house'+i])
   w.wall=t[8]
   w.options.hat=w.options.cap.slice(1,5)
   w.options.braid[0]=w.auto
