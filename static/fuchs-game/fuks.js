@@ -2,6 +2,7 @@ import { brushTail } from './fox.js'
 import * as T from './vendor/three.module.min.js'
 import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, panel, gold, bottleOpener } from './models.js'
 import { dressArm } from './regalia.js'
+import { stocking, pump, skirt } from './player-shapes.js'
 import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
 import { slipImpact, slipSeconds } from './physics.mjs'
@@ -75,46 +76,78 @@ function segment(parent, colour, r1, r2, cuff = false, thickness = 1, fit, side)
 }
 // Intersect two equal-length bone arcs. The bend vector chooses the side
 // of the limb on which the elbow or knee sits.
-function limb(parent, suit, arm, fit, side) {
+function limb(parent, suit, arm, fit, side, skin) {
   const thickness = fit ? (arm ? fit.sleeve : fit.leg) : 1
-  const top = segment(parent, suit, arm ? 0.108 : 0.126, arm ? 0.087 : 0.101, false, thickness, arm ? fit : null, side)
-  const bottom = segment(parent, suit, arm ? 0.089 : 0.105, arm ? 0.071 : 0.082, arm, thickness)
-  const hinge = group(parent),
-    axis = new V(),
-    mid = new V()
-  ball(hinge, suit, 0, 0, 0, (arm ? 0.089 : 0.106) * thickness)
-  bake(hinge)
+  const covered = !arm && fit?.costume.model === 'woman'
+  const axis = new V(), mid = new V()
+  let top, bottom, hinge
+  if (covered) {
+    const calf = group(parent)
+    stocking(calf, suit, skin)
+    bake(calf)
+    bottom = (a, b) => {
+      axis.subVectors(a, b)
+      calf.position.copy(a)
+      calf.scale.set(thickness, axis.length() / 0.465, thickness)
+      calf.quaternion.setFromUnitVectors(up, axis.normalize())
+    }
+  } else {
+    top = segment(parent, suit, arm ? 0.108 : 0.126, arm ? 0.087 : 0.101, false, thickness, arm ? fit : null, side)
+    bottom = segment(parent, suit, arm ? 0.089 : 0.105, arm ? 0.071 : 0.082, arm, thickness)
+    hinge = group(parent)
+    ball(hinge, suit, 0, 0, 0, (arm ? 0.089 : 0.106) * thickness)
+    bake(hinge)
+  }
   const length = (arm ? 0.337 : 0.324) * (fit ? 1 + (fit.height - 1) * 0.54 : 1)
-  return (a, b, pole) => {
+  return (a, b, pole, fitKnee) => {
     axis.subVectors(b, a)
     const half = axis.length() * 0.5
     axis.normalize()
     pole.addScaledVector(axis, -pole.dot(axis)).normalize()
     mid.lerpVectors(a, b, 0.5).addScaledVector(pole, Math.sqrt(Math.max(0.0005, length * length - half * half)))
-    top(a, mid)
+    if (fitKnee) fitKnee(mid, -side)
+    if (top) top(a, mid)
     bottom(mid, b)
-    hinge.position.copy(mid)
+    if (hinge) hinge.position.copy(mid)
+    return mid
   }
 }
 function makeSide(parent, s, skin, suit, fit) {
   // The jacket faces -Z in play, so the studio's right sleeve is mirrored.
-  const leg = limb(parent, suit, false, fit),
+  const leg = limb(parent, suit, false, fit, s, skin),
     arm = limb(parent, suit, true, fit, -s)
   const boot = group(parent),
     palm = group(parent)
   boot.name = s > 0 ? 'rightBoot' : 'leftBoot'
   palm.name = s > 0 ? 'rightPalm' : 'leftPalm'
-  ball(boot, 0x15121b, 0, -0.055, -0.065, 0.112, 0.081, 0.209)
-  ball(boot, 0x30222a, 0, -0.009, -0.078, 0.109, 0.089, 0.187)
-  ball(boot, 0x12141e, 0, 0.01, 0, 0.102, 0.107, 0.099)
-  box(boot, 0x16121a, 0, -0.071, 0.03, 0.164, 0.063, 0.149)
-  for (const z of [-0.126, -0.087]) box(boot, 0x594143, 0, 0.067, z, 0.115, 0.016, 0.018)
-  bake(boot)
+  if (fit?.costume.model === 'woman') {
+    const shoe = group(boot)
+    shoe.rotation.y = PI
+    pump(shoe, suit)
+  } else {
+    ball(boot, 0x15121b, 0, -0.055, -0.065, 0.112, 0.081, 0.209)
+    ball(boot, 0x30222a, 0, -0.009, -0.078, 0.109, 0.089, 0.187)
+    ball(boot, 0x12141e, 0, 0.01, 0, 0.102, 0.107, 0.099)
+    box(boot, 0x16121a, 0, -0.071, 0.03, 0.164, 0.063, 0.149)
+    for (const z of [-0.126, -0.087]) box(boot, 0x594143, 0, 0.067, z, 0.115, 0.016, 0.018)
+  }
+  const shoeGeometry = bake(boot).geometry
+  // The toe and the heel are separate contact points. When rolling into
+  // a step, lift only as far as the lowest point on the rotated shoe.
+  const plant = fit?.costume.model === 'woman' && (() => {
+    const positions = shoeGeometry.attributes.position.array
+    boot.updateMatrix()
+    const m = boot.matrix.elements
+    let height = boot.position.y
+    for (let i = 0; i < positions.length; i += 3)
+      height = Math.max(height, 0.002 - m[1] * positions[i] - m[5] * positions[i + 1] - m[9] * positions[i + 2])
+    boot.position.y = height
+  })
   ball(palm, skin, 0, 0, 0, 0.091, 0.092, 0.084)
   ball(palm, skin, -s * 0.041, 0.052, -0.05, 0.062, 0.047, 0.049)
   for (let k = 0; k < 3; k++) ball(palm, skin, s * 0.041, (k - 1) * 0.04, -0.043, 0.051, 0.035, 0.057)
   bake(palm)
-  return { s, arm, leg, boot, palm, hip: new V(), shoulder: new V(), pole: new V(), pickup: 1, loaded: 0 }
+  return { s, arm, leg, boot, palm, plant, hip: new V(), shoulder: new V(), pole: new V(), pickup: 1, loaded: 0 }
 }
 // A single instanced draw for the helper's empties, attached to his tray.
 function returnTray(parent) {
@@ -188,7 +221,8 @@ export function fuks(scene, stein, helper = false) {
     carrying = 0,
     cross = 0,
     advance = 1
-  const tails = sides.map((s) => {
+  const woman = fit?.costume.model === 'woman'
+  const tails = woman ? null : sides.map((s) => {
     const tail = group(hip, s * 0.122 * width, 0.132, 0.125 * depth)
     tail.scale.x = width
     box(tail, suit, 0, -0.127, 0.017, 0.24, 0.26, 0.071)
@@ -208,6 +242,17 @@ export function fuks(scene, stein, helper = false) {
   for (const [x,y,r] of [[0,0,.1],[.04,-.09,.055],[-.045,.04,.05]]) ball(damp, 0x855b36, x,y,.008,r,.72*r,.022)
   bake(damp)
   packBody(bodyTurn, [damp, blush, delivery?.tray, broom, ritual.root, ...drinks.map((drink) => drink.root)])
+  const garment = woman && skirt(body, suit)
+  const toJacket = woman && new T.Matrix4()
+  const toFloor = woman && new T.Matrix4()
+  const knees = woman && [new V(), new V()]
+  // Keep each folded knee on its own side of the skirt during a pratfall.
+  const fitKnee = woman && ((knee, side) => {
+    knee.applyMatrix4(toJacket)
+    knee.y = Math.min(knee.y, 0.521)
+    knee.x = side * Math.max(0.13, knee.x * side)
+    knee.applyMatrix4(toFloor)
+  })
   const snow = group(limbs[0].palm, 0, .13, -.04)
   ball(snow, 0xf6fcff, 0, 0, 0, .165, .165, .165, true)
   bake(snow)
@@ -455,6 +500,7 @@ export function fuks(scene, stein, helper = false) {
     }
     hip.updateMatrix()
     body.updateMatrix()
+    if (woman) toJacket.copy(toFloor.multiplyMatrices(hip.matrix, body.matrix)).invert()
     head.updateMatrix()
     lip.set(0, -0.071, 0.266).applyMatrix4(head.matrix).applyMatrix4(body.matrix).applyMatrix4(hip.matrix)
     // Work in the actor's current basis, not its final target angle. This
@@ -505,12 +551,23 @@ export function fuks(scene, stein, helper = false) {
         boot.rotation.x = mix(boot.rotation.x, .93 + kick, out)
         boot.rotation.z += s * .28 * out
       }
-      leg(l.hip, boot.position, pole.set(s * 0.214, 0.33, -1))
+      if (woman) {
+        // A heel must stay below the hem even when the actor tumbles
+        // backwards. Resolve this in jacket space before floor contact.
+        boot.position.applyMatrix4(toJacket)
+        boot.position.y = Math.min(boot.position.y, 0.258)
+        boot.position.applyMatrix4(toFloor)
+        l.plant()
+      }
+      const knee = leg(l.hip, boot.position, pole.set(s * 0.214, 0.33, -1), fitKnee)
+      if (woman) knees[1 - i].copy(knee).applyMatrix4(toJacket)
       floorShadows[i].position.copy(boot.position).applyAxisAngle(up, m.pose)
       floorShadows[i].position.y = 0.031
       floorShadows[i].scale.setScalar(0.54 - 0.23 * high)
-      tails[i].rotation.x = -0.25 - 0.64 * run - 0.25 * stride - 0.23 * serving + amount * 0.23 * stride * Math.sin(step - 0.57)
-      tails[i].rotation.z = 0.085 * s + 0.24 * roll
+      if (tails) {
+        tails[i].rotation.x = -0.25 - 0.64 * run - 0.25 * stride - 0.23 * serving + amount * 0.23 * stride * Math.sin(step - 0.57)
+        tails[i].rotation.z = 0.085 * s + 0.24 * roll
+      }
       const pass = i === 0 ? serving : 0
       const cast = gesture?.kind === 'throw' ? pass : 0
       const pour = i === 0 && n.pouring >= 0
@@ -734,6 +791,7 @@ export function fuks(scene, stein, helper = false) {
         glass.fill(draught, facing)
       }
     }
+    if (garment) garment.drape(knees[0], knees[1], toFloor)
     if (broom.visible) {
       broom.position.copy(sweepTarget)
       offset.subVectors(limbs[1].palm.position, sweepTarget)

@@ -54,8 +54,8 @@
 #extensions[data-page] .close {font-size:1.55em;background:none}
 #extensions[data-page] button.primary {font-weight:750;border-color:var(--gold);padding-inline:1.35em;min-height:48px}
 #extensions[data-page] button.primary:hover {background:var(--cream)}
-#extensions :is(#lobby,.characterPane,.editorActions,#editorTabs) :is(button,input,select) {margin:0}
-#extensions :is(#lobby,.characterPane,#editorTabs) button:focus-visible {outline-offset:-3px}
+#extensions :is(#lobby,.builderPane,.editorActions,#editorTabs) :is(button,input,select) {margin:0}
+#extensions :is(#lobby,.builderPane,#editorTabs) button:focus-visible {outline-offset:-3px}
 #editorTabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 1em;clear:both;border-block:1px solid var(--line);position:sticky;top:0;z-index:2;background:var(--ink)}
 #extensions #editorTabs button {font-size:1.1em;background:var(--ink);border:0;border-bottom:3px solid transparent;padding:.44em .15em}
 #extensions #editorTabs button[aria-pressed=true] {border-color:var(--gold);color:var(--gold);background:var(--green)}
@@ -107,8 +107,6 @@
 .editorActions {display:flex;justify-content:space-between;gap:.6em;flex-wrap:wrap}
 .editorActions {align-items:center;margin-top:1em;padding-top:.83em;border-top:1px solid var(--line)}
 #applyEditor {margin-left:auto!important}
-#extensions #look {display:inline-flex}
-#extensions #look button {border-color:var(--gold);color:var(--gold)}
 #extensions #backDuo {background:transparent;border-color:transparent;padding-left:0;color:var(--gold)}
 #extensions #room {width:9.5em;text-transform:uppercase;letter-spacing:.12em}
 #extensions #shared {margin-top:.8em}
@@ -173,25 +171,3 @@
 #extensions[data-page=online] #shared {display:flex;align-items:center;gap:.6em;flex-wrap:wrap}
 #extensions[data-page=online] #shared textarea {flex:1;min-width:9em;min-height:44px;height:3.4em;font-size:.95em}
 #extensions[data-page=online] #shared button {background:var(--gold);color:var(--ink);margin:0}
-#extensions .designFields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.68em}
-#extensions .designFields label {display:grid;gap:.22em;grid-template-columns:minmax(0,1fr);color:#d9e3cb;font-size:.92em;align-content:start}
-#extensions .designFields :is(input,select) {margin:0;width:100%;min-width:0;font-size:1.08em;color:var(--cream);background:#102d2b;padding:.44em}
-#extensions .pigments {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:.6em}
-.pigments span {display:flex;gap:.24em}
-#extensions .pigments input {padding:.1em;cursor:pointer}
-#extensions #look {display:flex;margin-top:.85em;gap:.66em}
-#extensions #look button {flex:1;margin:0}
-#extensions #look .primary {color:var(--ink)}
-.supportNote {display:block;margin:.6em 0 1.2em;line-height:1.4;color:#bfd0c5}
-#extensions .presets {display:grid;gap:.38em;grid-template-columns:repeat(5,minmax(0,1fr))}
-#extensions .presets button {margin:0;display:grid;justify-items:center;gap:.16em;padding:.3em .16em}
-.presets img {width:100%;height:clamp(35px,8vh,5em);object-fit:contain}
-.loadHouse {display:flex;gap:.38em;margin-top:.5em}
-#extensions .loadHouse input {flex:1;min-width:0}
-#extensions .loadHouse button {margin-right:0}
-@media (max-width:530px) {
-  #extensions .designFields {grid-template-columns:minmax(0,1fr);gap:.52em}
-  #extensions .designFields>label {display:flex;align-items:center;flex-wrap:nowrap}
-  #extensions .designFields select {width:67%;padding-inline:.34em}
-  #extensions .pigments {gap:1em}
-}

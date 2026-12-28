@@ -369,8 +369,16 @@ function embroidery(cap, type, motif, colors, hardware) {
 }
 
 export function dressCap(face, costume, uniform) {
-  const p = costume ?? {}
-  const type = !p.cap || p.cap === 'house' ? capNames[uniform.hat] : p.cap
+  // Only a house cap inherits the communal trim. An individual cut keeps
+  // its own defaults, even when it happens to match the house silhouette.
+  const inherited = !costume?.cap || costume.cap === 'house'
+  const p = { ...costume }
+  if (inherited) {
+    p.crown ??= uniform.crown
+    if (!p.braid || p.braid === 'house') p.braid = uniform.braid
+    if (!p.emblem || p.emblem === 'auto') p.emblem = uniform.emblem
+  }
+  const type = inherited ? capNames[uniform.hat] : p.cap
   const pos = [0, .171, -.015]
   const colors = uniform.colors
   const novice = type === 'black' || type === 'beret'

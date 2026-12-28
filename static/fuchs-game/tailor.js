@@ -150,7 +150,7 @@ export function mountPortrait(canvas, profile, seat, design, studio = false) {
   function update(profile, design, nextSeat = seat) {
     if (disposed) return
     seat = nextSeat
-    const next = design ? JSON.stringify([seat, profile, design.hat, design.colors]) : 'FUKS'
+    const next = design ? JSON.stringify([seat, profile, design.hat, design.colors, design.crown, design.braid, design.emblem]) : 'FUKS'
     if (key === next) return
     key = next
     // Dragging a colour picker can generate many changes between two frames.

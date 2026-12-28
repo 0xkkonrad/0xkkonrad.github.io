@@ -1,4 +1,4 @@
-import { houses, rules, defaultCast, valid, decode, encode } from './config.js'
+import { houseCodeFormat, houses, rules, defaultCast, valid, decode, encode } from './config.js'
 
 // Resolve once before creating any meshes, song decks, or a Night. Every edition
 // runs the same modules. A Fuks link must ignore all previously selected mods.
@@ -26,7 +26,7 @@ export function read(key) {
 export const languages = { de: 'Deutsch', pl: 'Polski', en: 'English', lv: 'Latviešu', et: 'Eesti' }
 export const standard = { version: 1, title: '', rules: rules[0], cast: defaultCast }
 export const builtIn = (key) => /^F[1-4]$/.test(key) && houses[Number(key[1]) - 1]
-export const custom = (key) => /^H1-[\w-]{60}$/.test(key)
+export const custom = houseCodeFormat
 export function resolve(search, fallback, saved = {}) {
   const q = new URLSearchParams(search)
   const requested = q.get('house') || q.get('preset')
@@ -71,6 +71,9 @@ if (custom(edition.code)) {
     edition.code = 'F1'
   }
 }
+// A preview sits on top of a real free or signed house. Retain the
+// underlying design so exports and "leave preview" keep the right code.
+edition.baseDesign = edition.design
 if (browser && !edition.classic && new URLSearchParams(location.search).has('preview')) {
   try {
     const draft = JSON.parse(sessionStorage.getItem('fuchs.draft'))

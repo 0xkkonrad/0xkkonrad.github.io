@@ -3,7 +3,7 @@ import { defaultCast, styles } from './config.js'
 import * as T from './vendor/three.module.min.js'
 import { affiliation, colours, bandColours, isFilister } from './regalia.mjs'
 import { dressCap, dressBand } from './regalia.js'
-import { measurements, jacket, haircut, complexion } from './player-shapes.js'
+import { measurements, jacket, haircut, complexion, guestSkirt, stocking, pump } from './player-shapes.js'
 export { addStandingPose } from './player-shapes.js'
 
 export const PI = Math.PI
@@ -13,7 +13,10 @@ export const gold = 0xe7ac53,
 // The original affiliation ids also direct guest behaviour and dialogue.
 // Change only their clothing and the enamel shared with the house fixtures.
 const pigment = hex => parseInt(hex.slice(1), 16)
-const regalia = design => design && { hat: design.hat, colors: design.colors.map(pigment) }
+const regalia = design => design && {
+  hat: design.hat, colors: design.colors.map(pigment),
+  crown: design.crown, braid: design.braid, emblem: design.emblem,
+}
 const house = edition.classic ? null : regalia(edition.design)
 export const welecja = house?.colors ?? colours.welecja
 export const sides = [-1, 1]
@@ -62,6 +65,7 @@ const matte = new T.ShaderMaterial({
     }`,
 })
 const unitBox = new T.BoxGeometry()
+export const fabric = (parent, geometry) => put(parent, new T.Mesh(geometry, matte))
 const unitBall = new T.IcosahedronGeometry(1, 0)
 const unitRound = new T.DodecahedronGeometry(1, 0)
 const fleck = new T.OctahedronGeometry(1)
@@ -433,6 +437,11 @@ function cords(cap, colors) {
 }
 
 export function dekiel(p, kind, x, y, z, distant = false, uniform = house) {
+  if (uniform?.crown || uniform?.braid || uniform?.emblem) {
+    const cap = dressCap(p, {}, uniform)
+    cap.position.set(x, y, z)
+    return cap
+  }
   const cap = group(p, x, y, z)
   if (uniform?.hat === 3) {
     barrelCap(cap, distant, uniform)
@@ -962,6 +971,7 @@ function guestLimbs(id, { body, head, eyes, mouth, suit, skin }, woman = false) 
   // of the seat even when he isn't receiving live crowd animation.
   const thighs = sides.map((s) => {
     const thigh = group(body, s * 0.147, 0.661, 0)
+    if (woman) return thigh
     cyl(thigh, suit, 0, -0.2, 0, 0.133, 0.114, 0.413, 8)
     thigh.rotation.x = -1.43
     bake(thigh)
@@ -969,9 +979,12 @@ function guestLimbs(id, { body, head, eyes, mouth, suit, skin }, woman = false) 
   })
   const legs = sides.map((s) => {
     const leg = group(body, s * 0.147, 0.605, 0.396)
-    cyl(leg, suit, 0, -0.227, 0, 0.114, 0.092, 0.466, 8)
-    ball(leg, suit, 0, 0, 0, 0.114)
-    ball(leg, black, 0, -0.465, 0.073, 0.127, 0.097, 0.207)
+    if (woman) stocking(leg, suit, skin)
+    else {
+      cyl(leg, suit, 0, -0.227, 0, 0.114, 0.092, 0.466, 8)
+      ball(leg, suit, 0, 0, 0, 0.114)
+      ball(leg, black, 0, -0.465, 0.073, 0.127, 0.097, 0.207)
+    }
     bake(leg)
     return leg
   })
@@ -988,7 +1001,8 @@ function guestLimbs(id, { body, head, eyes, mouth, suit, skin }, woman = false) 
   bake(stain)
   stain.visible = false
   for (const part of [eyes, mouth, head, hand, elbow, arm, other, body]) bake(part)
-  const skinMesh = packJoints(body, [body, head, eyes, mouth, hand, elbow, arm, other, ...legs, ...thighs])
+  const joints = woman ? guestSkirt(body, legs, suit) : thighs
+  const skinMesh = packJoints(body, [body, head, eyes, mouth, hand, elbow, arm, other, ...legs, ...joints])
   const detail = skinMesh.geometry
   const crowd = crowdGeometry(id, affiliation(id), woman)
   const setDistant = (distant) => {
@@ -1007,7 +1021,8 @@ function crowdGeometry(id, kind, woman) {
   const [body, head, eyes, mouth, hand, elbow, arm, other] = parts
   const limb = (p, colour, from, to, w, end = w) => rod(p, colour, from, to, w, end, 5)
   const facet = (p, colour, x, y, z, w, h, d) => shape(p, fleck, colour, x, y, z, w, h, d)
-  cyl(body, suit, 0, 0.999, 0, 0.365, 0.324, 0.797, 9).scale.z = 0.56
+  if (woman) cyl(body, suit, 0, 1.073, 0, 0.32, 0.35, 0.65, 12).scale.z = 0.56
+  else cyl(body, suit, 0, 0.999, 0, 0.365, 0.324, 0.797, 9).scale.z = 0.56
   panel(body, 0xfff8e6, [-0.17, 1.37, 0.175], [0.17, 1.37, 0.175], [0, 0.94, 0.198])
   facet(body, tie, 0, 1.296, 0.211, 0.104, 0.059, 0.051)
   sash(body, id, true)
@@ -1034,6 +1049,11 @@ function crowdGeometry(id, kind, woman) {
   ball(other, skin, 0.13, -0.32, 0.565, 0.108, 0.065, 0.079)
   for (let j = 0; j < 2; j++) {
     const leg = parts[8 + j]
+    if (woman) {
+      stocking(leg, suit, skin, true)
+      pump(parts[10 + j], suit, true)
+      continue
+    }
     limb(parts[10 + j], suit, [0, 0, 0], [0, -0.424, 0], 0.136, 0.118)
     limb(leg, suit, [0, 0.039, 0], [0, -0.465, 0], 0.117, 0.098)
     facet(leg, black, 0, -0.465, 0.071, 0.147, 0.105, 0.207)

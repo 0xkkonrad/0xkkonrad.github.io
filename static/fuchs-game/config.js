@@ -5,6 +5,13 @@ export const houses = [
   ['#246478', '#ddddde', '#131929', '#2e4a60'],
 ].map(([a, b, c, wall], i) => ({ colors: [a, b, c], wall, house: i + 1, hat: i + 1, shield: 1 + (i % 3) }))
 export const rgb = (s) => typeof s === 'string' && /^#[a-fA-F0-9]{6}$/.test(s)
+// The order of these optional fields is part of the H2 house code.
+export const housePaints = ['plaster','roof','trim','floor','wood','cloth','crown']
+export const houseOptions = {
+  flag:[1,2,3], banners:[1,2,3], division:[1,2,3,4], rim:[1,2,3],
+  braid:['house','gold','silver','plain'], emblem:['auto','none','star','rosette','zirkel'],
+}
+export const houseCodeFormat = key => typeof key === 'string' && /^(?:H1-[A-Za-z0-9_-]{60}|H2-[A-Za-z0-9_-]{98})$/.test(key)
 export function valid(d) {
   return !!(
     d &&
@@ -12,7 +19,9 @@ export function valid(d) {
     d.colors.length === 3 &&
     [...d.colors, d.wall].every(rgb) &&
     [d.hat, d.house].every((i) => [1, 2, 3, 4].includes(i)) &&
-    [1, 2, 3].includes(d.shield)
+    [1, 2, 3].includes(d.shield) &&
+    housePaints.every(k=>d[k] === undefined || rgb(d[k])) &&
+    Object.entries(houseOptions).every(([k,options])=>d[k] === undefined || options.includes(d[k]))
   )
 }
 
@@ -32,7 +41,6 @@ export const frames = ['none','round','square','gold','monocle','pince','cat']
 // to the v1 outfit are optional so earlier character links stay playable.
 export const styles = {
   model: ['man','woman'],
-  origin: ['fuchs','fux','fuks','adeptka','fuksis','meitene','rebane','naisrebane'],
   build: ['slim','regular','broad','stout'],
   stature: ['short','medium','tall'],
   jaw: ['round','square','long','sharp'],
@@ -44,8 +52,8 @@ export const styles = {
   glasses: frames, beard: beards,
   neck: ['bow','tie','ribbon'],
   cap: ['house','teller','embroidered','barrel','sturmer','bieder','baltic','black','beret','none'],
-  braid: ['house','gold','silver','plain'],
-  emblem: ['auto','none','star','rosette','zirkel'],
+  braid: houseOptions.braid,
+  emblem: houseOptions.emblem,
   tilt: [-.26,-.13,0,.13,.26],
   band: ['fox','single','repeat','tricolour','folded','bow','pin','arm','none'],
   metal: ['gold','silver'],

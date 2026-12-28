@@ -1,27 +1,137 @@
 import * as T from './vendor/three.module.min.js'
-import { group, panel, gold, rod, sides, welecja } from './models.js'
+import { group, panel, facets, cyl, ball } from './models.js'
 import { edition } from './edition.js'
 
-// A shared shield for wall carvings, the house entrance and found objects.
-// The three stripes use the same cuts as the SVG in the editor.
-export function houseShield(parent, x, y, z, width) {
+// A single cutting pattern drives both the enamel in the game and the
+// downloadable artwork. All dimensions below are fractions of the width.
+const metals = {
+  1: ['#7a401c', '#d58a33', '#ffe28b', '#a86026', '#fff3bf'],
+  2: ['#43556a', '#9eaec3', '#e4f2ff', '#64758c', '#ffffff'],
+  3: ['#090c13', '#222833', '#525c6b', '#141b28', '#8e9ba8'],
+}
+const rim = [[1, .024], [.978, .047], [.949, .053], [.926, .047], [.908, .032]]
+const studs = [-1, 1].flatMap(side => [[side * .476, .449], [side * .476, .047]])
+
+function outline(shape) {
+  const edge = [[-.5, .6]]
+  if (shape === 2) edge.push([-.5, -.11], [0, -.6], [.5, -.11])
+  else {
+    // Sample by angle to keep the shoulders smooth where the curve turns
+    // almost vertical. Keep an exact centre vertex for the pointed tip.
+    for (let i = -12; i <= 12; i++) {
+      const t = i * Math.PI / 24
+      const u = Math.sin(t)
+      const y = shape === 3 ? -.13 - .47 * Math.cos(t) : -.6 + .29 * (Math.abs(u) + 1 - Math.cos(t))
+      edge.push([u / 2, y])
+    }
+  }
+  edge.push([.5, .6])
+  if (shape === 3) {
+    for (let i = 7; i >= -7; i--) {
+      const u = i / 8
+      edge.push([u / 2, .48 + .12 * u * u])
+    }
+  }
+  return edge
+}
+
+function clip(polygon, signedDistance) {
+  const kept = []
+  let a = polygon.at(-1)
+  if (!a) return kept
+  let d = signedDistance(...a)
+  for (const b of polygon) {
+    const e = signedDistance(...b)
+    if ((d > 0 && e < 0) || (d < 0 && e > 0)) {
+      const u = d / (d - e)
+      kept.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u])
+    }
+    if (e >= 0) kept.push(b)
+    a = b
+    d = e
+  }
+  return kept
+}
+
+function pattern(design) {
+  const edge = outline(design.shield)
+  const metal = metals[design.rim] ?? metals[1]
+  const colors = design.colors.map(c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#161b25')
+  // Each cut is a line. Split the chevron at the apex first so the two
+  // slopes terminate at exactly the same heights on the centre seam.
+  const halves = design.division === 4 ? [-1, 1].map(s => clip(edge, x => s * x)) : [edge]
+  const [value, lo, hi] = design.division === 2 ? [(x, y) => -y, -.2, .2]
+    : design.division === 3 ? [(x, y) => -x - y, -.21, .21]
+    : design.division === 4 ? [(x, y) => -y - .82 * Math.abs(x), -.37, -.043]
+    : [x => x, -1 / 6, 1 / 6]
+  const fields = []
+  for (const half of halves) {
+    const rest = clip(half, (x, y) => value(x, y) - lo)
+    fields.push(
+      [colors[0], clip(half, (x, y) => lo - value(x, y))],
+      [colors[1], clip(rest, (x, y) => hi - value(x, y))],
+      [colors[2], clip(rest, (x, y) => value(x, y) - hi)],
+    )
+  }
+  return { edge, fields, metal }
+}
+
+export function shieldSVG(design = edition.design) {
+  const { edge, fields, metal } = pattern(design)
+  // No external resources, masks or per-instance ids. Adjacent inline
+  // previews and an exported copy can safely share a document.
+  const coord = u => Number((100 * u).toFixed(4))
+  function cut(points, scale, color, join = false) {
+    const path = points.map(([x, y]) => coord(x * scale) + ',' + coord(-y * scale)).join(' ')
+    const seam = join ? ' stroke="' + color + '" stroke-width=".12"' : ''
+    return '<polygon points="' + path + '" fill="' + color + '"' + seam + '/>'
+  }
+  const rings = rim.slice(0, -1).map(([s], i) => cut(edge, s, metal[i])).join('')
+  const face = fields.map(([c, polygon]) => cut(polygon, rim.at(-1)[0], c, true)).join('')
+  const pins = studs.map(([x, y]) =>
+    '<circle cx="' + coord(x) + '" cy="' + coord(-y) + '" r="1.23" fill="' + metal[0] + '"/>' +
+    '<circle cx="' + coord(x - .002) + '" cy="' + coord(-y - .002) + '" r=".85" fill="' + metal[4] + '"/>'
+  ).join('')
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="600" viewBox="-50 -60 100 120">' +
+    rings + face + pins + '</svg>'
+}
+
+// A closed, bevelled plate. The back carries its own outward-facing
+// enamel so the same colour order reads correctly from either side.
+export function houseShield(parent, x, y, z, width, design = edition.design) {
   const plate = group(parent, x, y, z)
   plate.scale.setScalar(width)
-  const shape = edition.design.shield
-  const upper = (u) => shape === 3 ? 0.48 + 0.12 * u ** 2 : 0.6
-  const lower = (u) => {
-    const a = Math.abs(u)
-    if (shape === 2) return -0.6 + a * 0.49
-    if (shape === 3) return -0.13 - 0.47 * Math.sqrt(1 - a * a)
-    return -0.6 + 0.29 * a + 0.29 * (1 - Math.sqrt(1 - a * a))
+  const { edge, fields, metal } = pattern(design)
+  function strip(target, color, [outer, near], [inner, far]) {
+    const data = []
+    const point = (i, scale, depth) => [edge[i][0] * scale, edge[i][1] * scale, depth]
+    for (let i = 0; i < edge.length; i++) {
+      const j = (i + 1) % edge.length
+      const a = point(i, outer, near), b = point(j, outer, near)
+      const c = point(j, inner, far), d = point(i, inner, far)
+      data.push(...a, ...b, ...c, ...a, ...c, ...d)
+    }
+    facets(target, color, data)
   }
-  for (let i = 0; i < 12; i++) {
-    const a = (i - 6) / 6, b = (i - 5) / 6
-    panel(plate, welecja[Math.floor(i / 4)], [a / 2, upper(a), 0], [a / 2, lower(a), 0],
-      [b / 2, lower(b), 0], [b / 2, upper(b), 0])
-    for (const edge of [upper, lower]) rod(plate, gold, [a / 2, edge(a), 0], [b / 2, edge(b), 0], 0.025)
+  strip(plate, metal[0], [1, -rim[0][1]], rim[0])
+  const [scale, depth] = rim.at(-1)
+  const inlays = fields.map(([color, polygon]) => {
+    const points = polygon.map(([u, v]) => new T.Vector2(u * scale, v * scale))
+    const data = []
+    for (const triangle of T.ShapeUtils.triangulateShape(points, []))
+      for (const i of triangle) data.push(points[i].x, points[i].y, depth)
+    return [color, data]
+  })
+  for (const angle of [0, Math.PI]) {
+    const face = group(plate)
+    face.rotation.y = angle
+    for (let i = 1; i < rim.length; i++) strip(face, metal[i - 1], rim[i - 1], rim[i])
+    for (const [color, data] of inlays) facets(face, color, data)
+    for (const [u, v] of studs) {
+      cyl(face, metal[0], u, v, .052, .0123, .0123, .007, 12).rotation.x = Math.PI / 2
+      ball(face, metal[4], u, v, .056, .009, .009, .005)
+    }
   }
-  for (const s of sides) rod(plate, gold, [s / 2, upper(s), 0], [s / 2, lower(s), 0], 0.025)
   return plate
 }
 

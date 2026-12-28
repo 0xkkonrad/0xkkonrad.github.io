@@ -1,5 +1,6 @@
 import { edition } from './edition.js'
 import { shield } from './shield.js'
+import { interiorColors, timberColors } from './hall-design.js'
 import { rows, guests, clamp, stations, foyerRug } from './map.mjs'
 import { heatSeconds, boilSeconds, potFor, secondPot } from './tea.mjs'
 import { drinks } from './service.mjs'
@@ -24,10 +25,10 @@ import {
   person,
 } from './models.js'
 
-const wood = 0x663822,
-  oak = 0xa66637,
-  walnut = 0x372021,
-  linen = 0xffe7ac
+const room = edition.classic ? null : interiorColors(edition.design)
+const { wood, oak, walnut, boards, underlay: seams, tabletop } = timberColors(room)
+const linen = 0xffe7ac
+const brown = 0x663822, umber = 0x372021
 const square = new T.PlaneGeometry()
 function radial(shadow = false) {
   const c = document.createElement('canvas')
@@ -116,7 +117,7 @@ function book(p, x, y, z, open = true, onTable = true) {
       const row = put(page, new T.Mesh(square), 0, 0.018, 0.127 - i * 0.024)
       row.rotation.x = -PI / 2
       row.scale.set(i % 4 ? 0.188 : 0.124, 0.005, 1)
-      row.userData.tint = new T.Color(wood)
+      row.userData.tint = new T.Color(brown)
     }
   }
   if (!open) {
@@ -177,9 +178,9 @@ function frame(p, x, y, z, w, h, badge = false) {
     hallBadge(p, x, y, z + 0.093, w, h)
   } else {
     box(p, 0x193533, x, y, z + 0.092, w * 0.84, h * 0.88, 0.013)
-    ball(p, wood, x, y + 0.05, z + 0.102, w * 0.185, h * 0.26, 0.012)
+    ball(p, brown, x, y + 0.05, z + 0.102, w * 0.185, h * 0.26, 0.012)
     ball(p, 0xac8157, x, y + 0.038, z + 0.107, w * 0.138, h * 0.192, 0.011)
-    ball(p, walnut, x, y - h * 0.271, z + 0.109, w * 0.32, h * 0.185, 0.013)
+    ball(p, umber, x, y - h * 0.271, z + 0.109, w * 0.32, h * 0.185, 0.013)
   }
 }
 function flag(p, x, h, s) {
@@ -386,7 +387,7 @@ function gardenFoyer(side, floor) {
 function roomWall(p, x, z, length, rotation, color = 0x465854) {
   const g = group(p, x, 0, z)
   g.rotation.y = rotation
-  const paint = edition.classic ? color : edition.design.wall
+  const paint = room?.wall ?? color
   box(g, paint, 0, 1.77, 0, length, 3.54, 0.145)
   box(g, walnut, 0, 0.525, 0.083, length, 1.05, 0.061)
   const n = Math.ceil(length / 0.49),
@@ -407,7 +408,7 @@ const [hallSign, clubSign, kitchenSign] = {
 }[edition.classic ? 'pl' : edition.lang]
 function portal(p, x, z, width, name) {
   for (const s of sides) box(p, wood, x + (s * width) / 2, 1.4, z, 0.15, 2.8, 0.29)
-  box(p, edition.classic ? 0x405250 : edition.design.wall, x, 3.14, z, width + 0.18, 0.79, 0.153)
+  box(p, room?.wall ?? 0x405250, x, 3.14, z, width + 0.18, 0.79, 0.153)
   box(p, oak, x, 2.742, z, width + 0.25, 0.091, 0.31)
   if (!name) return
   for (const s of sides) {
@@ -506,8 +507,8 @@ function lounge(p, lights, back) {
   const pillow = group(p, -5.58, 0.72, -10.51)
   pillow.rotation.set(-0.37, 0.14, 0.12)
   ball(pillow, 0xffe6bc, 0, 0, 0, 0.42, 0.23, 0.33, true)
-  box(p, 0x184137, -4.13, 0.575, -10.36, 1.08, 0.078, 0.804)
-  box(p, 0x184137, -4.13, 0.407, -9.957, 1.08, 0.42, 0.05)
+  box(p, room?.cloth ?? 0x184137, -4.13, 0.575, -10.36, 1.08, 0.078, 0.804)
+  box(p, room?.cloth ?? 0x184137, -4.13, 0.407, -9.957, 1.08, 0.42, 0.05)
   for (const x of [-4.47, -3.79]) {
     box(p, gold, x, 0.62, -10.36, 0.043, 0.015, 0.805)
     box(p, gold, x, 0.407, -9.928, 0.043, 0.42, 0.01)
@@ -520,7 +521,7 @@ function lounge(p, lights, back) {
   box(p, wood, 2.12, 0.475, -8.87, 1.47, 0.082, 0.73)
   for (const s of sides) for (const t of sides) box(p, walnut, 2.12 + s * 0.58, 0.231, -8.87 + t * 0.24, 0.083, 0.46, 0.081)
   candle(p, 2.1, 0.526, -8.87, 0.256, lights)
-  bottle(p, 2.56, 0.524, -8.84, walnut)
+  bottle(p, 2.56, 0.524, -8.84, umber)
   for (const x of [-4.6, 2.14]) {
     frame(back, x, 2.2, -11.217, 0.815, 1.047, x > 0)
     for (const s of sides) lamp(back, x + s * 1.19, -11.21)
@@ -772,19 +773,19 @@ function banquet(g, lights, head = false) {
   const table = group(g, 0, 0.865, 0)
   const k = head ? 0 : 1
   box(table, walnut, 0, -0.059, 0, 5.37, 0.104, 1.079)
-  for (let i = 0; i < 6; i++) box(table, i % 3 === 1 ? 0x905330 : 0x9e5e37, 0, -0.008, (i - 2.5) * 0.181, 5.365, 0.029, 0.18)
+  for (let i = 0; i < 6; i++) box(table, tabletop[i % 3 === 1 ? 0 : 1], 0, -0.008, (i - 2.5) * 0.181, 5.365, 0.029, 0.18)
   for (const s of sides) {
     for (const q of sides) box(table, walnut, s * 2.52, -0.472, q * 0.427, 0.087, 0.932, 0.088)
     for (const x of head ? [0.8, 2.39] : [0.86, 2.39]) {
       candle(table, x * s, 0.016, -0.016, 0.303 + (x > 2 ? 0.08 : 0), lights)
-      bottle(table, x * s - 0.198, 0.016, -0.256, walnut)
+      bottle(table, x * s - 0.198, 0.016, -0.256, umber)
       if (x > 2 || k) bottle(table, x * s + 0.09, 0.016, -0.305, 0x254228)
     }
     book(table, s * 1.01, 0.016, 0.275, s === -1)
   }
   if (!k) {
-    box(table, edition.classic ? 0x00614b : welecja[0], 0, -0.003, 0, 5.391, 0.034, 1.103)
-    box(table, edition.classic ? 0x064733 : new T.Color(welecja[0]).multiplyScalar(0.58), 0, -0.403, 0.548, 5.398, 0.823, 0.029)
+    box(table, room?.cloth ?? 0x00614b, 0, -0.003, 0, 5.391, 0.034, 1.103)
+    box(table, room ? new T.Color(room.cloth).multiplyScalar(0.58) : 0x064733, 0, -0.403, 0.548, 5.398, 0.823, 0.029)
     for (const s of sides) {
       const blade = rapier(table, s * 0.723, 0.164, 0.351 + s * 0.07, (s * PI) / 2)
       blade.rotation.y = -0.115 * s
@@ -882,7 +883,7 @@ function chairs(furniture) {
   const seat = new T.Group()
   box(seat, wood, 0, 0.88, -0.274, 0.678, 0.75, 0.08)
   box(seat, walnut, 0, 1.213, -0.274, 0.728, 0.082, 0.114)
-  box(seat, 0x481d17, 0, 0.926, -0.22, 0.58, 0.452, 0.061)
+  box(seat, room?.cloth ?? 0x481d17, 0, 0.926, -0.22, 0.58, 0.452, 0.061)
   box(seat, wood, 0, 0.515, 0, 0.666, 0.085, 0.653)
   for (const s of sides) for (const t of sides) box(seat, wood, s * 0.245, 0.29, t * 0.23, 0.064, 0.589, 0.063)
   const { geometry } = bake(seat)
@@ -961,7 +962,7 @@ function householdFixtures(scene) {
   box(cabinet, walnut, 0, 1.52, -1.19, 2.4, 0.22, 0.08)
   const cloth = group(cabinet, -0.83, 1.423, -0.54)
   box(cloth, linen, 0, 0.02, 0, 0.43, 0.04, 1.13)
-  for (const z of [-0.38, 0.38]) box(cloth, 0x185745, 0, 0.043, z, 0.43, 0.007, 0.043)
+  for (const z of [-0.38, 0.38]) box(cloth, room?.cloth ?? 0x185745, 0, 0.043, z, 0.43, 0.007, 0.043)
   bake(cabinet)
   const reserve = group(cabinet, 0, 1.42, -0.09)
   for (const side of sides) {
@@ -990,7 +991,7 @@ export function hall(scene) {
       const near = Math.max(-11.38, start)
       const far = Math.min(11.38, start + 4.32)
       const board = put(floor, new T.Mesh(square), i * 0.28 - 6.58, 0.0215, (near + far) / 2)
-      board.userData.tint = new T.Color([0x864c2c, 0x915532, 0x975934, 0x995d38][(i * 7 + j) % 4])
+      board.userData.tint = new T.Color(boards[(i * 7 + j) % 4])
       board.rotation.x = -PI / 2
       board.scale.set(0.28, far - near, 1)
     }
@@ -998,7 +999,7 @@ export function hall(scene) {
   // Board ends meet a neighbour's long edge mid-span, and rasterisation leaves
   // pinholes along those seams. Show dark wood through them, not the background.
   const underlay = put(floor, new T.Mesh(square), 0, 0.016, 0)
-  underlay.userData.tint = new T.Color(0x80482a)
+  underlay.userData.tint = new T.Color(seams)
   underlay.rotation.x = -PI / 2
   underlay.scale.set(13.44, 22.76, 1)
   const ceiling = group(scene)
@@ -1050,7 +1051,7 @@ export function hall(scene) {
   bake(music)
   const sideboard = group(hall)
   box(sideboard, walnut, -6.241, 0.55, 0.7, 0.52, 1.09, 4.62)
-  for (let i = 0; i < 15; i++) bottle(sideboard, -6.16, 1.1, -1.16 + i * 0.272, i % 2 ? wood : 0x193429)
+  for (let i = 0; i < 15; i++) bottle(sideboard, -6.16, 1.1, -1.16 + i * 0.272, i % 2 ? brown : 0x193429)
   bake(sideboard)
   const furniture = group(scene)
   const highTable = group(furniture, 0, 0, -4.88)

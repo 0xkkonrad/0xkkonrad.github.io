@@ -3,8 +3,8 @@ import { houses, valid, encode, decode, packValid, cleanProfile } from './config
 import { culture } from './culture.js'
 import { local } from './words.js'
 import { lobby, onlineCast } from './players.js'
-import { editPlayers, paintPicker } from './builder.js'
-import { builderWords } from './builder-text.js'
+import { editPlayers } from './builder.js'
+import { editHouse, sameHouse, presetCode } from './house-builder.js'
 import { societyTerms } from './societies.js'
 import { market } from './market.js'
 import { songURL } from './sound.js'
@@ -70,13 +70,6 @@ function show(title, html = '') {
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
 }
-function download(name, url, label) {
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.textContent = '↓ ' + label
-  panel.append(a)
-}
 function share(params, active = {code,lang,pack}) {
   $('#shared')?.remove()
   const wrap = document.createElement('div')
@@ -105,38 +98,6 @@ function share(params, active = {code,lang,pack}) {
   area.select()
   wrap.scrollIntoView({ block: 'nearest' })
 }
-function shield(d, id) {
-  const shape = [
-    'M1 1H59V35Q59 59 30 69Q1 59 1 35Z',
-    'M1 1H59V40L30 69L1 40Z',
-    'M1 1Q30 12 59 1V42Q59 69 30 69Q1 69 1 42Z',
-  ][d.shield - 1]
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="70" viewBox="0 0 60 70"><defs><linearGradient id="g' +
-    id +
-    '">' +
-    d.colors
-      .map(
-        (x, i) =>
-          '<stop offset="' +
-          i / 3 +
-          '" stop-color="' +
-          x +
-          '"/><stop offset="' +
-          (i + 1) / 3 +
-          '" stop-color="' +
-          x +
-          '"/>',
-      )
-      .join('') +
-    '</linearGradient></defs><path d="' +
-    shape +
-    '" fill="url(#g' +
-    id +
-    ')" stroke="#ffcc72" stroke-width="2"/></svg>'
-  )
-}
-
 function change(next, language = lang, mod = pack, params) {
   if (next === 'FUKS') {
     language = 'pl'
@@ -168,35 +129,50 @@ function tabBar(tab) {
   }
   $('#extensionTitle').after(bar)
 }
+function activeCode(d) {
+  return custom(code)&&sameHouse(d,edition.baseDesign) ? code : presetCode(d)
+}
 function draftEdition() {
   if (!packValid(draft.pack)) throw Error('Invalid editor settings')
-  return {code:edition.classic?'F1':code,lang,pack:{...draft.pack,cast:draft.pack.cast.map(cleanProfile)}}
+  return {code:activeCode(draft.design) || (edition.classic?'F1':code),lang,pack:{...draft.pack,cast:draft.pack.cast.map(cleanProfile)}}
 }
 function applyEditor() {
   const next=draftEdition()
   const params=draft.fromLobby?{duo:1}:{}
-  if (edition.preview || JSON.stringify(draft.design)!==JSON.stringify(design)) {
-    sessionStorage.setItem('fuchs.draft',JSON.stringify(draft.design))
+  if (!activeCode(draft.design)) {
+    if (!valid(draft.design))return problem()
+    try {sessionStorage.setItem('fuchs.draft',JSON.stringify(draft.design))}
+    catch {return problem(t.storage)}
     params.preview=1
   }
   change(next.code,lang,next.pack,params)
 }
 async function openTab(tab) {
-  if (tab==='design') return houseForm(draft.design)
   show(t.editor)
   tabBar(tab)
-  if (edition.classic) panel.insertAdjacentHTML('beforeend','<small class="classicCopy">'+t.copyEdition+'</small>')
+  if (edition.classic && tab!=='design') panel.insertAdjacentHTML('beforeend','<small class="classicCopy">'+t.copyEdition+'</small>')
   const root=panel.appendChild(document.createElement('section'))
+  const row=panel.appendChild(document.createElement('div'))
+  row.className='editorActions'
+  if(tab==='design') {
+    root.className='builderPane housePane'
+    const builder=editHouse({
+      root,row,t,tr,draft,activeCode,load,apply:applyEditor,classic:edition.classic,
+      shareUrl:house=>link({...draftEdition(),code:house}),
+      save:api?saveHouse:null, saveLabel:session?t[14]:t[12]+' · Stripe',
+      leave:edition.preview?leavePreview:null,
+    })
+    cleanup=builder.dispose
+    return builder
+  }
   if(tab==='characters') {
-    root.className='characterPane'
+    root.className='builderPane characterPane'
     root.oninput=()=>$('#shared')?.remove()
     cleanup=editPlayers({root,t,tr,draft,lang})
   } else {
     root.className='modPane'
     cleanup=market({panel:root,t,c,design:draft.design,pack:draft.pack,apply:p=>{draft.pack=p; draft.undo=[]; draft.redo=[]},share:params=>share(params,draftEdition())})
   }
-  const row=panel.appendChild(document.createElement('div'))
-  row.className='editorActions'
   if(tab==='characters') {
     row.append(root.querySelector('.history'),root.querySelector('.shuffle'))
     button(row,t[38],()=>{
@@ -274,151 +250,24 @@ async function load(key) {
   if (!builtIn(key) && (!custom(key) || !valid((await post('load', {code: key})).config))) throw Error()
   change(key, lang, draftEdition().pack, draft.fromLobby?{duo:1}:{})
 }
-function exportHouse() {
-  share({ house: code })
-  const url = link({ code, lang, pack })
-  const files = document.createElement('section')
-  files.id = 'exports'
-  $('#exports')?.remove()
-  download(
-    'Fuchs.txt',
-    'data:text/plain;charset=utf-8,' + encodeURIComponent(code + '\n' + url + '\n'),
-    t[15] + ' · ' + code,
-  )
-  files.append(panel.lastElementChild, document.createElement('br'))
-  if (code !== 'FUKS') download('Fuchs.svg', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shield(design, 'export')), t[10])
-  if (code !== 'FUKS') files.append(panel.lastElementChild)
-  panel.append(files)
-  files.scrollIntoView({ block: 'nearest' })
+function leavePreview() {
+  sessionStorage.removeItem('fuchs.draft')
+  change(code,lang,draftEdition().pack,draft.fromLobby?{duo:1}:{})
 }
-async function houseForm(d) {
-  show(
-    t.editor,
-    '<div class="preview"></div><div class="designFields"><label>' +
-      t.facade +
-      ' <select id="style">' +
-      houses.map((h) => '<option>' + t['house' + h.house] + '</option>').join('') +
-      '</select></label>' +
-      '<div class="pigments"></div><label>' +
-      t.cap +
-      ' <select id="cap">' +
-      c.hats.map((h) => '<option>' + h + '</option>').join('') +
-      '</select></label>' +
-      '<label>' +
-      t[10] +
-      ' <select id="shape"><option>Ⅰ</option><option>Ⅱ</option><option>Ⅲ</option></select></label></div><div id="look"></div>',
-  )
-  tabBar('design')
-  if (edition.preview) {
-    button(panel, tr('Leave preview|Vorschau beenden|Zamknij podgląd|Aizvērt priekšskatījumu|Sulge eelvaade'), () => {
-      sessionStorage.removeItem('fuchs.draft')
-      location.assign(link(edition))
-    }).id = 'endPreview'
+async function saveHouse() {
+  const submitted=structuredClone(draft.design)
+  const players=draftEdition().pack
+  if(!session) {
+    proof ??= Array.from(crypto.getRandomValues(new Uint8Array(32)), x=>x.toString(16).padStart(2,'0')).join('')
+    if(!write('proof',proof))throw Error()
+    sessionStorage.setItem('fuchs.draft',JSON.stringify(submitted))
+    sessionStorage.setItem('fuchs.checkoutPack',encode(players))
+    location.assign((await post('checkout',{proof})).url)
+    return
   }
-  const preview = $('.preview')
-  let hats = []
-  function redraw() {
-    preview.style.backgroundColor = d.wall
-    preview.innerHTML =
-      '<img src="houses/' +
-      d.house +
-      '.svg" alt="">' +
-      shield(d, 'draft') +
-      (hats[d.hat - 1] || '').replace(
-        /#112233|#445566|#778899/g,
-        (x) => d.colors[['#112233', '#445566', '#778899'].indexOf(x)],
-      )
-  }
-  for (const [id, key] of [
-    ['style', 'house'],
-    ['cap', 'hat'],
-    ['shape', 'shield'],
-  ]) {
-    const sel = $('#' + id)
-    sel.selectedIndex = d[key] - 1
-    sel.onchange = () => {
-      d[key] = sel.selectedIndex + 1
-      redraw()
-    }
-  }
-  const w=builderWords(tr)
-  const pigments=$('.pigments')
-  const stripe=document.createElement('div')
-  const wall=document.createElement('div')
-  stripe.textContent=t[9]
-  wall.textContent=t[8]
-  pigments.append(stripe,wall)
-  for(let i=0;i<4;i++) {
-    const group=i===3?wall:stripe
-    const name=i===3?t[8]:t[9]+' '+(i+1)
-    const value=()=>i===3?d.wall:d.colors[i]
-    const chip=button(group,'',()=>{
-      paintPicker({root:panel,t,w,label:name,value:value(),reset:i===3?design.wall:design.colors[i],
-        preview:color=>{
-          if(i===3)d.wall=color
-          else d.colors[i]=color
-          chip.style.setProperty('--paint',color)
-          redraw()
-        },
-        apply:()=>{},
-      })
-    },'paintChip')
-    chip.style.setProperty('--paint',value())
-    chip.setAttribute('aria-label',name)
-  }
-  redraw()
-
-  button($('#look'), t.preview, () => {
-    sessionStorage.setItem('fuchs.draft', JSON.stringify(d))
-    location.assign(link(draftEdition(), { preview:1, ...(draft.fromLobby?{duo:1}:{}) }))
-  })
-  if (api) button(
-    $('#look'),
-    session ? t[14] : t[12] + ' · Stripe',
-    async (b) => {
-      b.disabled = true
-      try {
-        if (!session) {
-          proof ??= Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
-            x.toString(16).padStart(2, '0'),
-          ).join('')
-          if (!write('proof', proof)) return
-          sessionStorage.setItem('fuchs.draft', JSON.stringify(d))
-          sessionStorage.setItem('fuchs.checkoutPack',encode(draftEdition().pack))
-          location.assign((await post('checkout', { proof })).url)
-          return
-        }
-        const submitted = structuredClone(d)
-        const result = await post('save', { proof, session, config: submitted })
-        if (!/^H1-[\w-]{60}$/.test(result.code)) throw Error()
-        change(result.code, lang, draftEdition().pack, { export: 1 })
-      } finally {
-        b.disabled = false
-      }
-    },
-    'primary',
-  )
-  else $('#look button').className='primary'
-  const note=api ? t[11]+' '+t.renew : tr('Preview for free. Saving a custom house for €4.99/month is currently unavailable.|Kostenlose Vorschau. Das Speichern eigener Häuser für 4,99 €/Monat ist derzeit nicht verfügbar.|Darmowy podgląd. Zapis własnej kwatery za 4,99 €/mies. jest obecnie niedostępny.|Bezmaksas priekšskatījums. Sava nama saglabāšana par 4,99 € mēnesī pašlaik nav pieejama.|Tasuta eelvaade. Oma maja salvestamine hinnaga 4,99 € kuus pole praegu saadaval.')
-  panel.insertAdjacentHTML('beforeend','<small class="supportNote">'+note+'</small><h3>'+t.housePresets+'</h3><div class="presets"></div><div class="loadHouse"><input id="code" maxlength="64"></div>')
-  const row=$('.presets')
-  const params=draft.fromLobby?{duo:1}:{}
-  for (const h of houses) {
-    const key='F'+h.house
-    const pick=button(row, key, () => change(key,lang,draftEdition().pack,params), code===key?'active':'')
-    pick.title=t['house'+h.house]
-    pick.insertAdjacentHTML('afterbegin','<img src="./houses/'+h.house+'.svg" alt="">')
-  }
-  button(row, 'Fuks!', () => change('FUKS',lang,standard,params), code==='FUKS'?'active':'')
-  const input=$('#code')
-  input.placeholder=t[15]
-  input.setAttribute('aria-label',t[15])
-  const submit=button($('.loadHouse'), t[16], () => load(input.value.trim().replace(/^f[1-4]$/i,s=>s.toUpperCase())))
-  input.onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();submit.click()} }
-  button(panel, t.builtIn + ' · ' + (custom(code) ? t[15] : code), exportHouse)
-  // Controls and saved values must work before the decorative assets arrive.
-  hats = await Promise.all(houses.map((h) => fetch('hats/' + h.hat + '.svg').then((r) => r.text())))
-  if (preview.isConnected) redraw()
+  const result=await post('save',{proof,session,config:submitted})
+  if(!custom(result.code))throw Error()
+  change(result.code,lang,players,{export:1})
 }
 function online(invite = '') {
   show(t[4], '<section id="invite"></section><div id="wait" role="status"></div>')
@@ -520,8 +369,8 @@ async function init() {
   }
   else if (q.has('export')) {
     history.replaceState(null, '', link(edition))
-    await editor()
-    exportHouse()
+    const builder=await editor()
+    builder.exportMenu()
   } else if (q.has('duo')) {
     history.replaceState(null,'',link(edition,edition.preview?{preview:1}:{}))
     together()

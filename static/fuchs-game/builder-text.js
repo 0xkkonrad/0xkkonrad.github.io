@@ -31,7 +31,6 @@ const labels = {
   hat:'Cap|Mütze|Dekiel|Galvassega|Tekkel',
   regalia:'Insignia|Couleur|Insygnia|Regālijas|Märgid',
   society:'Society|Verbindung|Korporacja|Korporācija|Liikmeskond',
-  origin:'Tradition|Tradition|Tradycja|Tradīcija|Traditsioon',
   model:'Model|Figur|Postać|Tēls|Tegelane',
   name:'Nickname|Couleurname|Pseudonim|Iesauka|Hüüdnimi',
   build:'Build|Statur|Budowa|Miesasbūve|Kehaehitus',
@@ -73,7 +72,6 @@ const labels = {
   lightness:'Lightness|Helligkeit|Jasność|Gaišums|Heledus',
   scarNote:'A Schmiss is a scar from a Mensur. Only some societies practise academic fencing.|Ein Schmiss ist eine Narbe von einer Mensur. Nur ein Teil der Verbindungen ficht Mensuren.|Szrama może być śladem po menzurze. Tylko część korporacji uprawia szermierkę akademicką.|Šādu rētu var atstāt menzūra. Tikai daļā korporāciju nodarbojas ar akadēmisko paukošanu.|Schmiss on mensuurist jäänud arm. Akadeemilist vehklemist harrastab vaid osa ühendusi.',
   bandNote:'A Zipfel is a small ribbon ornament. Some mentors give one to their Fuchs.|Ein Zipfel ist ein kleiner Anhänger aus Band. Manche Leibburschen schenken ihn ihrem Fuchs.|Cypel to ozdoba ze wstążki. Bywa prezentem od opiekuna fuksa.|Zipfel ir lentes piekariņš. Dažās biedrībās to fuksim dāvā mentors.|Zipfel on väike lindist ripats. Mõnes ühenduses kingib vanem liige selle rebasele.',
-  capNote:'A fox tail traditionally marks the Fuchsmajor, who teaches the new members.|Der Fuchsschwanz kennzeichnet oft den Fuchsmajor. Er leitet die Fuchsenstunden.|Lisi ogon bywa oznaką fuksmajora, który prowadzi zajęcia dla fuksów.|Lapsas aste mēdz būt fukšu audzinātāja amata zīme.|Rebasesaba võib tähistada rebasevanemat, kes juhendab uusi liikmeid.',
 }
 const none = beardNames[0]
 const gold = frameNames[3]
@@ -108,21 +106,9 @@ const values = {
   bandSide:side,
   zipfel:[none,'One|Einer|Jeden|Viens|Üks','Pair|Zwei|Dwa|Divi|Kaks'],
 }
-const origins = {
-  fuchs:['Fuchs','A Fuchs learns house customs in Fuchsenstunden. A two-colour band is common.|In der Fuchsenstunde lernt der Fuchs die Bräuche des Bundes. Oft trägt er ein zweifarbiges Band.|Na spotkaniach fuks poznaje zwyczaje korporacji. Często nosi dwubarwną bandę.|Fukšu nodarbībās apgūst korporācijas tradīcijas. Bieži valkā divkrāsu lenti.|Rebasetunnis õpitakse organisatsiooni kombeid. Sageli kantakse kahevärvilist linti.'],
-  fux:['Fux','At some women’s societies a Fux learns to lead a Kneipe before receiving her third colour.|In manchen Damenverbindungen lernt ein Fux vor der dritten Farbe, eine Kneipe zu leiten.|W niektórych korporacjach żeńskich członkini uczy się prowadzić knajpę, zanim otrzyma trzecią barwę.|Dažās studenšu korporācijās pirms trešās krāsas saņemšanas mācās vadīt vakaru.|Mõnes naisühenduses õpib rebane enne kolmanda värvi saamist koosviibimist juhtima.'],
-  fuks:['Fuks','A Polish fuks may wear a plain dark dekiel and a banda in a single house colour.|Ein polnischer Fuks kann einen dunklen Dekiel und eine einfarbige Banda tragen.|Fuks może nosić ciemny dekiel i bandę w jednej z barw korporacji.|Poļu fuksis var valkāt tumšu deķeli un vienkrāsainu lenti.|Poola rebane võib kanda tumedat teklit ja ühevärvilist linti.'],
-  adeptka:['Adeptka','A Polish mentor may give an adeptka an opaska. A monogram pin sits over the heart.|Eine polnische Mentorin kann der Adeptka eine Opaska schenken. Der Zirkel sitzt über dem Herzen.|Adeptka może otrzymać opaskę od matki korporacyjnej. Cyrkiel przypina się nad sercem.|Polijā mentore var dāvināt aproci. Cirķeli piesprauž virs sirds.|Poola juhendaja võib kinkida käesideme. Sirklimärk kinnitatakse südame kohale.'],
-  fuksis:['Fuksis','Some Latvian societies reserve their colours for full members. Newcomers learn songs together.|Manche lettischen Bünde verleihen ihre Farben erst zur Vollmitgliedschaft. Neue lernen gemeinsam Lieder.|Część łotewskich korporacji nadaje barwy po okresie próbnym. Nowi członkowie wspólnie uczą się pieśni.|Dažās Latvijas korporācijās krāsas saņem pēc pārbaudes laika. Jaunie biedri kopā mācās dziesmas.|Mõnes Läti korporatsioonis saadakse värvid pärast katseaega. Uued liikmed õpivad koos laule.'],
-  meitene:['Meitene','One Latvian tradition gives a meitene a black velvet beret with a silver monogram.|Eine lettische Meitene trägt in manchen Bünden ein schwarzes Samtbarett mit silbernem Zirkel.|W jednej z tradycji łotewskich meitene nosi czarny aksamitny beret ze srebrnym cyrklem.|Dažās Latvijas studenšu korporācijās meitene nēsā melnu samta bereti ar sudraba cirķeli.|Ühe Läti kombe järgi kannab meitene hõbedase sirkliga musta sametbaretti.'],
-  rebane:['Rebane · Au','Some Estonian rebased wear a gold monogram at the left seam of a black tekkel.|Manche estnischen Neumitglieder tragen am schwarzen Tekkel links einen goldenen Zirkel.|Niektórzy estońscy nowicjusze noszą złoty cyrkiel przy lewym szwie czarnej czapki.|Daži Igaunijas jaunie biedri pie melna deķeļa kreisās vīles liek zelta cirķeli.|Mõnes korporatsioonis kannab rebane musta tekli vasakul õmblusel kuldsirklit.'],
-  naisrebane:['Rebane · Ag','A black tekkel with a silver insignia is one Estonian women’s tradition.|Ein schwarzer Tekkel mit silbernem Abzeichen ist eine Tradition estnischer Studentinnen.|Czarny tekkel ze srebrną odznaką to jedna z tradycji estońskich studentek.|Melns deķelis ar sudraba zīmi ir viena no Igaunijas studenšu tradīcijām.|Ühe Eesti naiskorporatsiooni rebased kannavad hõbemärgiga musta teklit.'],
-}
 export function builderWords(tr) {
   const local = s => s.includes('|') ? tr(s) : s
   const w = Object.fromEntries(Object.entries(labels).map(([k,s])=>[k, local(s)]))
   w.options = Object.fromEntries(Object.entries(values).map(([k,v])=>[k, v.map(local)]))
-  w.options.origin = Object.values(origins).map(([s])=>s.replace('Au',local(gold)).replace('Ag',local(silver)))
-  w.notes = Object.fromEntries(Object.entries(origins).map(([k,[,s]])=>[k,local(s)]))
   return w
 }

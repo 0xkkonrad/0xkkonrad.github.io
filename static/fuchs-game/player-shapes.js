@@ -1,7 +1,7 @@
 // The studio, animation rig and society guests share the same fitted meshes.
 // All primitives are baked into the existing joints after dressing.
 import * as T from './vendor/three.module.min.js'
-import { group, ball, box, cyl, rod, panel, facets, line, sides, bake } from './models.js'
+import { group, ball, box, cyl, rod, panel, facets, fabric, line, sides, bake } from './models.js'
 import { dressArm } from './regalia.js'
 
 const ivory = 0xfff8e6, gold = 0xe9b35d
@@ -45,13 +45,13 @@ export function jacket(body, f, suit, skin, tie) {
   const woman = f.model === 'woman', stout = f.build === 'stout'
   const waist = stout ? 0.351 : woman ? 0.259 : f.build === 'slim' ? 0.288 : 0.306
   const shoulder = woman ? 0.321 : 0.361
-  const hem = woman ? 0.357 : 0.323
+  const hem = woman ? 0.35 : 0.323, hemY = woman ? 0.748 : 0.596
   const lapel = shade(suit, 1.6), piping = shade(suit, 0.48)
   const metal = f.metal === 'silver' ? 0xd9e4e6 : gold
   shell(body, suit, [
     [1.41, 0.164, 0.121], [1.352, shoulder - 0.03, 0.159], [1.262, shoulder, 0.188],
     [1.16, shoulder - 0.015, 0.196], [0.947, waist, 0.182], [0.792, 0.331, 0.183],
-    [0.596, hem, 0.177], [0.591, 0, 0],
+    [hemY, hem, woman ? 0.2 : 0.177], [hemY - 0.005, 0, 0],
   ])
   cyl(body, shade(skin, 0.78), 0, 1.395, 0, 0.122, 0.132, 0.211)
   cyl(body, ivory, 0, 1.377, 0, 0.188, 0.212, 0.082).scale.z = 0.84
@@ -73,9 +73,9 @@ export function jacket(body, f, suit, skin, tie) {
       [s * 0.22, 0.861, -0.145], [0, 0.876, -0.195])
     ball(body, metal, s * 0.196, 0.891, -0.158, 0.018, 0.018, 0.009)
     line(body, piping, [[s * 0.113, 1.355, -0.16], [s * 0.184, 1.241, -0.17],
-      [s * 0.135, 0.902, -0.172], [s * 0.17, 0.604, -0.159]], 0.005)
+      [s * 0.135, 0.902, -0.172], [s * 0.17, woman ? 0.751 : 0.604, -0.159]], 0.005)
   }
-  for (const y of [0.932, 0.828, 0.724]) ball(body, metal, 0, y, 0.193, 0.017, 0.017, 0.009)
+  for (const y of woman ? [0.932, 0.828] : [0.932, 0.828, 0.724]) ball(body, metal, 0, y, 0.193, 0.017, 0.017, 0.009)
   const silk = shade(tie, 1.5)
   if (f.neck === 'tie') {
     panel(body, tie, [-0.021, 1.3, 0.213], [-0.045, 1.08, 0.211], [0, 1.011, 0.21],
@@ -304,6 +304,7 @@ export function haircut(face, cut, hair, tie, exposed = 'none', distant = false)
 export function addStandingPose({ body, suit, skin, fit }) {
   const sleeve = fit ? fit.sleeve / fit.width : 1
   const legWidth = fit ? fit.leg / fit.width : 1
+  const woman = fit?.costume.model === 'woman'
   const arms = sides.map(s => {
     const arm = group(body, s * (fit?.shoulder ?? 0.302), 1.26, 0)
     const elbow = [s * 0.103, -0.295, -0.011], cuff = [s * 0.108, -0.535, 0.105]
@@ -328,7 +329,21 @@ export function addStandingPose({ body, suit, skin, fit }) {
     bake(arm)
     return arm
   })
+  const knees = []
   const legs = sides.map(s => {
+    if (woman) {
+      const leg = group(body, s * 0.156, 0.391, 0.014)
+      knees.push(leg.position)
+      const calf = group(leg)
+      calf.scale.set(legWidth, (0.391 - 0.11524) / 0.465, 0.89)
+      stocking(calf, suit, skin)
+      const shoe = group(leg, 0, 0.11524 - 0.391, 0)
+      shoe.scale.set(0.94, 0.86, 0.94)
+      shoe.rotation.y = s * 0.23
+      pump(shoe, suit)
+      bake(leg)
+      return leg
+    }
     const leg = group(body, s * 0.145, 0.661, 0)
     const knee = [s * 0.021, -0.275, 0.018]
     rod(leg, suit, [0, 0, 0], knee, 0.128 * legWidth, 0.11 * legWidth)
@@ -342,5 +357,172 @@ export function addStandingPose({ body, suit, skin, fit }) {
     bake(leg)
     return leg
   })
+  if (woman) skirt(body, suit).drape(...knees)
   return { arms, legs }
+}
+
+// Shoes face +Z in the studio and on seated guests. The heel and toe share
+// one ground plane 0.134 below the ankle, with an open arch between them.
+export function pump(parent, suit, distant = false) {
+  const ink = 0x171420, leather = tint(shade(suit, 0.7), ink, 0.32)
+  const patent = tint(leather, 0x8e8495, 0.17)
+  const heel = group(parent, 0, 0, -0.056)
+  cyl(heel, leather, 0, -0.081, 0, 0.046, 0.023, 0.091, 10)
+  cyl(heel, ink, 0, -0.126, 0, 0.026, 0.028, 0.016, 10)
+  if (distant) {
+    ball(parent, leather, 0, -0.014, -0.015, 0.089, 0.068, 0.099)
+    rod(parent, leather, [0, -0.008, 0], [0, -0.082, 0.147], 0.068, 0.056)
+    ball(parent, leather, 0, -0.084, 0.153, 0.087, 0.055, 0.115)
+    return
+  }
+  // Loft the vamp over the instep and round off the toe. The exposed
+  // underside follows the insole up to the heel instead of filling the arch.
+  let previous
+  for (const [z, w, sole, top] of [
+    [-0.109, 0.036, -0.036, 0.021], [-0.064, 0.081, -0.05, 0.044],
+    [0.018, 0.077, -0.055, 0.027], [0.092, 0.079, -0.113, -0.014],
+    [0.133, 0.095, -0.134, -0.027], [0.193, 0.082, -0.134, -0.039],
+    [0.239, 0.042, -0.119, -0.061], [0.252, 0.008, -0.098, -0.081],
+  ]) {
+    const points = [
+      [-w * 0.83, sole, z], [w * 0.83, sole, z], [w, sole + 0.014, z],
+      [w * 0.91, top - 0.019, z], [w * 0.52, top, z], [-w * 0.52, top, z],
+      [-w * 0.91, top - 0.019, z], [-w, sole + 0.014, z],
+    ]
+    if (!previous) panel(parent, leather, ...points)
+    else for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8
+      const color = i < 2 || i === 7 ? ink : z > 0.2 || i === 4 ? patent : leather
+      panel(parent, color, previous[i], previous[j], points[j], points[i])
+    }
+    previous = points
+  }
+  panel(parent, patent, ...previous)
+  rod(parent, ink, [-0.078, -0.041, 0.112], [0.078, -0.041, 0.112], 0.014)
+  box(parent, gold, 0, -0.016, 0.115, 0.045, 0.015, 0.028)
+  box(parent, leather, 0, -0.007, 0.115, 0.024, 0.008, 0.015)
+  cyl(parent, leather, 0, 0.039, 0, 0.067, 0.068, 0.022)
+}
+
+export function stocking(parent, suit, skin, distant = false) {
+  const hose = tint(tint(0x47404a, skin, 0.14), suit, 0.2)
+  if (distant) return cyl(parent, hose, 0, -0.235, 0, 0.084, 0.056, 0.47, 7)
+  shell(parent, hose, [
+    [0.009, 0, 0], [0, 0.069, 0.071], [-0.103, 0.079, 0.088, -0.005],
+    [-0.189, 0.077, 0.085, -0.009], [-0.37, 0.051, 0.055, -0.003],
+    [-0.466, 0.054, 0.063], [-0.478, 0, 0],
+  ], 9)
+}
+
+// The upper legs are covered by a single closed skirt. Its waist stays fixed
+// inside the jacket and a continuous hem follows the two solved knees.
+// A dark lining closes the underside during a fall or an overhead view.
+export function skirt(body, suit) {
+  const sectors = 32
+  const rows = [0, 0.45, 0.9, 0.955, 1]
+  const count = sectors * ((rows.length - 1) * 6 + 3)
+  const geo = new T.BufferGeometry()
+  const position = new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage)
+  const color = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const rings = rows.map(() => Array.from({ length: sectors }, () => new T.Vector3()))
+  const hem = tint(shade(suit, 1.65), 0xccc1b2, 0.09)
+  const lining = tint(shade(suit, 0.34), 0x18131e, 0.27)
+  const folds = [0.72, 0.94, 1.01, 0.65].map(k => shade(suit, k))
+  const weave = Array.from({ length: sectors }, (_, i) => {
+    const a = i * tau / sectors, x = Math.sin(a)
+    return { x, z: Math.cos(a), blend: Math.max(0, Math.min(1, 0.5 + x * 1.15)),
+      pleat: i % 4 === 2 ? 0.905 : i % 2 ? 1 : 0.967 }
+  })
+  let offset = 0
+  for (let j = 1; j < rows.length; j++) for (let i = 0; i < sectors; i++) {
+    const c = j === rows.length - 2 ? hem : j === rows.length - 1 ? lining : folds[i % 4]
+    for (let v = 0; v < 6; v++) color.setXYZ(offset++, c.r, c.g, c.b)
+  }
+  while (offset < count) color.setXYZ(offset++, lining.r, lining.g, lining.b)
+  geo.setAttribute('color', color)
+  geo.setAttribute('position', position)
+  const cloth = fabric(body, geo)
+  cloth.name = 'pleatedSkirt'
+  cloth.frustumCulled = false
+  const centre = new T.Vector3()
+  const floor = new T.Vector3()
+  function place(a) {
+    position.setXYZ(offset++, a.x, a.y, a.z)
+  }
+  function drape(left, right, frame) {
+    const m = frame?.elements
+    if (m) floor.set(m[1], m[5], m[9])
+    const spread = Math.max(0, Math.abs(right.x - left.x) - 0.34)
+    for (let i = 0; i < sectors; i++) {
+      const { x, z, blend, pleat } = weave[i]
+      const kx = left.x + (right.x - left.x) * blend
+      const ky = left.y + (right.y - left.y) * blend
+      const kz = left.z + (right.z - left.z) * blend
+      const dx = (0.214 + 0.04 * spread) * x * pleat
+      const dz = 0.23 * z * pleat
+      for (let j = 0; j < rows.length; j++) {
+        const t = rows[j]
+        const curve = t * (1 - t)
+        const point = rings[j][i].set(
+          x * 0.318 * (1 - t) + (kx + dx) * t + x * 0.024 * curve,
+          0.766 * (1 - t) + (ky - 0.036) * t + z * kz * 0.56 * curve,
+          z * 0.168 * (1 - t) + (kz + dz) * t + z * 0.088 * curve,
+        )
+        if (m) {
+          const height = floor.dot(point) + m[13]
+          if (height < 0.009) point.addScaledVector(floor, (0.009 - height) / floor.lengthSq())
+        }
+      }
+    }
+    offset = 0
+    for (let j = 1; j < rows.length; j++) {
+      const a = rings[j - 1], b = rings[j]
+      for (let i = 0; i < sectors; i++) {
+        const k = (i + 1) % sectors
+        place(a[i]); place(b[i]); place(a[k])
+        place(b[i]); place(b[k]); place(a[k])
+      }
+    }
+    const edge = rings[rows.length - 1]
+    centre.lerpVectors(left, right, 0.5)
+    centre.y -= 0.017
+    for (let i = 0; i < sectors; i++) {
+      place(edge[i]); place(centre); place(edge[(i + 1) % sectors])
+    }
+    position.needsUpdate = true
+    geo.computeVertexNormals()
+  }
+  return { cloth, drape }
+}
+
+// Guests transition between a chair and the aisle. Update the cloth and the
+// heel anchors after the party rig sets its leg joints, before the draw.
+export function guestSkirt(body, legs, suit) {
+  const { cloth, drape } = skirt(body, suit)
+  const shoes = sides.map(() => {
+    const shoe = group(body)
+    pump(shoe, suit)
+    bake(shoe)
+    return shoe
+  })
+  const up = new T.Vector3(0, 1, 0), neutral = new T.Quaternion()
+  const prev = [new T.Vector3(Infinity), new T.Vector3(Infinity)]
+  cloth.updateMatrix = function () {
+    this.visible = legs[0].scale.y > 0.01
+    neutral.copy(body.quaternion).invert().multiply(yaw.setFromAxisAngle(up, body.rotation.y))
+    for (let i = 0; i < 2; i++) {
+      const shoe = shoes[i], leg = legs[i]
+      shoe.position.set(0, -0.465 * leg.scale.y, 0).applyQuaternion(leg.quaternion).add(leg.position)
+      shoe.quaternion.copy(neutral)
+      shoe.rotateY(sides[i] * 0.13)
+      shoe.scale.set(1, 0.91 / body.scale.y, 1)
+      if (!this.visible) shoe.scale.setScalar(0.001)
+    }
+    if (!prev[0].equals(legs[0].position) || !prev[1].equals(legs[1].position))
+      drape(prev[0].copy(legs[0].position), prev[1].copy(legs[1].position))
+    T.Mesh.prototype.updateMatrix.call(this)
+  }
+  const yaw = new T.Quaternion()
+  cloth.updateMatrix()
+  return shoes
 }
