@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="./tiles.css" />
     <link rel="stylesheet" href="./extensions.css" />
     <link rel="stylesheet" href="./market.css" />
+    <link rel="stylesheet" href="./studio.css" />
   </head>
   <body data-view="menu">
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -69,8 +70,16 @@
               <button id="play" disabled>
                 Graj <small class="sessionLength">5 min</small><svg><use href="#nextIcon" /></svg>
               </button>
-              <button id="tutorial" disabled>Samouczek</button>
+              <button id="duo" disabled type="button" class="feature" aria-haspopup="dialog" translate="no">
+                <i class="clink" aria-hidden="true"><img src="./assets/icons/tankard.webp" alt=""><img src="./assets/icons/tankard.webp" alt=""></i>
+                <span><b></b><small></small></span><svg aria-hidden="true"><use href="#nextIcon"/></svg>
+              </button>
+              <button id="studio" disabled type="button" class="feature" aria-haspopup="dialog" translate="no">
+                <img class="editorMark" src="./assets/dekiel.svg" alt="">
+                <span><b></b><small></small></span><svg aria-hidden="true"><use href="#nextIcon"/></svg>
+              </button>
             </div>
+            <button id="tutorial" disabled><img class="icon" src="./assets/icons/tankard.webp" alt="">Samouczek</button>
             <button id="challenge">
               <img class="icon" src="./assets/icons/trophy.webp" alt="" draggable="false" />Wyzwania
             </button>
@@ -116,6 +125,7 @@
             <span>Cierpliwość</span>
             <div><i></i></div>
           </div>
+          <span id="playerTag" translate="no" hidden></span>
           <div id="stock"></div>
           <div id="scoreLine">
             <b id="livePoints"></b><small>pkt</small>
@@ -128,6 +138,7 @@
         <div id="tickets" aria-label="Zamówienia"></div>
         <div id="run" hidden><strong></strong><span></span></div>
         <div id="tags"></div>
+        <button id="passDrink" type="button" hidden translate="no"></button>
         <div id="way" hidden><span>➤</span><strong></strong></div>
         <div id="answer">
           <div id="pagina" hidden>
@@ -235,10 +246,7 @@
       <section id="ending" hidden></section>
       <div id="tools">
         <div id="extraBar" hidden>
-          <button type="button" id="edition" aria-haspopup="dialog"><span></span> ▾</button>
-          <button type="button" id="duo" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M2 20v-2a6 6 0 0112 0v2M15 5a3 3 0 010 6m2 2a6 6 0 015 6v1"/></svg>
-          </button>
+          <button type="button" id="edition" disabled aria-haspopup="dialog"><span></span> ▾</button>
         </div>
         <button id="audio" aria-label="Wycisz" title="Dźwięk (M)">
           <svg><use href="#sound" /></svg>

@@ -19,14 +19,15 @@ export function controls(data) {
 
 // Only the presentation needs to cross the wire. Encode fixed sets of
 // primitives as tuples; restore object identity for guest orders and targets.
-const world = 't unscaled served score combo patience clean stockAlert ambience lastOrders lastCall ovationUntil cheerUntil singingUntil toastBonusUntil reserveUsed pianoUsed rapierUsed windowOpen'.split(' ')
+const world = 't unscaled served score combo patience clean stockAlert ambience lastOrders lastCall ovationUntil cheerUntil singingUntil toastBonusUntil reserveUsed pianoUsed rapierUsed windowOpen needZero teaOrdered mugOwner'.split(' ')
 const body = 'x z yaw goal speed stride spin vx vz dashUntil nextDash stumbleUntil'.split(' ')
-const guest = 'x z look stand present buzz beers glass sleepUntil wetAt wetKind toastAt kind splash until words blocking applaudUntil'.split(' ')
+const guest = 'x z look stand present buzz beers glass sleepUntil wetAt wetKind toastAt kind splash until words blocking applaudUntil slideAt'.split(' ')
 const order = 'kind requested at end limit level head soberOnly porcelain repeat revealed'.split(' ')
 const mug = 'kind fill foam sx sz ready head porcelain'.split(' ')
 const clock = 'at phase rate boost stage skill floor'.split(' ')
 const band = 'center width power error gold perfect'.split(' ')
 const mark = 'x z y kind at spill'.split(' ')
+const slide = 'x z at dx dz toX toZ duration moving'.split(' ')
 const tuple = (obj,keys) => obj ? keys.map(k=>obj[k] ?? null) : null
 const read = (keys, values, obj = {}) => {
   if (!Array.isArray(values) || values.length !== keys.length) throw Error()
@@ -46,24 +47,33 @@ function packActor(n) {
     n.pouring >= 0 ? [tuple(n.pourTiming,clock),hand(n.pourTiming.preview),n.pourHead,n.splitPour,
       n.pourFix ? [n.pourFix.at,n.pourFix.total,n.pourFix.high,tuple(n.pourFix.shot,band)] : null] : null,
     tuple(n.p.slip,['at','until']), n.recovery && [n.recovery.type, n.recovery.at,n.recovery.total],
-    n.gestures.map(g=>tuple(g,['kind','at']))]
+    n.gestures.map(g=>tuple(g,['kind','at'])),
+    tuple(n.prep,['kind','at','total']),n.prepared ?? null,n.mixture ?? null]
 }
 const list = (a,size) => Array.isArray(a) && a.length === size
 function actor(n, data) {
-  if (!list(data,10)) throw Error()
-  const [pose,hands,pouring,tap,dirty,charging,fill,slip,chore,gestures]=data
+  if (!list(data,13)) throw Error()
+  const [pose,hands,pouring,tap,dirty,charging,fill,slip,chore,gestures,prep,prepared,mixture]=data
   if (!list(hands,3) || !list(gestures,3) || ![-1,0,1,2].includes(pouring) ||
      !['light','dark','zero','berry','tea'].includes(tap) || !Number.isInteger(dirty) || !finite(dirty,4) || dirty<0) throw Error()
   read(body,pose,n.p)
   if (!finite(n.p.x,16) || !finite(n.p.z,16)) throw Error()
   n.hands=hands.map(h=>h && read(mug,h))
+  if (n.hands.some(m=>m && (!m.kind || !finite(m.fill,1) || !finite(m.foam,2)))) throw Error()
   n.gestures=gestures.map(g=>g && ['pass','serve','drink','throw','down'].includes(g[0]) && finite(g[1]) ? {kind:g[0],at:g[1]} : null)
   n.dirty=dirty
   n.tapKind=tap
+  if (![null,'zero'].includes(prepared) || ![null,'berry','darkBerry'].includes(mixture) ||
+      (tap==='berry' && pouring>=0 && !mixture)) throw Error()
+  n.prepared=prepared
+  n.mixture=mixture
+  n.prep=prep && read(['kind','at','total'],prep)
+  if (n.prep && (n.prep.kind!=='zero' || !finite(n.prep.at) || !finite(n.prep.total,2) || n.prep.total<=0)) throw Error()
   n.pouring=pouring
   n.charge=n.pourFix=n.recovery=null
   n.p.slip=slip && read(['at','until'],slip)
   if (charging && seat(charging[0]) && finite(charging[1]) && [0,1,2].includes(charging[2])) {
+    if (!n.hands[charging[2]]) throw Error()
     n.charge={type:'person',obj:n.people[charging[0]],at:charging[1],hand:charging[2],timing:read(clock,charging[3])}
   }
   if (pouring>=0) {
@@ -86,7 +96,10 @@ export function snapshot(n,paused=false) {
     w:tuple(n,world), a:packActor(r), b:packActor(n), phase:n.phase, paused,
     g:n.people.map(g=>[tuple(g,guest),tuple(g.order,order),tuple(g.toastFrom,['x','z','yaw','hand','duration','perfect','long'])]),
     k:tuple(n.kettle,['phase','readyAt','boilAt']),
-    e:n.empties.map(o=>tuple(o,mark)), h:n.shards.map(o=>tuple(o,mark)), u:n.puddles.map(o=>tuple(o,mark)),
+    e:n.empties.map(o=>[tuple(o,mark),tuple(o.slide,slide),tuple(o.slide?.landing,['x','z']),o.guest?.id]),
+    h:n.shards.map(o=>tuple(o,mark)), u:n.puddles.map(o=>tuple(o,mark)),
+    cup:n.personalMug ? [n.people.indexOf(n.personalMug),n.empties.indexOf(n.personalMug),r.personalMug==='dirty'] : null,
+    caught:finite(r.catchAt) ? r.catchAt : null,
     l:n.loose.map(o=>[tuple(o,mark),hand(o.m)]),
     note:r.notice?.text || '', leak:n.leak && [n.leak.tap.id,n.leak.at,n.leak.until],
   }
@@ -108,12 +121,32 @@ export function receive(n,s) {
     n.kettle=read(['phase','readyAt','boilAt'],s.k)
     n.leak=s.leak && ['light','dark'].includes(s.leak[0]) && finite(s.leak[1]) && finite(s.leak[2]) ?
       {tap:recipes[s.leak[0]],at:s.leak[1],until:s.leak[2]}:null
-    for (const [key,items] of [['empties',s.e],['shards',s.h],['puddles',s.u]]) {
+    n.catchAt=finite(s.caught) ? s.caught : -20
+    if (!Array.isArray(s.e) || s.e.length>256) return false
+    n.empties=s.e.map(([o,run,landing,id])=>{
+      const item=read(mark,o)
+      if (seat(id)) item.guest=n.people[id]
+      if (run) {
+        if (!item.guest) throw Error()
+        item.slide={...read(slide,run),landing:read(['x','z'],landing)}
+      }
+      return item
+    })
+    n.personalMug=null
+    if (s.cup) {
+      if (!list(s.cup,3) || !Number.isInteger(s.cup[1])) return false
+      const [owner,empty,dirty]=s.cup
+      n.personalMug=seat(owner) ? n.people[owner] : dirty ? 'dirty' : n.empties[empty] || 'occupied'
+    }
+    for (const [key,items] of [['shards',s.h],['puddles',s.u]]) {
       if (!Array.isArray(items) || items.length>256) return false
       n[key]=items.map(item=>read(mark,item))
     }
     if (!Array.isArray(s.l) || s.l.length>10) return false
     n.loose=s.l.map(([o,m])=>({...read(mark,o),m:read(mug,m)}))
+    n.second=true
+    n.partner.t=n.t
+    n.partner.people=n.people
     actor(n,s.a)
     actor(n.partner,s.b)
     if (s.note && typeof s.note==='string' && s.note.length<200) n.note(s.note)

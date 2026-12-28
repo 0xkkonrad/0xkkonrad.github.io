@@ -458,11 +458,14 @@ export class Night {
   }
   clear(g) {
     if (this.charge?.obj === g) this.charge = null
+    if (this.partner?.charge?.obj === g) this.partner.charge = null
     g.order = null
     g.cool = this.t + (g.role === 'thirsty' ? 5 : 15)
     if (this.helper.job?.g === g) startWash(this, 1, this.helper.job.m.porcelain)
   }
   penalty(reason) {
+    // One wall ritual and one pending queue are advanced by the host.
+    if (this.human) return this.partner.penalty(reason)
     if (this.pouring >= 0 || this.charge || this.prep || this.toasting) {
       this.pendingEks ||= reason
       return
@@ -645,7 +648,7 @@ export class Night {
     const before = this.score
     celebratePass(this, g, byHelper || !!this.human, perfect && m.perfect, o)
     this.director.delivered(this, g, byHelper, bonus, o, perfect, m)
-    toastAfterDelivery(this, g, byHelper, perfect, bonus)
+    toastAfterDelivery(this.human ? this.partner : this, g, byHelper, perfect, bonus)
     const risks = []
     if (!byHelper) {
       if (perfect) risks.push('perfectPass')
@@ -938,6 +941,7 @@ export class Night {
     if (i < 0) i = this.hands.findIndex(Boolean)
     const m = this.hands[i]
     if (type === 'person') {
+      if (this.partner?.charge?.obj === g) return
       if (m) {
         if (this.story?.g === g) {
           this.say(g, 'Nie przerywaj!', 2)
@@ -959,7 +963,7 @@ export class Night {
         return
       }
       handOff(this, customer, i)
-    } else if (type === 'loose' && canCarry(this.hands, g.m.kind)) {
+    } else if (type === 'loose' && this.loose.includes(g) && canCarry(this.hands, g.m.kind)) {
       this.hands[this.hands.indexOf(null)] = g.m
       this.loose.splice(this.loose.indexOf(g), 1)
     } else if (type === 'sink' || type === 'sofa') {

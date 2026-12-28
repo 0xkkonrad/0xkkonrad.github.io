@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js'
 import { edition } from './edition.js'
+import { defaultCast } from './config.js'
 import { person } from './models.js'
 
 // One pass before the opening frame, using the same guest rigs and camera
@@ -56,10 +57,10 @@ export function housePortraits(renderer, players) {
   ctx.putImageData(image, 0, 0)
   const style = document.createElement('style')
   style.id = 'house-portraits'
-  const helper = edition.cast?.[1].id ?? 9
+  const helper = (edition.cast ?? defaultCast)[1].id
   const [a,b,c] = edition.design.colors
   style.textContent = `
-    .face, .market .m-face, #tickets .ticket.runner::before, #notice.runner::before {
+    .face, .market .m-face, .faces button span, #tickets .ticket.runner::before, #notice.runner::before {
       background-image: url("${canvas.toDataURL('image/webp', 0.94)}");
     }
     #tickets .ticket.runner::before, #notice.runner::before {

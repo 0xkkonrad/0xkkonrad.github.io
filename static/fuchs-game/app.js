@@ -1,7 +1,8 @@
 import { edition, read, api, post, languages, builtIn, custom, standard, link } from './edition.js'
-import { houses, valid, encode } from './config.js'
+import { houses, valid, encode, decode, packValid, cleanProfile } from './config.js'
 import { culture } from './culture.js'
 import { local } from './words.js'
+import { editPlayers, lobby, onlineCast } from './players.js'
 import { market } from './market.js'
 import { songURL } from './sound.js'
 
@@ -15,7 +16,15 @@ const returned = q.get('session')
 if (returned) history.replaceState(null, '', link(edition))
 let { design, code, pack } = edition
 let session = read('subscriber'), proof = read('proof')
-let events, playing, pending, selected = false
+let events, playing, pending, cleanup, draft
+function releasePanel() {
+  stopSong()
+  cleanup?.()
+  cleanup = null
+  pending?.close()
+  pending = null
+  delete dialog.dataset.page
+}
 const write = (key, value) => {
   try {
     localStorage.setItem('fuchs.' + key, value)
@@ -50,7 +59,7 @@ function button(parent, label, fn, cls = '') {
   return b
 }
 function show(title, html = '') {
-  stopSong()
+  releasePanel()
   panel.innerHTML = '<h2 id="extensionTitle">' + esc(title) + '</h2>' + html
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
@@ -62,13 +71,13 @@ function download(name, url, label) {
   a.textContent = '↓ ' + label
   panel.append(a)
 }
-function share(params) {
+function share(params, active = {code,lang,pack}) {
   $('#shared')?.remove()
   const wrap = document.createElement('div')
   wrap.id = 'shared'
   const area = document.createElement('textarea')
   area.readOnly = true
-  area.value = link({ code, lang, pack }, params)
+  area.value = link(active, params)
   area.onfocus = () => area.select()
   wrap.append(area)
   button(wrap, t.link, async (b) => {
@@ -123,18 +132,62 @@ function change(next, language = lang, mod = pack, params) {
     language = 'pl'
     mod = standard
   }
-  write('lang', language)
-  write('house', next)
-  write('pack', encode(mod))
+  if (!write('lang', language) || !write('house', next) || (next !== 'FUKS' && !write('pack', encode(mod)))) {
+    // The URL remains usable if local storage is unavailable.
+    share(params, {code:next, lang:language, pack:mod})
+    return
+  }
   location.assign(link({ code: next, lang: language, pack: mod }, params))
 }
 
-function store() {
-  show(t[7] + ' · ' + t[33])
-  const apply = p => { pack = p; selected = true }
-  market({ panel, t, c, pack, apply, share(params) {
-    share({ ...params, house: edition.classic ? 'F1' : code })
-  } })
+function studio(tab='characters',seat=0,fromLobby=false) {
+  draft = { pack: structuredClone(pack), design: structuredClone(design), seat, fromLobby }
+  return openTab(tab)
+}
+const editor = () => studio('design')
+const store = () => studio('mods')
+function tabBar(tab) {
+  dialog.dataset.page='studio'
+  const bar=document.createElement('div')
+  bar.id='editorTabs'
+  for (const [id,label] of [['characters',t.characters],['design',t.building],['mods',t.mods]]) {
+    const b=button(bar,label,()=>openTab(id))
+    b.id=id
+    b.setAttribute('aria-pressed',String(tab===id))
+  }
+  $('#extensionTitle').after(bar)
+}
+function draftEdition() {
+  if (!packValid(draft.pack)) throw Error('Invalid editor settings')
+  return {code:edition.classic?'F1':code,lang,pack:{...draft.pack,cast:draft.pack.cast.map(cleanProfile)}}
+}
+function applyEditor() {
+  const next=draftEdition()
+  const params=draft.fromLobby?{duo:1}:{}
+  if (edition.preview || JSON.stringify(draft.design)!==JSON.stringify(design)) {
+    sessionStorage.setItem('fuchs.draft',JSON.stringify(draft.design))
+    params.preview=1
+  }
+  change(next.code,lang,next.pack,params)
+}
+async function openTab(tab) {
+  if (tab==='design') return houseForm(draft.design)
+  show(t.editor)
+  tabBar(tab)
+  if (edition.classic) panel.insertAdjacentHTML('beforeend','<small class="classicCopy">'+t.copyEdition+'</small>')
+  const root=panel.appendChild(document.createElement('section'))
+  if(tab==='characters') {
+    root.className='characterPane'
+    root.oninput=()=>$('#shared')?.remove()
+    cleanup=editPlayers({root,t,tr,cast:draft.pack.cast,design:draft.design,seat:draft.seat,onSeat:i=>draft.seat=i})
+  } else {
+    root.className='modPane'
+    market({panel:root,t,c,pack:draft.pack,apply:p=>{draft.pack=p},share:params=>share(params,draftEdition())})
+  }
+  const row=panel.appendChild(document.createElement('div'))
+  row.className='editorActions'
+  if(tab==='characters')button(row,t[38],()=>share({},draftEdition())).id='sharePlayers'
+  button(row,draft.fromLobby?t.usePair:t.apply,applyEditor,'primary').id='applyEditor'
 }
 function stopSong() {
   playing?.pause()
@@ -157,10 +210,19 @@ function book() {
   }
 }
 function settings() {
-  show('Fuchs!', '<div class="langs"></div><div class="editionGrid"></div>')
+  show(t.language, '<div class="langs"></div><div class="editionGrid"></div>')
   for (const [id, label] of Object.entries(languages)) {
-    const next = id === 'pl' ? 'FUKS' : edition.classic ? 'F1' : code
-    button($('.langs'), label, () => change(next, id), id === lang ? 'active' : '').lang = id
+    // Selecting a language keeps the current team. Warsaw has its own button.
+    button($('.langs'), label, () => {
+      if (id === lang) return dialog.close()
+      if (!edition.classic) return change(code, id, pack, edition.preview ? {preview:1} : {})
+      let previous = standard
+      const saved = read('pack')
+      if (saved) {
+        try { previous = decode(saved) } catch { /* Leave unusable old settings behind. */ }
+      }
+      change('F1', id, previous)
+    }, id === lang ? 'active' : '').lang = id
   }
   const grid = $('.editionGrid')
   function item(id, icon, caption, fn) {
@@ -169,9 +231,7 @@ function settings() {
     el.insertAdjacentHTML('afterbegin','<img alt="" src="./assets/' + icon + '">')
   }
   item('original','dekiel.svg','Fuks! · Warszawa',() => change('FUKS'))
-  item('design','icons/shelf.webp',t.design, () => editor())
-  item('friends','icons/tankard.webp',t.pairs, together)
-  item('mods','icons/trophy.webp',t[7], store)
+  item('studioLink','icons/shelf.webp',t.editor, () => studio())
   item('songs','icons/guidebook.webp',c.songbook, book)
   item('about','icons/album.webp',tr('About the game|Über das Spiel|O grze|Par spēli|Mängust'), about)
   if (session && api)
@@ -192,9 +252,9 @@ function about() {
   button(panel, t[7], store)
 }
 async function load(key) {
-  if (key.toUpperCase() === 'FUKS') return change('FUKS')
+  if (key.toUpperCase() === 'FUKS') return change('FUKS',lang,standard,draft.fromLobby?{duo:1}:{})
   if (!builtIn(key) && (!custom(key) || !valid((await post('load', {code: key})).config))) throw Error()
-  change(key)
+  change(key, lang, draftEdition().pack, draft.fromLobby?{duo:1}:{})
 }
 function exportHouse() {
   share({ house: code })
@@ -213,27 +273,26 @@ function exportHouse() {
   panel.append(files)
   files.scrollIntoView({ block: 'nearest' })
 }
-async function editor(initial = design) {
-  const d = structuredClone(initial)
+async function houseForm(d) {
   show(
-    c.house,
-    '<div class="preview"></div><label>' +
-      t.choose +
+    t.editor,
+    '<div class="preview"></div><div class="designFields"><label>' +
+      t.facade +
       ' <select id="style">' +
       houses.map((h) => '<option>' + t['house' + h.house] + '</option>').join('') +
       '</select></label>' +
-      '<div class="row">' +
-      t[9] +
+      '<div class="pigments"><label>' +
+      t[9] + '<span>' +
       d.colors
         .map((v, i) => '<input aria-label="' + t[9] + ' ' + (i + 1) + '" type="color" value="' + v + '">')
         .join('') +
-      ' ' +
+      '</span></label><label>' +
       t[8] +
       ' <input aria-label="' +
       t[8] +
       '" type="color" value="' +
       d.wall +
-      '"></div>' +
+      '"></label></div>' +
       '<label>' +
       t.cap +
       ' <select id="cap">' +
@@ -241,12 +300,9 @@ async function editor(initial = design) {
       '</select></label>' +
       '<label>' +
       t[10] +
-      ' <select id="shape"><option>Ⅰ</option><option>Ⅱ</option><option>Ⅲ</option></select></label><div id="look"></div>' +
-      '<p>' +
-      t[11] +
-      (api ? ' ' + t.renew : '') +
-      '</p>',
+      ' <select id="shape"><option>Ⅰ</option><option>Ⅱ</option><option>Ⅲ</option></select></label></div><div id="look"></div>',
   )
+  tabBar('design')
   if (edition.preview) {
     button(panel, tr('Leave preview|Vorschau beenden|Zamknij podgląd|Aizvērt priekšskatījumu|Sulge eelvaade'), () => {
       sessionStorage.removeItem('fuchs.draft')
@@ -280,7 +336,7 @@ async function editor(initial = design) {
       redraw()
     }
   }
-  panel.querySelectorAll('input').forEach(
+  panel.querySelectorAll('input[type=color]').forEach(
     (el, i) =>
       (el.oninput = () => {
         if (i === 3) d.wall = el.value
@@ -292,11 +348,11 @@ async function editor(initial = design) {
 
   button($('#look'), t.preview, () => {
     sessionStorage.setItem('fuchs.draft', JSON.stringify(d))
-    location.assign(link({ code: edition.classic ? 'F1' : code, lang, pack }, { preview: 1 }))
+    location.assign(link(draftEdition(), { preview:1, ...(draft.fromLobby?{duo:1}:{}) }))
   })
-  button(
-    panel,
-    !api ? t[13] : session ? t[14] : t[12] + ' · Stripe',
+  if (api) button(
+    $('#look'),
+    session ? t[14] : t[12] + ' · Stripe',
     async (b) => {
       b.disabled = true
       try {
@@ -306,77 +362,102 @@ async function editor(initial = design) {
           ).join('')
           if (!write('proof', proof)) return
           sessionStorage.setItem('fuchs.draft', JSON.stringify(d))
+          sessionStorage.setItem('fuchs.checkoutPack',encode(draftEdition().pack))
           location.assign((await post('checkout', { proof })).url)
           return
         }
         const submitted = structuredClone(d)
         const result = await post('save', { proof, session, config: submitted })
         if (!/^H1-[\w-]{60}$/.test(result.code)) throw Error()
-        change(result.code, lang, pack, { export: 1 })
+        change(result.code, lang, draftEdition().pack, { export: 1 })
       } finally {
         b.disabled = false
       }
     },
     'primary',
-  ).disabled = !api
-  panel.insertAdjacentHTML(
-    'beforeend',
-    '<h3>' + t[15] + '</h3><input id="code" maxlength="64" placeholder="FUKS · F1 – F4">',
   )
-  button(panel, t[16], async () => {
-    await load($('#code').value.trim())
-  })
-  button(panel, t.builtIn + ' · ' + (code.length === 2 ? code : t[15]), exportHouse)
-  const row = panel.appendChild(document.createElement('div'))
-  button(row, 'Fuks!', () => change('FUKS'))
-  houses.forEach((h, i) =>
-    button(
-      row,
-      'F' + (i + 1),
-      () => {
-        change('F' + (i + 1))
-      },
-      code === 'F' + (i + 1) ? 'active' : '',
-    ),
-  )
+  else $('#look button').className='primary'
+  const note=api ? t[11]+' '+t.renew : tr('Preview for free. Saving a custom house for €4.99/month is currently unavailable.|Kostenlose Vorschau. Das Speichern eigener Häuser für 4,99 €/Monat ist derzeit nicht verfügbar.|Darmowy podgląd. Zapis własnej kwatery za 4,99 €/mies. jest obecnie niedostępny.|Bezmaksas priekšskatījums. Sava nama saglabāšana par 4,99 € mēnesī pašlaik nav pieejama.|Tasuta eelvaade. Oma maja salvestamine hinnaga 4,99 € kuus pole praegu saadaval.')
+  panel.insertAdjacentHTML('beforeend','<small class="supportNote">'+note+'</small><h3>'+t.housePresets+'</h3><div class="presets"></div><div class="loadHouse"><input id="code" maxlength="64"></div>')
+  const row=$('.presets')
+  const params=draft.fromLobby?{duo:1}:{}
+  for (const h of houses) {
+    const key='F'+h.house
+    const pick=button(row, key, () => change(key,lang,draftEdition().pack,params), code===key?'active':'')
+    pick.title=t['house'+h.house]
+    pick.insertAdjacentHTML('afterbegin','<img src="./houses/'+h.house+'.svg" alt="">')
+  }
+  button(row, 'Fuks!', () => change('FUKS',lang,standard,params), code==='FUKS'?'active':'')
+  const input=$('#code')
+  input.placeholder=t[15]
+  input.setAttribute('aria-label',t[15])
+  const submit=button($('.loadHouse'), t[16], () => load(input.value.trim().replace(/^f[1-4]$/i,s=>s.toUpperCase())))
+  input.onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();submit.click()} }
+  button(panel, t.builtIn + ' · ' + (custom(code) ? t[15] : code), exportHouse)
 }
 function online(invite = '') {
-  show(
-    t[4],
-    '<p>' + t[35] + '</p><input id="room" maxlength="8" placeholder="' + t[39] + '"><div id="wait"></div>',
-  )
-  $('#room').value = invite
-  button(panel, t[17], () => enter(''))
-  button(
-    panel,
-    t[18],
-    () => {
-      const id = $('#room').value.trim()
-      if (id && /^[a-z0-9]{8}$/i.test(id)) enter(id)
-      else problem(t[39])
-    },
-    'primary',
-  )
+  show(t[4], '<section id="invite"></section><div id="wait" role="status"></div>')
+  dialog.dataset.page='online'
+  const card=$('#invite')
+  cleanup=onlineCast(card,pack.cast,edition.classic?null:design,t)
+  const actions=document.createElement('div')
+  actions.className='roomActions'
+  card.append(actions)
+  const invited=/^[a-z0-9]{8}$/i.test(invite)
+  if (!invited) {
+    const hint=tr('Create a room and send your friend the link.|Erstelle einen Raum und schick deinem Mitspieler den Link.|Utwórz pokój i wyślij znajomemu link.|Izveido istabu un nosūti draugam saiti.|Loo tuba ja saada sõbrale link.')
+    actions.insertAdjacentHTML('beforeend','<p>'+hint+'</p>')
+    button(actions,t[17],()=>enter(''),'primary')
+  }
+  actions.insertAdjacentHTML('beforeend','<div class="codeEntry"><input id="room" autocomplete="off" maxlength="8"></div>')
+  const field=$('#room')
+  field.value=invited?invite:''
+  field.placeholder=t[39]
+  field.setAttribute('aria-label',t[39])
+  const join=button($('.codeEntry'),t[18],()=>enter(field.value.trim()),invited?'primary':'')
+  function refresh() { join.disabled = !/^[a-z0-9]{8}$/i.test(field.value.trim()) }
+  field.oninput=refresh
+  field.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();join.click()}
+  }
+  refresh()
+  card.insertAdjacentHTML('beforeend','<small>'+t[35]+'</small>')
+  button(panel,'‹ '+t.duo,together).id='backDuo'
 }
 
-function together() {
-  show(t.pairs, '<p>' + t.pairCopy + '</p><p>① WASD · E ' + t.action + ' · ' + t[30] + ' ' + t.dash +
-    '<br>② ← ↑ ↓ → · Enter ' + t.action + ' · ⇧ ' + t.dash + '</p><p>' + t.passRule + '</p>')
-  panel.insertAdjacentHTML('beforeend', '<p>① Q　② /　·　' + t.toss + '</p>')
-  button(panel, t[3], () => location.assign(link(edition, { split: 1 })), 'primary').id = 'split'
-  button(panel, t[4], () => online()).id = 'online'
+function together(){
+  show(t.pairs)
+  dialog.dataset.page='duo'
+  const root=panel.appendChild(document.createElement('div'))
+  root.id='lobby'
+  cleanup=lobby({
+    root,t,cast:pack.cast,design:edition.classic?null:design,button,
+    muted:events.muted(),
+    edit:i=>studio('characters',i,true),
+    split:()=>location.assign(link(edition,{split:1,...(edition.preview?{preview:1}:{})})),
+    online:()=>online(),
+  })
+  // Take Enter on the lobby itself. Keyboard users can still Tab to every button.
+  root.tabIndex=-1
+  root.focus({preventScroll:true})
 }
 async function enter(id) {
   pending?.close()
   $('#shared')?.remove()
-  $('#wait').textContent = '…'
-  const { connect } = await import('./rooms.js')
-  if (!dialog.open || !$('#wait')) return
+  const wait=$('#wait')
+  wait.textContent=t.opening
+  $('.roomActions').hidden=true
+  const { connect } = await import('./rooms.js').catch(() => {
+    if(wait.isConnected) online(id)
+    throw Error('Offline')
+  })
+  if (!dialog.open || !wait.isConnected) return
   const room = pending = connect({
     code: id,
     onCode(code) {
-      $('#wait').innerHTML = '<p>' + t[19] + ' <strong>' + esc(code) + '</strong></p>'
+      wait.innerHTML = '<p>' + t[19] + ' <strong>' + esc(code) + '</strong></p>'
       share({ room: code })
+      panel.append($('#backDuo'))
     },
     onStart(guest) {
       pending = null
@@ -387,6 +468,7 @@ async function enter(id) {
       if (!pending) events.menu()
       pending = null
       show(t[20], '<p>' + t.lost + '</p>')
+      button(panel,'‹ '+t.duo,together,'primary')
     },
   })
 }
@@ -400,14 +482,20 @@ async function init() {
       if (!custom(result.code)) throw Error()
       write('subscriber', returned)
       sessionStorage.removeItem('fuchs.draft')
-      change(result.code, lang, pack, { export: 1 })
+      const saved=sessionStorage.getItem('fuchs.checkoutPack')
+      sessionStorage.removeItem('fuchs.checkoutPack')
+      change(result.code, lang, saved ? decode(saved) : pack, { export: 1 })
     }
   } else if (q.has('room')) online(q.get('room'))
   else if (q.has('export')) {
     history.replaceState(null, '', link(edition))
     await editor()
     exportHouse()
-  } else if (q.has('about')) about()
+  } else if (q.has('duo')) {
+    history.replaceState(null,'',link(edition,edition.preview?{preview:1}:{}))
+    together()
+  } else if (q.has('editor')) studio(['characters','design','mods'].includes(q.get('editor'))?q.get('editor'):'characters')
+  else if (q.has('about')) about()
   else if (q.has('design')) await editor()
 }
 export function extensions(handlers) {
@@ -424,19 +512,29 @@ export function extensions(handlers) {
   }
   const bar = $('#extraBar')
   bar.hidden = false
-  $('#edition span').textContent = edition.preview ? t.preview : lang.toUpperCase()
-  $('#edition').title = t[6]
-  $('#edition').onclick = edition.preview ? () => editor() : settings
+  $('#edition span').textContent = lang.toUpperCase()
+  $('#edition').title = t.language
+  $('#edition').onclick = settings
+  $('#play').setAttribute('translate','no')
+  $('#play').firstChild.textContent = t.play+' '
+  $('#duo b').textContent = t.duo
+  $('#duo small').textContent = t[3]+' · '+t[4]
+  $('#studio b').textContent = t.editor
+  $('#studio small').textContent = [t.characters,t.building,t.mods].join(' · ')
+  $('#studio').onclick = ()=>studio(edition.preview?'design':'characters')
+  if(edition.preview)button(bar,t.preview,editor,'previewLink').id='previewLink'
   $('#duo').onclick = together
   $('#duo').title = t.pairs
-  $('#duo').setAttribute('aria-label', t.pairs)
+  $('#duo').setAttribute('aria-label', t.duo+' · '+t[3]+' · '+t[4])
   if (edition.rules) $('.sessionLength').textContent = Math.floor(pack.rules.seconds/60) + ':' + String(pack.rules.seconds%60).padStart(2,'0')
   dialog.onkeydown = dialog.onkeyup = e => e.stopPropagation()
   dialog.onclose = () => {
-    stopSong()
-    pending?.close()
-    pending = null
-    if (selected) change(edition.classic ? 'F1' : code, lang, pack)
+    if (dialog.open) return
+    const back=dialog.dataset.page==='studio' && draft?.fromLobby
+    releasePanel()
+    draft=null
+    if(back)together()
   }
+  $('#duo').disabled = $('#studio').disabled = $('#edition').disabled = false
   init().catch(() => problem())
 }

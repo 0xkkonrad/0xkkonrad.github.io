@@ -56,10 +56,14 @@ const closedAisle = (state) => {
   const b = state.block
   return b && state.t < b.until - 0.6 ? [b.x, (b.pair[0].seatZ + b.pair[1].seatZ) / 2, 3.72, 0.74] : null
 }
-// Everything that stands in the way tonight. The second fuks never stops
-// walking, so the route ignores him and the steering slows down beside him.
+// The AI runner keeps moving, but a human may stay at the same tap all
+// night. Route around their collision circle, including on the way out.
 function survey(state) {
   const gaps = furniture().slice()
+  if (state.partner) {
+    const other = state.partner.p
+    lower(gaps, other.x, other.z, 1.2, (x, z) => Math.hypot(x - other.x, z - other.z) - 0.54)
+  }
   for (const g of state.people) {
     if (!g.present) continue
     const r = state.p === state.helper && g === state.roamer ? walkerClearance : g.stand ? 0.75 : 0.65
@@ -378,6 +382,7 @@ function stamp(state, trip) {
     state.roamer?.id,
     state.roamer?.roaming.returning,
     standing,
+    state.partner ? Math.round(state.helper.x * 2) + ':' + Math.round(state.helper.z * 2) : '',
     o ? Math.round(o.x * 4) + ':' + Math.round(o.z * 4) : '',
     o ? state.hands.map((m) => (m ? m.kind + (m.fill >= 0.66) : '')).join() : '',
     o ? !!o.order + '/' + !!o.m + '/' + state.dirty : '',

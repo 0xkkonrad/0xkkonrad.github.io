@@ -9,8 +9,10 @@ import { returnLimit } from './returns.mjs'
 // Each person has their own hands, steering, timing gates and animations.
 export function takeOver(n) {
   const p = n.helper
-  const { x, z } = p
-  Object.assign(p, n.p, { x, z, yaw: Math.PI, goal: Math.PI, human: true })
+  // Both can reach the first tap and exchange mugs without moving. Leave
+  // the centre of the kitchen doorway clear for a straight run to the hall.
+  Object.assign(n.p, { x: 1.25, z: 7.45, yaw: 0, goal: 0 })
+  Object.assign(p, n.p, { x: 0, z: 8.2, yaw: Math.PI, goal: Math.PI, human: true })
   const personal = {
     p, helper: n.p, partner: n, human: true, hands: [null,null,null], gestures: [null,null,null],
     pouring: -1, tapKind: 'light', pourTiming: null, pourHead: null, pourFix: null, splitPour: false,
@@ -35,39 +37,40 @@ export function takeOver(n) {
     },
   })
   n.partner = runner
-  let held = false, trip, control = { x: 0, forward: 0 }
+  let held = false, trip, automatic, control = { x: 0, forward: 0 }
   function stop() {
     held = false
-    trip = null
+    trip = automatic = runner.hover = null
     runner.release()
     control = { x: 0, forward: 0 }
     p.dashUntil = 0
   }
-  function use(aim) {
+  function use(aim, pointer = false) {
     if (!aim || ['guestbook','garden','camera','mirror','sofa','water','book','singer','toast'].includes(aim.type)) return
+    if (pointer && !held && timed(actionFor(runner, aim), aim)) return
+    const before = runner.recovery
     runner.use(aim)
+    if (pointer && runner.recovery && !before) automatic = runner.recovery
   }
   function input(cmd) {
     if (cmd.reset) return stop()
-    if (cmd.to != null && !held) {
+    const wasHeld = held
+    held = !!cmd.act
+    if (!held && wasHeld && (!runner.recovery || runner.recovery !== automatic)) runner.lift()
+    // An explicit target and its button-down edge describe one press. Never
+    // fall back to auto-aim if another player just removed the selected item.
+    if (cmd.to != null && !wasHeld) {
       const obj = runnerTarget(runner, cmd.to)
+      trip = null
       if (obj) {
         const near = within(runner, obj)
-        if (near) {
-          runner.hover = obj
-          if (!timed(actionFor(runner, near), near)) use(near)
-        } else trip = begin(runner, { obj })
+        if (near) use(near, true)
+        else trip = begin(runner, { obj })
       }
-    }
-    if (cmd.spot) trip = begin(runner, cmd.spot)
+    } else if (cmd.spot) trip = begin(runner, cmd.spot)
+    else if (cmd.pass) pass(runner)
+    else if (held && !wasHeld && !trip) use(runner.aim)
     if (cmd.x || cmd.forward || cmd.dash) trip = runner.hover = null
-    if (cmd.pass) pass(runner)
-    if (cmd.act !== held) {
-      held = cmd.act
-      if (held) {
-        if (!trip) use(runner.aim)
-      } else runner.lift()
-    }
     control = cmd
   }
   function tick(dt) {
@@ -79,10 +82,7 @@ export function takeOver(n) {
         const aim = trip.obj && within(runner, trip.obj)
         trip = null
         move = control
-        if (aim) {
-          runner.hover = aim.obj
-          if (held || !timed(actionFor(runner, aim), aim)) use(aim)
-        }
+        if (aim) use(aim, true)
       }
     }
     const before = runner.dirty
@@ -95,7 +95,7 @@ export function takeOver(n) {
 export function pass(from) {
   const to = from.partner
   if (!to || distance(from.p, to.p) > handOffReach || acrossWall(from.p, to.p) ||
-      [from, to].some(n => n.charge || n.pouring >= 0 || n.recovery || n.prep || n.p.slip?.until > n.t)) return false
+      [from, to].some(n => n.charge || n.pouring >= 0 || n.recovery || n.prep || n.drinking || n.toasting || n.p.slip?.until > n.t)) return false
   let i = from.waiting.map(g => drinkHand(from.hands,g.order,true)).find(i => i >= 0)
   i ??= from.hands.findIndex(Boolean)
   const m = from.hands[i]

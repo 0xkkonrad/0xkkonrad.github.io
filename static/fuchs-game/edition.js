@@ -46,7 +46,7 @@ export function resolve(search, fallback, saved = {}) {
   }
   return {
     code, classic, lang: classic ? 'pl' : lang, design: builtIn(code) || houses[0],
-    pack, cast: pack.cast.every((p,i) => ['id','name','jacket'].every(k => p[k] === defaultCast[i][k])) ? null : pack.cast,
+    pack, cast: JSON.stringify(pack.cast) === JSON.stringify(defaultCast) ? null : pack.cast,
     rules: JSON.stringify(pack.rules) === JSON.stringify(rules[0]) ? null : pack.rules,
     invalid,
   }

@@ -178,6 +178,13 @@ export function helpRunner(n) {
 
 // Match actual orders, never a later refill for the same guest.
 export function teamBonus(n, order, byHelper) {
+  if (n.team) {
+    // Each human delivery can belong to just one duet.
+    const last = n.team.delivery
+    const paired = last && last.player !== n.p && last.order !== order && n.t <= last.at + 5
+    n.team.delivery = paired ? null : { player: n.p, order, at: n.t }
+    return paired ? 150 : 0
+  }
   const f = n.helper, pair = f.pair
   if (!byHelper && order.cover) return 100
   if (!pair || order !== (byHelper ? pair.his : pair.ours)) return 0

@@ -92,7 +92,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery, roam 
         <div id="rematch"></div>
         <div class="finalActions">
           <button id="again" class="gold">Jeszcze raz ${arrow}</button>
-          ${end ? '<button id="roam">Zostań na kwaterze</button>' : ''}
+          ${end && !n.team ? '<button id="roam">Zostań na kwaterze</button>' : ''}
         </div>
         <div class="finalLinks">
           <button id="openPrints">Pocztówki</button>
@@ -105,7 +105,7 @@ export function renderEnding(ending, n, best, roll, { play, menu, gallery, roam 
   const $ = (s) => ending.querySelector(s)
   $('#again').onclick = () => play(n.preset || n.challenge || { seed: n.seed })
   challenge.ending($('#rematch'), n)
-  if (end) $('#roam').onclick = roam
+  if (end && !n.team) $('#roam').onclick = roam
   $('#awards').onclick = challenge.badges
   $('#toMenu').onclick = menu
   $('#details').onclick = () => details(n)

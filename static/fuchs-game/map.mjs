@@ -240,6 +240,7 @@ export function offers(state) {
   if (state.freeReturns) for (const item of state.empties) if (!item.slide) add(item, 'empty', 2.5, carrying ? 0.72 : -1.35)
   for (const [name, item] of Object.entries(stations)) {
     if (name === 'tap') continue
+    if ((state.human || state.second) && ['guestbook', 'garden', 'camera', 'mirror', 'sofa'].includes(name)) continue
     if (state.afterparty && ['sink', 'sofa', 'cupboard'].includes(name)) continue
     if (name === 'camera' && !canPhotograph(state)) continue
     if ((name === 'guestbook' || name === 'garden') && !canSign(state)) continue
@@ -250,7 +251,7 @@ export function offers(state) {
     // Let fixtures, especially the garden door, win over a passing guest.
     // An explicit tap can still pick anyone in reach.
     if (state.afterparty && person.present && !state.snowball) add(person, 'chat', chatReach, 3)
-    if (!person.present || !person.order || helper.job?.g === person) continue
+    if (!person.present || !person.order || helper.job?.g === person || state.partner?.charge?.obj === person) continue
     // A mug of the right kind that is still settling or short makes him the
     // guest to serve. The press says what the mug still needs.
     const ready = drinkHand(hands, person.order, true) >= 0
@@ -309,6 +310,7 @@ export function target(state, hover = state.hover) {
   // An explicit click or walking right up to a barrier must work even
   // with two full hands. Farther away, preserve normal guest selection.
   if (hovered?.type === 'sweep') return hovered
+  if (state.partner && hovered && !hovered.warning) return hovered
   if (state.helper.split || state.helper.job?.helpUntil > state.t) {
     const partner = options.find(a => a.type === 'helper')
     // A waiting helper must leave the third pour accessible by pointer and keyboard.

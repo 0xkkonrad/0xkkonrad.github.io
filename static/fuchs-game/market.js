@@ -1,4 +1,4 @@
-import { rules, defaultCast, packValid, encode, decode } from './config.js'
+import { rules, cleanProfile, packValid, encode, decode } from './config.js'
 import { culture } from './culture.js'
 
 const storageKey = 'fuchs.mods.v1'
@@ -12,7 +12,7 @@ function clean(p) {
     version: 1,
     title: p.title.trim(),
     rules: { seconds, speed, patience, spills, music },
-    cast: p.cast.map(({ id, name, jacket }) => ({ id, name: name.trim(), jacket })),
+    cast: p.cast.map(cleanProfile),
   }
 }
 
@@ -58,7 +58,7 @@ export function market({ panel, t, c, pack, apply, share }) {
   )
   const download = tr('Export|Exportieren|Eksportuj|Eksportēt|Ekspordi')
   const songs = tr('Song challenges|Liederraten|Zagadki muzyczne|Dziesmu minēšana|Laulumäng')
-  const builtin = rules.map((r) => clean({ version: 1, title: '', rules: r, cast: defaultCast }))
+  const builtin = rules.map((r) => clean({ version: 1, title: '', rules: r, cast: pack.cast }))
   const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const name = (p) => {
     const index = builtin.findIndex((x) => equal(x, p))
@@ -80,7 +80,7 @@ export function market({ panel, t, c, pack, apply, share }) {
 
   // Remove only this view and the link controls appended by the parent.
   function reset() {
-    while (root.nextSibling) root.nextSibling.remove()
+    panel.closest('#panel').querySelector('#shared')?.remove()
     status.textContent = blocked ? t.storage : ''
     root.replaceChildren(status)
     const dialog = panel.closest('dialog')
@@ -166,7 +166,6 @@ export function market({ panel, t, c, pack, apply, share }) {
     const showLink = button(t[38], () => {
       showLink.disabled = true
       share({ mod: encode(active) })
-      panel.lastElementChild?.scrollIntoView({ block: 'nearest' })
     })
     tools.append(
       button(edit, () => editor(active, i)),
@@ -339,44 +338,6 @@ export function market({ panel, t, c, pack, apply, share }) {
       l.prepend(checkbox)
       toggles.append(l)
     }
-    const players = node('div', 'm-grid')
-    const options = node('div', 'm-grid m-fields')
-    const gallery = node('div', 'm-gallery')
-    function player(idx) {
-      const p = draft.cast[idx]
-      players.replaceChildren()
-      draft.cast.forEach((v, k) => {
-        const tab = button(c.novice + ' ' + (k + 1), () => player(k), 'm-player')
-        tab.setAttribute('aria-pressed', String(k === idx))
-        tab.prepend(portrait(v.id, v.jacket))
-        players.append(tab)
-      })
-      const coat = node('label', 'm-field', t[37])
-      const swatch = node('input')
-      swatch.type = 'color'
-      swatch.value = p.jacket
-      swatch.oninput = () => {
-        p.jacket = swatch.value
-        players.children[idx].firstChild.style.setProperty('--coat', p.jacket)
-      }
-      coat.append(swatch)
-      const nick = field(t[36], p, 'name', 16)
-      nick.lastChild.placeholder = c.novice + ' ' + (idx + 1)
-      options.replaceChildren(nick, coat)
-      gallery.replaceChildren()
-      for (let id = 0; id < 19; id++) {
-        const choice = button('', () => {
-          p.id = id
-          players.children[idx].firstChild.replaceWith(portrait(id, p.jacket))
-          for (const face of gallery.children) face.setAttribute('aria-pressed', String(choice === face))
-        })
-        choice.setAttribute('aria-pressed', String(p.id === id))
-        choice.setAttribute('aria-label', t[22] + ' ' + (id + 1))
-        choice.append(portrait(id, 'transparent'))
-        gallery.append(choice)
-      }
-    }
-    player(0)
     const backup = button(download + ' .json', () => {
       try {
         saveFile(draft)
@@ -384,7 +345,7 @@ export function market({ panel, t, c, pack, apply, share }) {
         status.textContent = invalid
       }
     })
-    root.append(top, sliders, toggles, players, options, gallery, backup)
+    root.append(top, sliders, toggles, backup)
   }
 
   browse()

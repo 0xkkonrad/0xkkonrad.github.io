@@ -324,6 +324,10 @@ export function orders(n, room, aim) {
       $('tickets').append(ticket)
       const badge = document.createElement('div')
       badge.className = 'badge'
+      if (n.partner) {
+        ticket.dataset.guest = g.id
+        badge.dataset.guest = g.id
+      }
       if (o.porcelain) {
         const label = d.label + ' w porcelanowym kuflu +' + porcelainBonus
         ticket.title = label
@@ -354,14 +358,24 @@ export function orders(n, room, aim) {
       const face = approaching ? '<span class="face" style="background-position:' + faceAt(g) + '"></span>' : ''
       item.badge.innerHTML = face + (remember ? '<strong>?</strong>' : cup(recipes[o.kind])) + chevron
     }
-    const claimed = assigned === g
-    const cover = claimed && n.helper.job.helpUntil > n.t
+    const step = plan[index]
+    const claimed = assigned === g || !!step.partner
+    const cover = assigned === g && n.helper.job.helpUntil > n.t
+    if (n.partner) {
+      // Ticket actions target the guest or the next actual dispenser. Do
+      // not expose a memory order's answer before it has been revealed.
+      const half = n.hands.some(m => m?.kind === 'half' || (m?.kind === 'blend' && m.fill < .66))
+      const recipe = recipes[o.kind]
+      const tap = recipe.base ? (step.hand >= 0 ? 'berry' : recipe.base) :
+        o.kind === 'blend' ? (half ? 'dark' : 'light') : o.kind
+      if (remember || claimed || step.ready) delete item.ticket.dataset.recipe
+      else if (item.ticket.dataset.recipe !== tap) item.ticket.dataset.recipe = tap
+    }
     const heading = headingTo(n, cover ? n.helper : g)
     if (item.heading !== heading) {
       item.heading = heading
       item.arrow.style.transform = 'rotate(' + heading + 'deg)'
     }
-    const step = plan[index]
     item.ticket.classList.toggle('runner', claimed || n.helper.split?.g === g)
     item.ticket.classList.toggle('cover', cover)
     let instruction

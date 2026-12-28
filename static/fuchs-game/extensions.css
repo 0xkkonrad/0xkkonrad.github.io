@@ -1,7 +1,6 @@
 body:not([data-view='menu']) #extraBar { display:none }
 #extraBar { display:flex }
 #tools #edition { width:auto; padding-inline:.82em; gap:.3em; font-size:.88em; aspect-ratio:auto; border-right:1px solid #d6aa635c }
-#tools #duo { border-right:1px solid #d6aa635c }
 .international h1 { font-size:23cqw }
 #extensions { width:min(94vw, 37em); font-size:clamp(16px,1.25vw,23px); scrollbar-color:#bf9c60 var(--ink) }
 #extensions h2 { font-size:clamp(1.34em,5vw,2em); color:var(--gold); padding-right:1.55em; overflow-wrap:anywhere; margin-bottom:.55em }
@@ -56,3 +55,20 @@ body:not([data-view='menu']) #extraBar { display:none }
 @media (orientation:portrait) { .localPair { flex-direction:column } }
 #partnerWait { position:fixed; top:40%; left:50%; transform:translateX(-50%); color:var(--gold); background:var(--ink); padding:.5em 1em; z-index:12; pointer-events:none }
 #partnerWait:empty { display:none }
+#pairCurtain {position:fixed;inset:0;display:grid;justify-items:center;place-content:center;gap:1em;background:var(--ink);color:var(--gold);z-index:90}
+#pairCurtain img {width:min(230px,40vw)}
+#pairCurtain a {color:var(--cream)}
+#playerTag {font-size:.92em;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mint)}
+#playerTag[data-seat="2"] {color:var(--aqua)}
+#playerTag[data-seat]::before {content:'❶ ';font-size:1.04em}
+#playerTag[data-seat="2"]::before {content:'❷ '}
+#passDrink {position:absolute;bottom:max(15vh,94px);right:12px;min-height:44px;background:var(--ink);color:var(--gold);border:1px solid;padding:.45em .8em;z-index:5;font-size:min(18px,4.2vw)}
+.touch #passDrink {bottom:calc(var(--edge-b) + var(--action) + 10px);font-size:15px}
+.touch.leftHanded #passDrink {right:auto;left:10px}
+#tickets .ticket[data-guest] {pointer-events:auto;cursor:pointer;touch-action:none}
+#tickets .ticket[data-guest]:hover {outline:1px solid var(--gold)}
+@media (max-width:490px) {
+  #pocket:has(#playerTag:not([hidden])) {gap:4px;padding-inline:5px;font-size:14px}
+  #pocket:has(#playerTag:not([hidden])) :is(.shiftClock svg,#scoreLine small) {display:none}
+  #pocket:has(:is(#mood,#drinks):not([hidden])) #playerTag {display:none}
+}

@@ -11,7 +11,8 @@ function signalling() {
   })
 }
 
-const prefix = 'fuchs-hall-2-'
+// The player and mug messages changed shape in 2.1. Avoid pairing incompatible clients.
+const prefix = 'fuchs-hall-3-'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const codeForHost = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => alphabet[n % alphabet.length]).join('')

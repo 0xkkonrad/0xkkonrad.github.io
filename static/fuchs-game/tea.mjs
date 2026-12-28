@@ -43,7 +43,7 @@ export function useKettle(n, tap) {
   } else if (k.phase === 'idle') {
     const orders = n.waiting.filter(g => g.order.kind === 'tea').length
     if (!orders) { n.note('Brak zamówień na herbatę', 1.4); return }
-    const alreadyMade = [...n.hands, ...n.loose.map((s) => s.m), n.helper.job?.m].filter(m => m?.kind === 'tea').length
+    const alreadyMade = [...n.hands, ...(n.partner?.hands || []), ...n.loose.map((s) => s.m), n.helper.job?.m].filter(m => m?.kind === 'tea').length
     const brewing = [n.kettle, n.secondKettle].filter(pot => pot && ['heating', 'ready', 'steeped'].includes(pot.phase))
     if (alreadyMade + brewing.length >= orders) { n.note('Herbata już gotowa', 1.4); return }
     Object.assign(k, { phase: 'heating', errand: false, readyAt: n.t + heatSeconds, boilAt: n.t + heatSeconds + boilSeconds, served: n.served })

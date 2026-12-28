@@ -53,9 +53,28 @@ export const foamNames = { flat: 'Bez piany', tall: 'Z pianą' }
 // Assign each filled mug once. First honour preferences, then complete
 // drinks, then bases still needing syrup. Never bind a mug to a guest.
 export function prepPlan(n, waiting = n.waiting) {
-  const available = n.hands.map((m) => (m && m.fill >= 0.66 ? m : null))
+  // Both screens allocate the same mugs in seat order. A teammate's slot
+  // is never a usable index in the local hands.
+  const second = n.partner && (n.human || n.second)
+  const players = !n.partner ? [n] : second ? [n.partner, n] : [n, n.partner]
+  const available = players.flatMap(player => player.hands.map(m => m && m.fill >= 0.66 ? m : null))
   // The runner's mug is already promised. It needs no second copy from the bar.
   const plan = waiting.map(g => ({ order: g.order, hand: -1, ready: g === n.helper?.job?.g }))
+  const claim = (row, slot, complete) => {
+    if (players[Math.floor(slot / drinkLimit)] === n) row.hand = slot % drinkLimit
+    else row.partner = true
+    row.ready = complete
+    available[slot] = null
+  }
+  if (n.partner) {
+    for (const [seat, player] of players.entries()) {
+      const charge = player.charge
+      if (!charge) continue
+      const row = plan[waiting.indexOf(charge.obj)]
+      const slot = seat * drinkLimit + charge.hand
+      if (row && available[slot]?.kind === row.order.kind) claim(row, slot, true)
+    }
+  }
   if (!available.some(Boolean)) return plan
   for (const preference of ['porcelain', 'head', null]) {
     for (const row of plan) {
@@ -63,9 +82,7 @@ export function prepPlan(n, waiting = n.waiting) {
       const i = available.findIndex((m) =>
         m?.kind === row.order.kind && (!preference || m[preference] === row.order[preference]))
       if (i < 0) continue
-      row.hand = i
-      row.ready = true
-      available[i] = null
+      claim(row, i, true)
     }
   }
   for (const row of plan) {
@@ -73,8 +90,7 @@ export function prepPlan(n, waiting = n.waiting) {
     if (row.ready || !base) continue
     const i = available.findIndex((m) => m?.kind === base)
     if (i < 0) continue
-    row.hand = i
-    available[i] = null
+    claim(row, i, false)
   }
   return plan
 }
@@ -82,7 +98,7 @@ export function prepPlan(n, waiting = n.waiting) {
 // still be finished. A spilled tea needs a fresh brew.
 export function unwantedHands(n) {
   const plan = prepPlan(n)
-  const pending = plan.filter((r) => !r.ready && r.hand < 0)
+  const pending = plan.filter((r) => !r.ready && !r.partner && r.hand < 0)
   const unwanted = []
   for (const [i, m] of n.hands.entries()) {
     if (!m || plan.some((r) => r.hand === i)) continue
@@ -95,7 +111,7 @@ export function unwantedHands(n) {
 }
 
 export function syrupStep(n, plan = prepPlan(n)) {
-  const pending = plan.filter((r) => !r.ready && recipes[r.order.kind].base)
+  const pending = plan.filter((r) => !r.ready && !r.partner && recipes[r.order.kind].base)
   const spare = pending.find((r) => r.hand >= 0)
   if (spare) return spare
   // A single mug can still be mixed by explicitly using the syrup tap,

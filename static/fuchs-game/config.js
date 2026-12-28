@@ -26,6 +26,13 @@ export const defaultCast = [
   { name: '', id: 9, jacket: '#26374c' },
   { name: '', id: 3, jacket: '#86383c' },
 ]
+export const beards = ['none','pencil','curl','handlebar','walrus','horseshoe','chops','goatee','beard','fork','shovel']
+export const frames = ['none','round','square','gold','monocle','pince','cat']
+export function cleanProfile(p) {
+  const clean = { name:p.name.trim(), id:p.id, jacket:p.jacket }
+  for (const k of ['hair','tie','beard','glasses']) if (Object.hasOwn(p,k)) clean[k]=p[k]
+  return clean
+}
 export function profile(p) {
   return !!(
     p &&
@@ -35,7 +42,10 @@ export function profile(p) {
     Number.isInteger(p.id) &&
     p.id >= 0 &&
     p.id < 19 &&
-    rgb(p.jacket)
+    rgb(p.jacket) &&
+    (p.hair === undefined || rgb(p.hair)) && (p.tie === undefined || rgb(p.tie)) &&
+    (p.beard === undefined || beards.includes(p.beard)) &&
+    (p.glasses === undefined || frames.includes(p.glasses))
   )
 }
 export function validRules(r) {
@@ -75,5 +85,6 @@ export function decode(s) {
     ),
   )
   if (!packValid(p)) throw Error()
+  p.cast = p.cast.map(cleanProfile)
   return p
 }

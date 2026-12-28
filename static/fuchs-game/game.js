@@ -1,6 +1,8 @@
 import { edition, link } from './edition.js'
 import { takeOver, pass } from './partner.mjs'
 import { snapshot, receive } from './replica.mjs'
+import { secondView } from './local-view.mjs'
+import { local as labels } from './words.js'
 import { partnerControls } from './partner-controls.js'
 import { extensions } from './app.js'
 import { localize, translate } from './localize.js'
@@ -30,7 +32,7 @@ import { createScene } from './scene.js'
 import { dashCooldown, walk } from './physics.mjs'
 import { startLesson, lessonCue } from './lesson.mjs'
 import { Night } from './night.mjs'
-import { acrossWall, canSign, clamp, angle, distance, firstCaller, foyerRug, stations, target } from './map.mjs'
+import { acrossWall, handOffReach, canSign, clamp, angle, distance, firstCaller, foyerRug, stations, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
 import { fullHandsHint, pourHand, stockHint } from './kitchen.mjs'
@@ -59,6 +61,7 @@ const canvas = $('world'),
   ending = $('ending')
 const keys = new Set()
 const options = new URLSearchParams(location.search)
+const words = labels(edition.lang)
 let channel, remote, synced = false, lastSync = 0, lastCommand = 0
 const embedded = self !== top && options.has('seat')
 // Keys physically down, kept through pauses and calls, which clear only the ones in play.
@@ -468,10 +471,11 @@ $('screen').hidden = !document.fullscreenEnabled
 let leaving = false
 $('screen').onclick = async () => {
   try {
-    if (document.fullscreenElement) {
+    const screen = channel?.local ? parent.document : document
+    if (screen.fullscreenElement) {
       leaving = true
-      await document.exitFullscreen()
-    } else await document.documentElement.requestFullscreen()
+      await screen.exitFullscreen()
+    } else await screen.documentElement.requestFullscreen()
   } catch {
     leaving = false
     $('screen').hidden = true
@@ -533,7 +537,10 @@ function show(next) {
 function menu() {
   if (channel) {
     remote?.close()
+    $('playerTag').hidden = $('passDrink').hidden = true
+    channel.onData = null
     if (remote) {
+      $('pause').title = translate('Pauza (Esc)')
       $('pause').onclick = pause
       $('pause').setAttribute('aria-label', translate('Pauza'))
       if (options.has('room')) history.replaceState(null, '', link(edition))
@@ -570,7 +577,16 @@ function play(dare, tutorialMode) {
     night.mod = edition.rules
     night.unscaled = duration - night.mod.seconds
   }
-  if (channel) night.team = takeOver(night)
+  if (channel) {
+    night.team = takeOver(night)
+    lastSync = 0
+    lastCommand = performance.now()
+  } else {
+    const tag = $('playerTag')
+    tag.textContent = edition.cast?.[0].name || ''
+    tag.hidden = !tag.textContent
+    delete tag.dataset.seat
+  }
   if (tutorialMode === 'lesson') startLesson(night)
   night.floorArrows = !!night.lesson || (!hasArrived && !best && !dare && !practiced)
   night.coaching = tutorialMode === 'coach'
@@ -859,6 +875,7 @@ function gardenTap(point) {
 function pause() {
   if (paused() || camera?.active || (mode === 'play' && night.phase !== 'play')) return
   resetInput()
+  channel?.clearInput?.()
   const winter = winterSeason() && {
     enabled: () => winterEnabled,
     toggle() {
@@ -903,7 +920,7 @@ $('pause').onclick = $('rules').onclick = pause
 $('pause').addEventListener('touchend', e => {
   if (e.cancelable) e.preventDefault()
   const { clientX, clientY } = e.changedTouches[0]
-  if (e.currentTarget.contains(document.elementFromPoint(clientX, clientY))) pause()
+  if (e.currentTarget.contains(document.elementFromPoint(clientX, clientY))) $('pause').onclick()
 }, { passive: false })
 const tutorial = () => play(undefined, 'lesson')
 $('tutorial').onclick = tutorial
@@ -935,7 +952,7 @@ function finish() {
 // Free roam has its own simulation. No service timers, pending rituals or score
 // writes can survive the verdict, even if midnight interrupted a pour.
 function roam() {
-  if (channel) { channel.send(snapshot(night,true)); channel.onData = null }
+  if (channel) return
   guestbook.leaveResult()
   const result = night
   night = new Night(fx, result.seed)
@@ -1052,15 +1069,15 @@ function showHint(tip) {
   if (tip === lastHint) return
   lastHint = tip
   const panel = $('hint')
-  const key = /^(Przytrzymaj )?E +· +/.exec(tip)
+  const key = /^(Przytrzymaj )?(Enter|E) +· +/.exec(tip)
   if (!key) {
     panel.textContent = tip
     return
   }
   const action = document.createElement('kbd')
   action.className = 'actionKey'
-  action.setAttribute('aria-label', 'E lub lewy przycisk myszy')
-  action.innerHTML = 'E' + icon('leftClick')
+  action.setAttribute('aria-label', key[2] === 'E' ? 'E lub lewy przycisk myszy' : 'Enter')
+  action.innerHTML = key[2] + icon('leftClick')
   panel.replaceChildren(key[1] || '', action, ' · ' + tip.slice(key[0].length))
 }
 $('halfPour').innerHTML = picture('half')
@@ -1319,6 +1336,12 @@ function hud(aim = night.aim) {
     lastNotice = notice
     $('notice').textContent = notice.text
     $('notice').className = notice.byHelper ? 'runner' : notice.priority > 1 ? 'bad' : ''
+  }
+  if (channel) {
+    const reachable = n.partner && !n.frozen && !garden && n.phase==='play' &&
+      !n.charge && n.pouring<0 && !n.recovery && !n.prep && (n.hands.some(Boolean)||n.dirty) &&
+      distance(n.p,n.helper)<=handOffReach && !acrossWall(n.p,n.helper)
+    $('passDrink').toggleAttribute('hidden',!reachable)
   }
   orders(n, room, aim)
   call(n, room, summoned)
@@ -1730,6 +1753,16 @@ canvas.addEventListener(
   },
   { passive: false },
 )
+$('tickets').onpointerdown = e => {
+  const seat = e.target.closest('[data-guest]')?.dataset.guest
+  if (seat==null || !night?.team || !active() || e.button !== 0) return
+  const guest = night.people[Number(seat)]
+  if (!guest?.order) return
+  e.preventDefault()
+  canvas.setPointerCapture(e.pointerId)
+  const chosen = recipes[e.target.closest('[data-guest]').dataset.recipe] || guest
+  pointAt(track(e), chosen, chosen)
+}
 $('tags').onpointerdown = (e) => {
   if (!active() || e.button !== 0 || !e.target.dataset.recipe) return
   e.preventDefault()
@@ -1979,8 +2012,9 @@ function heldPointers(now) {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) document.addEventListener(type, endPointer)
 function blurGame() {
   // Keys let go in another window never send their keyup here.
+  if (channel?.local && !document.hidden) return
   down.clear()
-  if (remote || (channel?.local && !document.hidden)) { keys.clear(); return }
+  if (remote) { keys.clear(); return }
   if ((active() || night?.looking || choosingVerse() || inRitual()) && !paused()) pause()
   mix()
 }
@@ -2061,8 +2095,18 @@ function advance(dt) {
     arrive(done)
   }
 }
+$('passDrink').onclick = () => {
+  if (remote) remote.handoff()
+  else if (active() && night.team) pass(night)
+}
 function join(connection, guest) {
   channel = connection
+  const i = guest ? 1 : 0
+  const tag = $('playerTag')
+  tag.hidden = false
+  tag.dataset.seat = String(i+1)
+  tag.textContent = edition.cast?.[i].name || words.player + ' ' + (i+1)
+  $('passDrink').textContent = (touch() ? '' : guest && channel.local ? '. ↗ ' : 'Q ↗ ') + words.toss
   if (guest) {
     night = new Night(fx)
     night.second = true
@@ -2070,19 +2114,34 @@ function join(connection, guest) {
     night.helper = night.partner.p
     night.visible = new Set()
     night.frozen = true
-    remote = partnerControls(channel,night,room,menu)
-    channel.onData = state => {
-      if (!receive(night,state)) return channel.fail()
+    remote = partnerControls(channel,()=>night,room,menu)
+    channel.reset = remote.reset
+    channel.onData = (state,frozen) => {
+      if (connection !== channel) return
+      if (connection.local) {
+        if (night.partner !== state) night = secondView(state)
+        night.frozen = frozen
+      } else if (!receive(night,state)) return connection.fail()
       synced = true
     }
     started = true
     if (!channel.local) { unlockClips(); spatialSound() }
     show('play')
     if (channel.local) { muted = true; mix() }
-    $('pause').onclick = menu
-    $('pause').setAttribute('aria-label', '×')
+    if (channel.local) $('pause').onclick = channel.togglePause
+    else {
+      $('pause').onclick = menu
+      $('pause').setAttribute('aria-label',words.leave)
+      $('pause').title = words.leave
+    }
     return
   }
+  channel.reset = () => { keys.clear(); down.clear(); resetInput() }
+  channel.pause = onlyPause => {
+    if (modal.open && !onlyPause && modal.dataset.panel === 'pause') resume()
+    else if (!paused()) pause()
+  }
+  channel.ritual = () => paused() || camera?.active || opening || eventCard || inRitual() || choosingVerse() || night?.cantus?.open || night?.eks?.active
   channel.onData = cmd => {
     lastCommand = performance.now()
     const team = night?.team
@@ -2100,10 +2159,11 @@ function frame(now) {
   requestAnimationFrame(frame)
   if (channel && !remote && night?.team) {
     const frozen = blocked()
-    if (frozen || now - lastCommand > 1250) night.team.stop()
+    if (frozen || (!channel.local && now - lastCommand > 1250)) night.team.stop()
     if (now - lastSync >= (channel.local ? 0 : frozen ? 220 : 40)) {
       lastSync = now
-      channel.send(snapshot(night,frozen))
+      if (channel.local) channel.send(night,frozen)
+      else channel.send(snapshot(night,frozen))
     }
   }
   if (document.hidden || paused()) return
@@ -2257,10 +2317,10 @@ try {
 }
 menu()
 if (room) challenge.setup(play, album.savedRolls())
-extensions({ play, menu, problem, gallery, join })
-if (room && embedded) {
+extensions({ play, menu, problem, gallery, join, muted:()=>muted })
+if (embedded) {
   try {
-    if (parent.location.origin === location.origin) parent.localSeats?.(window, join)
+    if (parent.location.origin === location.origin) parent.localSeats?.(window, room ? join : null)
   } catch { /* Cross-origin frames cannot become local players. */ }
 }
 requestAnimationFrame(frame)

@@ -1,5 +1,5 @@
 const params = new URLSearchParams(location.search)
-if (params.has('split') && self === top) {
+if (params.has('split') && !params.has('seat')) {
   const { split } = await import('./split.js')
   split()
 } else {

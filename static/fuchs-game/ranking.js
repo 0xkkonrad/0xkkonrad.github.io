@@ -2,7 +2,7 @@ import { translate } from './localize.js'
 import { dayInWarsaw } from './challenge.mjs'
 import { points } from './moments.mjs'
 
-export const version = '2.0.0'
+export const version = '2.1.0'
 const season = 1
 // Keep Fuchs results on the device until it has its own public board.
 const endpoint = ''

@@ -1,4 +1,5 @@
 import { edition } from './edition.js'
+import { defaultCast } from './config.js'
 import * as T from './vendor/three.module.min.js'
 import { affiliation, colours, bandColours, isFilister } from './regalia.mjs'
 
@@ -8,8 +9,10 @@ export const gold = 0xe7ac53,
   black = 0x12141d
 // The original affiliation ids also direct guest behaviour and dialogue.
 // Change only their clothing and the enamel shared with the house fixtures.
-const capStyle = edition.classic ? 0 : edition.design.hat
-export const welecja = edition.classic ? colours.welecja : edition.design.colors.map(hex => parseInt(hex.slice(1), 16))
+const pigment = hex => parseInt(hex.slice(1), 16)
+const regalia = design => design && { hat: design.hat, colors: design.colors.map(pigment) }
+const house = edition.classic ? null : regalia(edition.design)
+export const welecja = house?.colors ?? colours.welecja
 export const sides = [-1, 1]
 
 export function put(parent, obj, x = 0, y = 0, z = 0) {
@@ -206,8 +209,9 @@ function stitch(p, c, points, width, segments) {
 // The otok follows the temples. The cloth above it has a rolled seam and
 // shallow folds, with a flat centre for the embroidery. All parts bake into
 // the existing head mesh (or the moving hat joint on a fuks).
-function capCloth(cap, kind, distant) {
-  const [colour, middle, bottom] = edition.classic ? colours[kind] : welecja
+function capCloth(cap, kind, distant, uniform) {
+  const [colour, middle, bottom] = uniform?.colors ?? colours[kind]
+  const capStyle = uniform?.hat
   const fuks = kind === 'fuks'
   const n = distant ? 10 : 20
   const rim = (width, depth, y, lift, folds = 0) =>
@@ -230,7 +234,7 @@ function capCloth(cap, kind, distant) {
     facets(cap, c, data)
     last = next
   }
-  if (!edition.classic) {
+  if (uniform) {
     let centre
     if (capStyle === 4) {
       // The Stürmer folds forward over its strap. Tilt the crown as it
@@ -357,8 +361,7 @@ function poloniaRosette(crown, distant) {
   }
 }
 
-function embroideredStar(cap) {
-  const [, fill, centre] = welecja
+function embroideredStar(cap, [, fill, centre]) {
   const crown = group(cap, 0, 0.14, 0)
   const tip = (i) => {
     const radius = i % 2 ? 0.082 : 0.186
@@ -401,20 +404,20 @@ function flourish(p, colour) {
   )
 }
 
-function barrelCap(cap, distant) {
+function barrelCap(cap, distant, colors) {
   const drum = group(cap, 0, 0.073, -0.046)
   drum.rotation.x = -0.12
   const n = distant ? 12 : 28
-  welecja.forEach((c, i) => cyl(drum, c, 0, (2.5 - i) * 0.036, 0, 0.184, 0.184, 0.036, n))
+  colors.forEach((c, i) => cyl(drum, c, 0, (2.5 - i) * 0.036, 0, 0.184, 0.184, 0.036, n))
   for (const y of [0, 0.108]) cyl(drum, gold, 0, y, 0, 0.187, 0.187, 0.007, n)
-  cyl(drum, welecja[0], 0, 0.112, 0, 0.171, 0.171, 0.005, n)
+  cyl(drum, colors[0], 0, 0.112, 0, 0.171, 0.171, 0.005, n)
   flourish(group(drum, 0, 0.117, 0), gold)
 }
 
-function cords(cap) {
+function cords(cap, colors) {
   // Drape three cords along the front strap between the two brass studs.
   for (const s of sides) ball(cap, gold, s * 0.263, 0.057, 0, 0.023)
-  welecja.forEach((c, i) => {
+  colors.forEach((c, i) => {
     const path = Array.from({ length: 11 }, (_, j) => {
       const t = (j * PI) / 10
       return [0.261 * Math.cos(t), 0.069 - i * 0.017 + Math.sin(t) * 0.01, 0.272 * Math.sin(t)]
@@ -426,17 +429,17 @@ function cords(cap) {
   flourish(fold, gold)
 }
 
-export function dekiel(p, kind, x, y, z, distant = false) {
+export function dekiel(p, kind, x, y, z, distant = false, uniform = house) {
   const cap = group(p, x, y, z)
-  if (capStyle === 3) {
-    barrelCap(cap, distant)
+  if (uniform?.hat === 3) {
+    barrelCap(cap, distant, uniform.colors)
     return cap
   }
-  capCloth(cap, kind, distant)
+  capCloth(cap, kind, distant, uniform)
   capPeak(cap, distant)
-  if (!edition.classic) {
-    if (capStyle === 2) embroideredStar(cap)
-    if (capStyle === 4) cords(cap)
+  if (uniform) {
+    if (uniform.hat === 2) embroideredStar(cap, uniform.colors)
+    if (uniform.hat === 4) cords(cap, uniform.colors)
     return cap
   }
   if (kind === 'welecja') rosette(group(cap, 0, 0.141, 0), 0xe1eaf2, distant)
@@ -721,8 +724,8 @@ export function bottleOpener(parent) {
 
 // One continuous fold over the right shoulder and round the opposite hip.
 // The black fuks cap has its own palette, separate from the green band.
-function sash(body, id, distant = false) {
-  const stripe = edition.classic ? bandColours[affiliation(id)] : welecja
+function sash(body, id, distant = false, uniform = house) {
+  const stripe = uniform?.colors ?? bandColours[affiliation(id)]
   const width = id === 9 ? 0.111 / stripe.length : id === 1 ? 0.059 : 0.042
   const path = distant
     ? [
@@ -748,17 +751,31 @@ function sash(body, id, distant = false) {
   }
 }
 
-export function person(p, id, player = false) {
+const bowTie = id => [2, 6, 3, 18, 11, 9].includes(id)
+
+export function faceDefaults(id) {
+  const [hair, , tie, beard, glasses] = cast[id]
+  const hex = color => '#' + color.toString(16).padStart(6, '0')
+  return { bow: bowTie(id), hair: hex(hair), tie: hex(tie), beard: beard ?? 'none', glasses: glasses ?? 'none' }
+}
+
+// The preview can try on any house's colours without changing the current game.
+export function person(p, id, player = false, preview = null) {
   const role = player === 'hero' ? 0 : player === 'runner' ? 1 : -1
-  const costume = !edition.classic && role >= 0 ? edition.cast?.[role] : null
+  const uniform = preview ? regalia(preview.design) : house
+  const costume = uniform && role >= 0 ? preview?.profile ?? edition.cast?.[role] ?? defaultCast[role] : null
   if (costume) id = costume.id
-  const [hair, original, tie, style, specs, skin] = cast[id]
-  const suit = costume ? parseInt(costume.jacket.slice(1), 16) : original
+  const [baseHair, original, baseTie, beard, glasses, skin] = cast[id]
+  const suit = costume?.jacket ? pigment(costume.jacket) : original
+  const hair = costume?.hair ? pigment(costume.hair) : baseHair
+  const tie = costume?.tie ? pigment(costume.tie) : baseTie
+  const style = costume?.beard === 'none' ? null : costume?.beard ?? beard
+  const specs = costume?.glasses === 'none' ? null : costume?.glasses ?? glasses
   const f = characters[id]
   const kind = affiliation(id),
     elder = isFilister(id)
   const fuks = id === 9,
-    bow = id === 2 || id === 6 || id === 3 || id === 18 || id === 11 || fuks
+    bow = bowTie(id)
   const body = group(p),
     head = group(body, 0, 1.55, 0)
   const { r, g, b } = new T.Color(skin)
@@ -789,14 +806,14 @@ export function person(p, id, player = false) {
   ball(body, gold, 0.19, 1.224, 0.204, 0.021, 0.022, 0.008)
   panel(body, shirt, [0.181, 1.13, 0.185], [0.229, 1.179, 0.183], [0.286, 1.128, 0.175])
   const banda = player === 'hero' ? group(body) : body
-  sash(banda, id)
+  sash(banda, id, false, uniform)
   if (banda !== body) bake(banda)
   body.scale.set(f.build, f.height, 1)
   head.scale.set(f.width / f.build, (f.jaw === 'long' ? 1.09 : f.jaw === 'round' ? 0.95 : 1) / f.height, 1)
   const face = group(head, 0, 0.06, 0)
   skull(face, skin, f.jaw)
   // The brimless Tönnchen leaves the top of the original open face visible.
-  if (capStyle === 3) ball(face, hair, 0, 0.197, 0, 0.236, 0.076, 0.199, true)
+  if (uniform?.hat === 3) ball(face, hair, 0, 0.197, 0, 0.236, 0.076, 0.199, true)
   ball(face, hair, 0, 0.079, -0.078, 0.257, 0.207, 0.192, true)
   const eyes = group(face, 0, 0.012, 0.223)
   const mouth = group(face, 0, -0.145, 0.235)
@@ -820,11 +837,11 @@ export function person(p, id, player = false) {
         ? 0.62
         : 0.28
     }
-  const hat = dekiel(face, kind, 0, 0.171, -0.015)
+  const hat = dekiel(face, kind, 0, 0.171, -0.015, false, uniform)
   hat.rotation.set(-0.035, 0, f.tilt)
   if (player) {
-    // The player is seen mostly from the back. Keep the cap black and give
-    // the collar, jacket seam and curls a silhouette of their own.
+    // The player is seen mostly from the back. Give the collar, jacket seam
+    // and curls a silhouette of their own.
     for (let i = -3; i <= 3; i++) {
       const a = i * 0.415
       const curl = ball(
