@@ -47,7 +47,8 @@
 }
 
 /* Dressing room and the shared toast. */
-#tools #previewLink {width:auto;aspect-ratio:auto;padding-inline:.6em;font-size:.86em;border-left:1px solid #bf9c60}
+#tools :is(#previewLink,#leaveClassic) {width:auto;aspect-ratio:auto;padding-inline:.6em;font-size:.86em;border-left:1px solid #bf9c60}
+#extensions .editionGrid .leaveClassic {grid-column:1/-1;color:var(--gold);padding:.48em}
 #extensions[data-page] { --line:#b79a5b88; font-size:clamp(15px,1.15vw,20px);width:min(95vw,44em);padding:clamp(15px,2.4vmin,32px);max-height:95dvh;box-shadow:0 12px 80px #0006; }
 #extensions[data-page] h2 {margin-bottom:.55em;font:400 clamp(23px,3vw,34px)/1.12 var(--display);letter-spacing:.01em;text-wrap:balance}
 #extensions[data-page] form {position:relative;z-index:3;top:-.2em;right:-.2em}
@@ -59,7 +60,6 @@
 #editorTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 1em;clear:both;border-block:1px solid var(--line);position:sticky;top:0;z-index:2;background:var(--ink)}
 #extensions #editorTabs button {font-size:1.1em;background:var(--ink);border:0;border-bottom:3px solid transparent;padding:.44em .15em}
 #extensions #editorTabs button[aria-pressed=true] {border-color:var(--gold);color:var(--gold);background:var(--green)}
-#extensions .classicCopy {display:block;color:#ffdd97;margin-bottom:1em}
 #extensions .duet {display:grid;position:relative;grid-template-columns:repeat(2,minmax(0,1fr));gap:.88em}
 #extensions .playerCard {--accent:var(--mint);position:relative;display:grid;grid-template-columns:minmax(0,1fr);padding:0;gap:0;overflow:hidden;border:1px solid var(--line);background:#0b2b2a;color:var(--cream)}
 #extensions .playerCard[data-seat="1"] {--accent:var(--aqua)}

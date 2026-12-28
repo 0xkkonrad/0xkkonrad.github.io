@@ -30,7 +30,10 @@ export function resolve(search, fallback, saved = {}) {
   const q = new URLSearchParams(search)
   const requested = q.get('house') || q.get('preset') || q.get('code')
   const lang = [q.get('lang'), saved.lang, fallback, 'de'].find((s) => Object.hasOwn(languages, s))
-  let code = normalizeCode(requested || (q.has('lang') ? null : saved.house)) || 'F1'
+  // Older versions remembered Welecja as the default. Its fixed cast and
+  // language belong only to an explicit code, never a new visit.
+  const savedHouse = normalizeCode(saved.house)
+  let code = normalizeCode(requested) || (!q.has('lang') && savedHouse !== welecjaCode && savedHouse) || 'F1'
   let invalid = false
   if (code !== welecjaCode && !builtIn(code) && !custom(code)) {
     invalid = Boolean(requested)
@@ -56,9 +59,15 @@ export function link({ code, lang, pack }, params = {}) {
   return location.origin + location.pathname + '?' + qs
 }
 const browser = typeof document !== 'undefined'
+const saved = browser ? { lang: read('lang'), house: read('house'), pack: read('pack') } : {}
+const fallback = browser ? navigator.language.slice(0, 2) : 'de'
 export const edition = browser
-  ? resolve(location.search, navigator.language.slice(0, 2), { lang: read('lang'), house: read('house'), pack: read('pack') })
+  ? resolve(location.search, fallback, saved)
   : resolve('?house=' + welecjaCode)
+// Normal preferences stay separate from the temporary Polish game. In
+// particular, its standard pair must never overwrite the editor's players.
+const linkLanguage = browser && new URLSearchParams(location.search).get('lang')
+export const regular = edition.classic ? resolve('', Object.hasOwn(languages, linkLanguage) ? linkLanguage : fallback, saved) : edition
 if (custom(edition.code)) {
   try {
     const { config } = await post('load', { code: edition.code })
@@ -75,7 +84,8 @@ edition.baseDesign = edition.design
 if (browser && !edition.classic && new URLSearchParams(location.search).has('preview')) {
   try {
     const draft = JSON.parse(sessionStorage.getItem('fuchs.draft'))
-    if (valid(draft)) {
+    const base = sessionStorage.getItem('fuchs.draftBase')
+    if ((!base || base === edition.code) && valid(draft)) {
       edition.design = draft
       edition.preview = true
     }

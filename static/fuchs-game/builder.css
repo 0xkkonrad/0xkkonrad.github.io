@@ -12,9 +12,9 @@
 }
 #extensions:is([data-tab=characters],[data-tab=design]) #panel {
   height:100%;display:grid;
-  grid-template-areas:"head" "stage" "foot";
+  grid-template-areas:"head tabs code" "stage stage stage" "foot foot foot";
   grid-template-rows:var(--head) minmax(0,1fr) var(--foot);
-  grid-template-columns:minmax(0,1fr)
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1.42fr)
 }
 #extensions:is([data-tab=characters],[data-tab=design]) #extensionTitle {
   grid-area:head;align-self:center; font-size:1.55em; text-transform:uppercase;
@@ -25,7 +25,7 @@
   top:0;right:.7em;height:var(--head);z-index:4
 }
 #extensions:is([data-tab=characters],[data-tab=design]) #editorTabs {
-  grid-area:head;position:static;display:flex;justify-content:center;align-items:stretch;
+  grid-area:tabs;position:static;display:flex;justify-content:center;align-items:stretch;
   margin:0;border-top:none;z-index:auto;background:rgba(4,23,26,.36);border-bottom-color:var(--faint)
 }
 #extensions:is([data-tab=characters],[data-tab=design]) #editorTabs button {
@@ -173,10 +173,6 @@
 #extensions:is([data-tab=characters],[data-tab=design]) #applyEditor {
   margin-left:0!important;min-width:9em;clip-path:polygon(5% 0,95% 0,100% 17%,100% 83%,95% 100%,5% 100%,0 83%,0 17%)
 }
-#extensions:is([data-tab=characters],[data-tab=design]) .classicCopy {
-  margin:0;
-  font-size:.78em;line-height:1.18;text-wrap:balance
-}
 #extensions:is([data-tab=characters],[data-tab=design]) #shared,#extensions:is([data-tab=characters],[data-tab=design]) #panel>.problem {
   position:absolute;bottom:var(--foot);right:1em;max-width:calc(100% - 2em);width:25em;
   background:#0b302e;padding:.8em;border:1px solid #d5b36c;z-index:4
@@ -240,7 +236,8 @@
 @media(max-width:760px),(max-height:540px) and (orientation:landscape) {
   #extensions:is([data-tab=characters],[data-tab=design]) {--head:46px;--foot:55px; width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;margin:0;font-size:15px}
   #extensions:is([data-tab=characters],[data-tab=design]) #extensionTitle {position:absolute;width:1px;height:1px;overflow:hidden;padding:0}
-  #extensions:is([data-tab=characters],[data-tab=design]) #editorTabs {padding:0 47px 0 0;align-items:stretch}
+  #extensions:is([data-tab=characters],[data-tab=design]) #panel {grid-template-areas:"tabs code" "stage stage" "foot foot";grid-template-columns:1fr 1.24fr}
+  #extensions:is([data-tab=characters],[data-tab=design]) #editorTabs {align-items:stretch}
   #extensions:is([data-tab=characters],[data-tab=design]) #editorTabs button {flex:1;padding:.12em .25em;font-size:1em}
   #extensions:is([data-tab=characters],[data-tab=design]) >form {right:0}
   #extensions:is([data-tab=characters],[data-tab=design]) .builderPane {display:grid;grid-template-columns:1fr;grid-template-rows:clamp(155px,calc(100% - 353px),54%) auto minmax(0,1fr)}
@@ -371,11 +368,41 @@
   #extensions .presetsStyles span {padding:.1em}
   #extensions .housePane .detailsPane:has(.presetsStyles) .footnote {padding-top:.38em}
 }
-.housePane .loadHouse {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4em}
-#extensions .housePane .loadHouse input {width:100%;min-width:0}
-#extensions .housePane input[aria-invalid=true] {border-color:var(--warning)}
-.loadHouse [role=alert] {grid-column:1/-1;color:var(--warning);font-size:.88em}
+/* Keep direct code entry beside the tabs, above the model on small phones. */
+#extensions #panel .loadHouse {
+  grid-area:code;position:relative;inset:auto;display:grid;align-items:center;
+  grid-template-columns:auto minmax(0,1fr) auto;gap:0;align-self:center;
+  margin:0 4.2em 0 auto;width:min(17em,calc(100% - 5em))
+}
+#extensions .loadHouse label {font-size:.9em;font-weight:550;padding-right:.6em;color:#e5e8d2;white-space:nowrap}
+#extensions .loadHouse :is(input,button) {margin:0;min-height:40px;height:2.55em;padding:.35em .62em}
+#extensions .loadHouse input {width:100%;min-width:0;font-size:max(16px,1em);height:100%;text-align:center;letter-spacing:.035em;background:#071e21;border-right:none}
+#extensions .loadHouse button {font-weight:620;color:var(--gold);background:#153d39}
+#extensions .loadHouse button:hover {background:#205349;border-color:var(--gold)}
+#extensions .loadHouse input[aria-invalid=true] {border-color:var(--warning)}
+.loadHouse [role=alert] {
+  position:absolute;top:calc(100% + .18em);right:0;color:var(--warning);font-size:.9em;
+  background:#081e21;border:1px solid currentColor;padding:.45em .7em;max-width:100%
+}
 .loadHouse [role=alert]:empty {display:none}
+@media(max-width:980px) {
+  #extensions #panel .loadHouse {margin-right:56px;width:min(18em,calc(100% - 64px));font-size:14px}
+  #extensions:is([data-tab=characters],[data-tab=design]) #editorTabs button {padding-inline:.88em}
+}
+@media(max-height:540px) and (orientation:landscape) {
+  #extensions #panel .loadHouse {margin-right:47px;width:min(18em,calc(100% - 54px))}
+  #extensions[data-page=studio] .close {min-height:var(--head)}
+  #extensions .loadHouse :is(input,button) {min-height:34px;padding:.2em .5em}
+}
+@media(max-width:600px) {
+  #extensions:is([data-tab=characters],[data-tab=design]) #panel {
+    grid-template-areas:"tabs" "code" "stage" "foot";grid-template-columns:minmax(0,1fr);
+    grid-template-rows:var(--head) 49px minmax(0,1fr) var(--foot)
+  }
+  #extensions:is([data-tab=characters],[data-tab=design]) #editorTabs {padding-right:45px}
+  #extensions #panel .loadHouse {margin:auto;width:min(92%,24em);font-size:15px}
+  #extensions .loadHouse :is(input,button) {min-height:38px}
+}
 #extensions .housePane .endPreview {min-height:36px;font-size:.91em;color:var(--gold);border-color:var(--faint)}
 .housePane .reorder {display:flex;gap:.43em}
 #extensions .housePane .reorder button {flex:1;min-height:36px;padding:.4em;font-size:.86em}

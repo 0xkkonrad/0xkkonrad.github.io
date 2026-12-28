@@ -83,8 +83,6 @@ export function editPlayers({root,t,tr,draft}) {
   const title=el(control,'h3','stepTitle')
   const fields=el(control,'div','wheels')
   const info=el(control,'div','footnote')
-  const warning=panel.querySelector('.classicCopy')
-  if(warning)control.append(warning)
   const anchorKey=()=>document.activeElement?.dataset?.action
   function aim(next,angle) {
     inView=next
@@ -122,7 +120,6 @@ export function editPlayers({root,t,tr,draft}) {
   }
   function select(id) {
     tab=draft.section=id
-    if(warning)warning.hidden=id!=='identity'
     tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.part===id)))
     title.textContent=w[id]
     control.scrollTop=0

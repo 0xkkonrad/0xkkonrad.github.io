@@ -55,6 +55,7 @@ const extra = {
   rightShift:'Right Shift|⇧ rechts|Prawy Shift|Labais Shift|Parem Shift',
   waitFirst:'Waiting for player 1|Warte auf Spieler 1|Czekam na gracza 1|Gaida 1. spēlētāju|Ootame 1. mängijat',
   editor:'Editor|Editor|Edytor|Redaktors|Redaktor',
+  leaveClassic:'Leave Welecja|Welecja verlassen|Wyjdź z Welecji|Iziet no Welecja|Lahku Welecjast',
   characters:'Characters|Figuren|Postacie|Tēli|Tegelased',
   building:'House|Haus|Kwatera|Nams|Maja',
   back:'Back|Zurück|Wstecz|Atpakaļ|Tagasi',

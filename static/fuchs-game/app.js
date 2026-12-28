@@ -1,10 +1,11 @@
-import { edition, read, api, post, languages, custom, standard, link } from './edition.js'
-import { houses, welecjaCode, valid, encode, decode, packValid, cleanProfile } from './config.js'
+import { edition, regular, read, api, post, languages, custom, standard, link } from './edition.js'
+import { houses, welecjaCode, normalizeCode, builtIn, valid, encode, decode, packValid, cleanProfile } from './config.js'
 import { culture } from './culture.js'
 import { local } from './words.js'
 import { lobby, onlineCast } from './players.js'
 import { editPlayers } from './builder.js'
-import { editHouse, sameHouse, presetCode } from './house-builder.js'
+import { editHouse, sameHouse, presetCode, originalHouse } from './house-builder.js'
+import { houseWords } from './house-words.js'
 import { societyTerms } from './societies.js'
 import { shieldSVG } from './shield.js'
 import { songURL } from './sound.js'
@@ -99,21 +100,52 @@ function share(params, active = {code,lang,pack}) {
   area.select()
   wrap.scrollIntoView({ block: 'nearest' })
 }
-function change(next, language = lang, players = pack, params) {
-  if (next === welecjaCode) {
-    language = 'pl'
-    players = standard
+function change(next, language = regular.lang, players = regular.pack, params = {}) {
+  const special = next === welecjaCode
+  const target = special ? {code:next,lang:'pl',pack:standard} : {code:next,lang:language,pack:players}
+  // Keep the regular house and pair when visiting the fixed Polish preset.
+  // A fresh URL also removes obsolete preset/code aliases and preview flags.
+  let remembered = next
+  if (special) {
+    remembered = regular.code
+    if (!edition.classic) {
+      const selected = activeCode(draft.design)
+      if (selected) remembered = selected
+      else if (!savePreview(remembered)) return
+      try {
+        if (selected) sessionStorage.removeItem('fuchs.returnPreview')
+        else sessionStorage.setItem('fuchs.returnPreview',remembered)
+      } catch { /* The URL works even without session storage. */ }
+    }
   }
-  if (!write('lang', language) || !write('house', next) || (next !== welecjaCode && !write('pack', encode(players)))) {
-    // The URL remains usable if local storage is unavailable.
-    share(params, {code:next, lang:language, pack:players})
-    return
-  }
-  location.assign(link({ code: next, lang: language, pack: players }, params))
+  const saved = write('house', remembered) &&
+    write('lang', language) && write('pack', encode(players))
+  const url = link(target, saved ? params : {...params,temporary:1})
+  if (edition.classic) location.replace(url)
+  else location.assign(url)
+}
+function leaveClassic(language = regular.lang) {
+  let preview = false
+  try {
+    preview = sessionStorage.getItem('fuchs.returnPreview') === regular.code
+    sessionStorage.removeItem('fuchs.returnPreview')
+  } catch { /* A regular house still works without a preview. */ }
+  change(regular.code,language,regular.pack,preview?{preview:1}:{})
+}
+function savePreview(base) {
+  if (!valid(draft.design)) return problem()
+  try {
+    sessionStorage.setItem('fuchs.draft',JSON.stringify(draft.design))
+    sessionStorage.setItem('fuchs.draftBase',base)
+    return true
+  } catch { problem(t.storage) }
 }
 
 function studio(tab='characters',seat=0,fromLobby=false,houseSection) {
-  draft = { pack: structuredClone(pack), design: structuredClone(design), seat, fromLobby, houseSection }
+  // Create the read-only exhibit once. Tab changes and resets must never
+  // reconstruct it from the running game after the user starts editing.
+  draft = { pack: structuredClone(regular.pack), design: structuredClone(design), seat, fromLobby, houseSection }
+  if (edition.classic && tab === 'design') draft.design = originalHouse()
   return openTab(tab)
 }
 const editor = () => studio('design')
@@ -136,30 +168,71 @@ function activeCode(d) {
 }
 function draftEdition() {
   if (!packValid(draft.pack)) throw Error('Invalid editor settings')
-  return {code:activeCode(draft.design) || (edition.classic?'F1':code),lang,pack:{...draft.pack,cast:draft.pack.cast.map(cleanProfile)}}
+  const key=activeCode(draft.design) || (edition.classic?'F1':code)
+  return {code:key,lang:key===welecjaCode?'pl':regular.lang,pack:{...draft.pack,cast:draft.pack.cast.map(cleanProfile)}}
 }
 function applyEditor() {
+  if (draft.input !== undefined) return $('.loadHouse').requestSubmit()
   const next=draftEdition()
   const params=draft.fromLobby?{duo:1}:{}
   if (!activeCode(draft.design)) {
-    if (!valid(draft.design))return problem()
-    try {sessionStorage.setItem('fuchs.draft',JSON.stringify(draft.design))}
-    catch {return problem(t.storage)}
+    if (!savePreview(next.code)) return
     params.preview=1
   }
-  change(next.code,lang,next.pack,params)
+  change(next.code,regular.lang,next.pack,params)
+}
+function codeEntry() {
+  const area=document.createElement('form')
+  area.className='loadHouse'
+  area.innerHTML='<label for="code"></label><input id="code" maxlength="128" autocapitalize="none" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-describedby="codeError"><button type="submit"></button><span id="codeError" role="alert"></span>'
+  panel.append(area)
+  const input=area.querySelector('input'), submit=area.querySelector('button'), error=area.querySelector('span')
+  area.querySelector('label').textContent=t[15]
+  submit.textContent=t[16]
+  input.placeholder='F1–F8'
+  input.value=draft.input ?? activeCode(draft.design) ?? ''
+  input.onfocus=()=>input.select()
+  input.oninput=()=>{
+    draft.input=input.value
+    error.textContent=''
+    input.removeAttribute('aria-invalid')
+  }
+  area.onsubmit=async e=>{
+    e.preventDefault()
+    if (submit.disabled) return
+    const source=input.value
+    const key=normalizeCode(source) || (edition.classic ? regular.code : '')
+    submit.disabled=true
+    try {
+      if (!builtIn(key) && key!==welecjaCode && !(custom(key) && valid((await post('load',{code:key})).config))) throw Error()
+      if (!area.isConnected || !dialog.open || input.value!==source) return
+      change(key,regular.lang,draftEdition().pack,draft.fromLobby?{duo:1}:{})
+    } catch {
+      error.textContent=houseWords(t,tr).badCode
+      input.setAttribute('aria-invalid','true')
+      input.focus()
+      input.select()
+    } finally { submit.disabled=false }
+  }
+  return ()=>{
+    delete draft.input
+    error.textContent=''
+    input.removeAttribute('aria-invalid')
+    input.value=activeCode(draft.design) ?? ''
+  }
 }
 async function openTab(tab) {
   show(t.editor)
   tabBar(tab)
-  if (edition.classic && tab!=='design') panel.insertAdjacentHTML('beforeend','<small class="classicCopy">'+t.copyEdition+'</small>')
+  if (tab==='characters' && draft.design.house===0) draft.design=structuredClone(houses[0])
+  const syncCode=codeEntry()
   const root=panel.appendChild(document.createElement('section'))
   const row=panel.appendChild(document.createElement('div'))
   row.className='editorActions'
   if(tab==='design') {
     root.className='builderPane housePane'
     const builder=editHouse({
-      root,row,t,tr,draft,activeCode,load,apply:applyEditor,classic:edition.classic,
+      root,row,t,tr,draft,activeCode,syncCode,apply:applyEditor,
       shareUrl:house=>link({...draftEdition(),code:house}),
       save:api?saveHouse:null, saveLabel:session?t[14]:t[12]+' · Stripe',
       leave:edition.preview?leavePreview:null,
@@ -167,8 +240,6 @@ async function openTab(tab) {
     cleanup=builder.dispose
     return builder
   }
-  // The fixed house has its own cast. Outfit changes start a separate house.
-  if(draft.design.house===0)draft.design=structuredClone(houses[0])
   root.className='builderPane characterPane'
   root.oninput=()=>$('#shared')?.remove()
   cleanup=editPlayers({root,t,tr,draft,lang})
@@ -203,19 +274,14 @@ function book() {
 function settings() {
   show(t.language, '<div class="langs"></div><div class="editionGrid"></div>')
   for (const [id, label] of Object.entries(languages)) {
-    // Switching out of the Polish house restores the last edited pair.
     button($('.langs'), label, () => {
+      if (edition.classic) return leaveClassic(id)
       if (id === lang) return dialog.close()
-      if (!edition.classic) return change(code, id, pack, edition.preview ? {preview:1} : {})
-      let previous = standard
-      const saved = read('pack')
-      if (saved) {
-        try { previous = decode(saved) } catch { /* Leave unusable old settings behind. */ }
-      }
-      change('F1', id, previous)
+      change(code, id, pack, edition.preview ? {preview:1} : {})
     }, id === lang ? 'active' : '').lang = id
   }
   const grid = $('.editionGrid')
+  if (edition.classic) button(grid,t.leaveClassic,()=>leaveClassic(),'leaveClassic')
   function item(id, icon, caption, fn) {
     const el = button(grid, caption, fn)
     el.id = id
@@ -241,13 +307,9 @@ function about() {
   button(panel, t[15], houseCodes)
   button(panel, songbook + ' · ' + c.songs.length, book)
 }
-async function load(key) {
-  if (key === welecjaCode) return change(welecjaCode,lang,standard,draft.fromLobby?{duo:1}:{})
-  if (!custom(key) || !valid((await post('load', {code: key})).config)) throw Error()
-  change(key, lang, draftEdition().pack, draft.fromLobby?{duo:1}:{})
-}
 function leavePreview() {
   sessionStorage.removeItem('fuchs.draft')
+  sessionStorage.removeItem('fuchs.draftBase')
   change(code,lang,draftEdition().pack,draft.fromLobby?{duo:1}:{})
 }
 async function saveHouse() {
@@ -263,7 +325,7 @@ async function saveHouse() {
   }
   const result=await post('save',{proof,session,config:submitted})
   if(!custom(result.code))throw Error()
-  change(result.code,lang,players,{export:1})
+  change(result.code,regular.lang,players,{export:1})
 }
 function online(invite = '') {
   show(t[4], '<section id="invite"></section><div id="wait" role="status"></div>')
@@ -344,6 +406,8 @@ async function enter(id) {
 }
 async function init() {
   if (edition.invalid) problem(t[32])
+  if (q.has('temporary')) problem(t.storage)
+  if (normalizeCode(read('house'))===welecjaCode) write('house',regular.code)
   if (custom(code)) write('house',code)
   if (returned && proof && /^cs_(test|live)_[a-zA-Z0-9]{8,180}$/.test(returned)) {
     const d = JSON.parse(sessionStorage.getItem('fuchs.draft') || 'null')
@@ -354,7 +418,7 @@ async function init() {
       sessionStorage.removeItem('fuchs.draft')
       const saved=sessionStorage.getItem('fuchs.checkoutPack')
       sessionStorage.removeItem('fuchs.checkoutPack')
-      change(result.code, lang, saved ? decode(saved) : pack, { export: 1 })
+      change(result.code, regular.lang, saved ? decode(saved) : pack, { export: 1 })
     }
   } else if (q.has('room')) {
     if (onlineEnabled) online(q.get('room'))
@@ -396,6 +460,12 @@ export function extensions(handlers) {
   $('#studio small').textContent = [t.characters,t.building].join(' · ')
   $('#studio').onclick = ()=>studio(edition.preview?'design':'characters')
   if(edition.preview)button(bar,t.preview,editor,'previewLink').id='previewLink'
+  if (edition.classic) {
+    const exit=button(bar,welecjaCode+' ×',()=>leaveClassic(),'leaveClassic')
+    exit.setAttribute('aria-label',t.leaveClassic)
+    exit.title=t.leaveClassic
+    exit.id='leaveClassic'
+  }
   $('#duo').onclick = together
   $('#duo').title = t.pairs
   $('#duo').setAttribute('aria-label', t.duo+' · '+modes)
