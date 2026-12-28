@@ -163,7 +163,6 @@ function song(title, score, ...lines) {
 
 export const culture = {
   de: {
-    city: 'Tübingen',
     event: 'Kneipe',
     toast: 'Auf die Freundschaft!',
     novice: 'Fuchs',
@@ -212,7 +211,7 @@ export const culture = {
         'Weiter reicht der Stoff nicht aus!',
       ),
       song(
-        'Auf dem Neckar',
+        'Auf dem Fluss',
         dawn.de,
         'Unterm Steg im Morgenrot',
         'schaukelt sacht ein leeres Boot.',
@@ -238,7 +237,6 @@ export const culture = {
     ],
   },
   pl: {
-    city: 'Warszawa',
     event: 'Knajpa',
     toast: 'Za przyjaźń!',
     novice: 'Fuks',
@@ -272,7 +270,6 @@ export const culture = {
     songs: printed.map(row => ({ ...row, lyrics: lines[row.id].join('\n') })),
   },
   en: {
-    city: 'Ithaca',
     event: 'Homecoming',
     toast: 'To old friends and new!',
     novice: 'New member',
@@ -324,8 +321,8 @@ export const culture = {
         'Morning on the quad',
         dawn.en,
         'Daylight on the windowsill,',
-        'one last song for College Hill.',
-        'McGraw Tower starts to chime,',
+        'one more song while all is still.',
+        'Now the clock begins to chime,',
         'bikes below it ring in time.',
       ),
       song(
@@ -347,7 +344,6 @@ export const culture = {
     ],
   },
   lv: {
-    city: 'Rīga',
     event: 'Viesu vakars',
     toast: 'Par draudzību!',
     novice: 'Fuksis',
@@ -391,14 +387,14 @@ export const culture = {
         'Trīs krāsas',
         colours,
         'Viena krāsa saulītei,',
-        'otra mūsu Daugavai,',
+        'otra mūsu upītei,',
         'trešā mūsu draudzībai,',
         'lai tā zied kā ābele!',
       ),
       song(
-        'Rīga mostas',
+        'Rīts aust',
         dawn.lv,
-        'Rīga mostas, zvani skan,',
+        'Rīts jau aust un zvani skan,',
         'saule pretī smaida man.',
         'Pāri tiltam tramvajs iet,',
         'pirmo dziesmu sliedes dzied!',
@@ -422,7 +418,6 @@ export const culture = {
     ],
   },
   et: {
-    city: 'Tartu',
     event: 'Külalisõhtu',
     toast: 'Sõpruse terviseks!',
     novice: 'Rebane',
@@ -466,14 +461,14 @@ export const culture = {
         'Kolm värvi',
         colours,
         'Üks on sõbra silmades,',
-        'teine Toome lehtedes.',
+        'teine kaselehtedes.',
         'Kolmas läigib jõevees',
         'otse meie maja ees.',
       ),
       song(
-        'Hommik Emajõel',
+        'Hommik jõel',
         dawn.et,
-        'Emajõel on valge loor,',
+        'Jõe peal on valge loor,',
         'sillal laulab väike koor.',
         'Esimene buss on teel,',
         'meie laul ei lõpe veel!',

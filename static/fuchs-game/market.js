@@ -1,10 +1,11 @@
 import { rules, cleanProfile, packValid, encode, decode } from './config.js'
 import { culture } from './culture.js'
+import { mountPortrait } from './tailor.js'
 
 const storageKey = 'fuchs.mods.v1'
 const clock = (seconds) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 
-// Only the five rule values and two player descriptions can cross the file boundary.
+// Only the rules, society and player descriptions can cross the file boundary.
 function clean(p) {
   if (!packValid(p)) throw Error('mod')
   const { seconds, speed, patience, spills, music } = p.rules
@@ -13,6 +14,7 @@ function clean(p) {
     title: p.title.trim(),
     rules: { seconds, speed, patience, spills, music },
     cast: p.cast.map(cleanProfile),
+    ...(p.society ? {society:p.society} : {}),
   }
 }
 
@@ -30,12 +32,11 @@ function button(label, fn, cls) {
   return b
 }
 
-function portrait(id, color) {
-  const el = node('span', 'm-face')
-  el.style.backgroundPosition = (id % 5) * 25 + '% ' + (Math.floor(id / 5) * 100) / 3 + '%'
-  el.style.setProperty('--coat', color)
-  el.setAttribute('aria-hidden', 'true')
-  return el
+function portrait(player) {
+  const canvas = node('canvas', 'm-face')
+  canvas.style.setProperty('--coat', player.jacket)
+  canvas.setAttribute('aria-hidden', 'true')
+  return canvas
 }
 
 function saveFile(p) {
@@ -47,7 +48,7 @@ function saveFile(p) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
 
-export function market({ panel, t, c, pack, apply, share }) {
+export function market({ panel, t, c, design, pack, apply, share }) {
   const locale = [culture.en, culture.de, culture.pl, culture.lv, culture.et].indexOf(c)
   const tr = (row) => row.split('|')[Math.max(0, locale)]
   const edit = tr('Edit|Bearbeiten|Edytuj|Rediģēt|Muuda')
@@ -58,7 +59,7 @@ export function market({ panel, t, c, pack, apply, share }) {
   )
   const download = tr('Export|Exportieren|Eksportuj|Eksportēt|Ekspordi')
   const songs = tr('Song challenges|Liederraten|Zagadki muzyczne|Dziesmu minēšana|Laulumäng')
-  const builtin = rules.map((r) => clean({ version: 1, title: '', rules: r, cast: pack.cast }))
+  const builtin = rules.map((r) => clean({ version: 1, title: '', rules: r, cast: pack.cast, society:pack.society }))
   const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const name = (p) => {
     const index = builtin.findIndex((x) => equal(x, p))
@@ -79,7 +80,13 @@ export function market({ panel, t, c, pack, apply, share }) {
   status.setAttribute('role', 'alert')
 
   // Remove only this view and the link controls appended by the parent.
+  let portraits = []
+  function release() {
+    portraits.forEach(rig => rig.dispose())
+    portraits = []
+  }
   function reset() {
+    release()
     panel.closest('#panel').querySelector('#shared')?.remove()
     status.textContent = blocked ? t.storage : ''
     root.replaceChildren(status)
@@ -111,14 +118,10 @@ export function market({ panel, t, c, pack, apply, share }) {
     const on = equal(p, active)
     const el = button('', () => choose(p), 'm-card')
     el.setAttribute('aria-pressed', String(on))
-    if (icon) {
-      const art = node('img')
-      art.src = './assets/icons/' + icon + '.webp'
-      art.alt = ''
-      el.append(art)
-    } else {
-      el.append(portrait(p.cast[0].id, p.cast[0].jacket))
-    }
+    const art = node('img')
+    art.src = './assets/icons/' + (icon || 'tankard') + '.webp'
+    art.alt = ''
+    el.append(art)
     const label = node('span')
     label.append(
       node('b', '', name(p)),
@@ -149,9 +152,10 @@ export function market({ panel, t, c, pack, apply, share }) {
     const label = node('div')
     label.append(
       node('strong', '', name(active)),
-      node('small', '', active.cast.map((p, n) => p.name || c.novice + ' ' + (n + 1)).join('  ·  ')),
+      node('small', '', active.cast.map((p, n) => p.name || t.player + ' ' + (n + 1)).join('  ·  ')),
     )
-    summary.append(...active.cast.map((p) => portrait(p.id, p.jacket)), label)
+    const faces = active.cast.map(portrait)
+    summary.append(...faces, label)
     const r = active.rules
     const details = node('div', 'm-facts')
     const facts = [
@@ -193,6 +197,7 @@ export function market({ panel, t, c, pack, apply, share }) {
     }
     selected.append(summary, details, tools)
     root.append(selected)
+    portraits = faces.map((canvas, i) => mountPortrait(canvas, active.cast[i], i, design))
   }
 
   function importView() {
@@ -349,4 +354,5 @@ export function market({ panel, t, c, pack, apply, share }) {
   }
 
   browse()
+  return release
 }

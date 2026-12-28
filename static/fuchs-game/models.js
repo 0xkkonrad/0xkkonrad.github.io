@@ -1,7 +1,10 @@
 import { edition } from './edition.js'
-import { defaultCast } from './config.js'
+import { defaultCast, styles } from './config.js'
 import * as T from './vendor/three.module.min.js'
 import { affiliation, colours, bandColours, isFilister } from './regalia.mjs'
+import { dressCap, dressBand } from './regalia.js'
+import { measurements, jacket, haircut, complexion } from './player-shapes.js'
+export { addStandingPose } from './player-shapes.js'
 
 export const PI = Math.PI
 export const gold = 0xe7ac53,
@@ -239,7 +242,7 @@ function capCloth(cap, kind, distant, uniform) {
     if (capStyle === 4) {
       // The Stürmer folds forward over its strap. Tilt the crown as it
       // rises and shift its centre toward the peak of the visor.
-      const ivory = 0xfff0d7
+      const ivory = uniform.crownColor ?? 0xfff0d7
       const fold = (radius, depth, y, z, slope) =>
         rim(radius, depth, y, 0).map(([x, h, d]) => [x, h - slope * d, d + z])
       band(ivory, rim(0.253, 0.263, 0.056, 0.034))
@@ -255,7 +258,7 @@ function capCloth(cap, kind, distant, uniform) {
       if (capStyle === 1) {
         // The Teller overhang is in the crown only. A wider visor would
         // leave daylight between its ends and the sides of the head.
-        band(gold, rim(0.259, 0.266, 0.046, 0.042))
+        band(uniform.braidColor ?? gold, rim(0.259, 0.266, 0.046, 0.042))
         band(colour, rim(0.342, 0.346, 0.089, 0.018))
         band(colour, rim(0.339, 0.343, 0.133, 0))
         band(colour, rim(0.327, 0.332, 0.146, 0))
@@ -264,14 +267,14 @@ function capCloth(cap, kind, distant, uniform) {
         band(colour, rim(0.263, 0.27, 0.049, 0.042, 0.3))
         band(colour, rim(0.261, 0.267, 0.096, 0.019, 0.8))
         band(colour, rim(0.242, 0.249, 0.122, 0.009, 1))
-        band(gold, rim(0.235, 0.242, 0.126, 0.008, 1))
+        band(uniform.braidColor ?? gold, rim(0.235, 0.242, 0.126, 0.008, 1))
         band(colour, rim(0.206, 0.211, 0.138, 0))
         centre = [0, 0.138, 0]
       }
     }
     const top = []
     for (let i = 0; i < n; i++) top.push(...last[i], ...last[(i + 1) % n], ...centre)
-    facets(cap, capStyle === 4 ? 0xfff7e6 : colour, top)
+    facets(cap, capStyle === 4 ? (uniform.crownColor ?? 0xfff7e6) : colour, top)
     return
   }
   band(bottom, rim(0.255, 0.262, 0.017, 0.047))
@@ -288,7 +291,7 @@ function capCloth(cap, kind, distant, uniform) {
   facets(cap, colour, top)
 }
 
-function facets(p, colour, data) {
+export function facets(p, colour, data) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(data, 3))
   shape(p, geo, colour, 0, 0, 0)
@@ -404,14 +407,14 @@ function flourish(p, colour) {
   )
 }
 
-function barrelCap(cap, distant, colors) {
+function barrelCap(cap, distant, { colors, bare, braidColor = gold }) {
   const drum = group(cap, 0, 0.073, -0.046)
   drum.rotation.x = -0.12
   const n = distant ? 12 : 28
   colors.forEach((c, i) => cyl(drum, c, 0, (2.5 - i) * 0.036, 0, 0.184, 0.184, 0.036, n))
-  for (const y of [0, 0.108]) cyl(drum, gold, 0, y, 0, 0.187, 0.187, 0.007, n)
+  for (const y of [0, 0.108]) cyl(drum, braidColor, 0, y, 0, 0.187, 0.187, 0.007, n)
   cyl(drum, colors[0], 0, 0.112, 0, 0.171, 0.171, 0.005, n)
-  flourish(group(drum, 0, 0.117, 0), gold)
+  if (!bare) flourish(group(drum, 0, 0.117, 0), braidColor)
 }
 
 function cords(cap, colors) {
@@ -432,14 +435,14 @@ function cords(cap, colors) {
 export function dekiel(p, kind, x, y, z, distant = false, uniform = house) {
   const cap = group(p, x, y, z)
   if (uniform?.hat === 3) {
-    barrelCap(cap, distant, uniform.colors)
+    barrelCap(cap, distant, uniform)
     return cap
   }
   capCloth(cap, kind, distant, uniform)
   capPeak(cap, distant)
   if (uniform) {
-    if (uniform.hat === 2) embroideredStar(cap, uniform.colors)
-    if (uniform.hat === 4) cords(cap, uniform.colors)
+    if (!uniform.bare && uniform.hat === 2) embroideredStar(cap, uniform.colors)
+    if (!uniform.bare && uniform.hat === 4) cords(cap, uniform.colors)
     return cap
   }
   if (kind === 'welecja') rosette(group(cap, 0, 0.141, 0), 0xe1eaf2, distant)
@@ -542,7 +545,7 @@ function skull(face, skin, jaw) {
   shape(face, geo, skin, 0, 0, 0)
 }
 
-function noseShape(face, kind, skin, distant) {
+function noseShape(face, kind, skin, distant, model) {
   const [w, h, d, tint] = {
     red: [0.071, 0.058, 0.067, 0xe96550],
     hawk: [0.042, 0.079, 0.08, 0xeb8656],
@@ -550,8 +553,10 @@ function noseShape(face, kind, skin, distant) {
     chisel: [0.042, 0.065, 0.055, 0xdc7a4e],
   }[kind]
   if (!distant) {
-    rod(face, skin, [0, 0.041, 0.225], [0, -0.032, 0.265], 0.022, w * 0.9)
-    shape(face, unitBall, tint, 0, -0.035, 0.27, w, h, d).rotation.x = -0.42
+    const size = model === 'woman' ? 0.78 : 1
+    const tip = model ? new T.Color(skin).lerp(new T.Color(tint), kind === 'red' ? 0.58 : 0.21) : tint
+    rod(face, skin, [0, 0.041, 0.225], [0, -0.032, 0.265], 0.022 * size, w * 0.9 * size)
+    shape(face, unitBall, tip, 0, -0.035, 0.27, w * size, h * size, d * size).rotation.x = -0.42
   } else shape(face, fleck, tint, 0, -0.036, 0.268, w, h, d)
 }
 
@@ -591,12 +596,13 @@ function spectacles(face, type, s, distant) {
   }
 }
 
-function grin(mouth, smile, shirt) {
+function grin(mouth, smile, shirt, lip) {
   const round = smile === 'o',
     frown = smile === 'frown'
   const width = round ? 0.04 : smile === 'laugh' ? 0.112 : frown ? 0.07 : 0.089
   const h = round || smile === 'laugh' ? 0.036 : frown ? 0.014 : 0.026
   if (smile === 'smirk') mouth.rotation.z = 0.19
+  if (lip) shape(mouth, unitBall, lip, 0, -0.004, -0.005, width * 1.1, h + 0.011, 0.019)
   shape(mouth, unitBall, 0x542029, 0, 0, 0, width, h, 0.019)
   if (frown || round) return
   for (const s of sides) {
@@ -646,6 +652,15 @@ function expression(face, eyes, hair, f, s, distant) {
     0.021,
   )
   brow.rotation.set(0, s * 0.33, s * (raised ? -0.3 : pitch))
+  if (f.model === 'woman') {
+    brow.scale.y *= 0.58
+    eye.scale.y *= 1.08
+    eye.scale.x *= 1.05
+    const ink = 0x3e2425
+    line(eye, ink, [[-s * 0.049, 0.026, 0.009], [0, 0.044, 0.012], [s * 0.057, 0.024, 0.014]], 0.006, 5)
+    rod(eye, ink, [s * 0.046, 0.028, 0.012], [s * 0.082, 0.046, 0.009], 0.008, 0.001)
+    rod(eye, ink, [s * 0.054, 0.021, 0.012], [s * 0.086, 0.029, 0.008], 0.006, 0.001)
+  }
 }
 
 function whiskers(face, hair, style, s, distant) {
@@ -753,10 +768,60 @@ function sash(body, id, distant = false, uniform = house) {
 
 const bowTie = id => [2, 6, 3, 18, 11, 9].includes(id)
 
-export function faceDefaults(id) {
-  const [hair, , tie, beard, glasses] = cast[id]
+export function faceDefaults(id, model = 'man') {
+  const [hair, , tie, beard, glasses, skin] = cast[id]
+  const { build, height, jaw, nose, gaze, smile, tilt, pose } = characters[id]
   const hex = color => '#' + color.toString(16).padStart(6, '0')
-  return { bow: bowTie(id), hair: hex(hair), tie: hex(tie), beard: beard ?? 'none', glasses: glasses ?? 'none' }
+  const woman = model === 'woman'
+  const bow = bowTie(id)
+  const hairstyle = woman ? ['bob', 'bun', 'braid', 'braid', 'bob', 'bun'][id % 6]
+    : isFilister(id) ? 'crop' : pose === 'swagger' || id === 3 || id === 8 ? 'part' : 'curls'
+  return {
+    model, jaw, nose, gaze, smile, hairstyle, bow,
+    tilt: styles.tilt.reduce((a, b) => Math.abs(tilt - a) <= Math.abs(tilt - b) ? a : b),
+    build: build < 0.93 ? 'slim' : build < 1.06 ? 'regular' : build < 1.18 ? 'broad' : 'stout',
+    stature: height < 0.97 ? 'short' : height > 1.065 ? 'tall' : 'medium',
+    neck: woman ? 'ribbon' : bow ? 'bow' : 'tie',
+    hair: hex(hair), tie: hex(tie), skin: hex(skin), scar: 'none',
+    beard: woman ? 'none' : beard ?? 'none', glasses: glasses ?? 'none',
+  }
+}
+
+function playable(p, role, costume, uniform, guest = false) {
+  const id = costume.id ?? 9
+  const f = { ...faceDefaults(id, costume.model), ...costume }
+  const hair = pigment(f.hair), skin = pigment(f.skin), tie = pigment(f.tie)
+  const suit = pigment(f.jacket ?? defaultCast[role].jacket)
+  const fit = measurements(f, characters[id].width)
+  fit.uniform = uniform
+  fit.costume = costume
+  const body = group(p)
+  const head = group(body, 0, 1.55, 0)
+  body.scale.set(fit.width, guest ? characters[id].height : fit.height, fit.depth)
+  head.scale.set(fit.headWidth / fit.width, fit.headHeight / body.scale.y, 1 / fit.depth)
+  jacket(body, f, suit, skin, tie)
+  const banda = guest ? body : group(body)
+  dressBand(banda, costume, uniform)
+  if (!guest) bake(banda)
+
+  const face = group(head, 0, 0.06, 0)
+  complexion(face, f, skin)
+  const hat = dressCap(face, costume, uniform)
+  hat.position.y += hat.userData.raise ?? 0
+  hat.rotation.set(-0.035, 0, f.tilt)
+  haircut(face, f.hairstyle, hair, tie, hat.userData.exposed)
+  const eyes = group(face, 0, 0.012, 0.223)
+  const mouth = group(face, 0, -0.145, 0.235)
+  const lip = f.model === 'woman' && new T.Color(skin).lerp(new T.Color(0x9d3440), 0.75)
+  grin(mouth, f.smile, 0xfff8e6, lip)
+  for (const s of sides) {
+    expression(face, eyes, hair, f, s, false)
+    if (f.glasses !== 'none') spectacles(face, f.glasses, s, false)
+    if (f.beard !== 'none') whiskers(face, hair, f.beard, s, false)
+  }
+  noseShape(face, f.nose, skin, false, f.model)
+  if (!guest) for (const part of [eyes, mouth, hat, head, body]) bake(part)
+  return { body, head, eyes, mouth, hat, suit, skin, banda, fit }
 }
 
 // The preview can try on any house's colours without changing the current game.
@@ -764,13 +829,13 @@ export function person(p, id, player = false, preview = null) {
   const role = player === 'hero' ? 0 : player === 'runner' ? 1 : -1
   const uniform = preview ? regalia(preview.design) : house
   const costume = uniform && role >= 0 ? preview?.profile ?? edition.cast?.[role] ?? defaultCast[role] : null
-  if (costume) id = costume.id
-  const [baseHair, original, baseTie, beard, glasses, skin] = cast[id]
-  const suit = costume?.jacket ? pigment(costume.jacket) : original
-  const hair = costume?.hair ? pigment(costume.hair) : baseHair
-  const tie = costume?.tie ? pigment(costume.tie) : baseTie
-  const style = costume?.beard === 'none' ? null : costume?.beard ?? beard
-  const specs = costume?.glasses === 'none' ? null : costume?.glasses ?? glasses
+  if (costume) return playable(p, role, costume, uniform)
+  const society = edition.pack?.society
+  if (!player && !edition.classic && (society === 'women' || (society === 'mixed' && id % 2))) {
+    const member = { id, model: 'woman', jacket: '#' + cast[id][1].toString(16).padStart(6, '0'), band: 'tricolour' }
+    return guestLimbs(id, playable(p, 0, member, uniform, true), true)
+  }
+  const [hair, suit, tie, style, specs, skin] = cast[id]
   const f = characters[id]
   const kind = affiliation(id),
     elder = isFilister(id)
@@ -846,7 +911,7 @@ export function person(p, id, player = false, preview = null) {
       const a = i * 0.415
       const curl = ball(
         face,
-        costume ? hair : player === 'runner' ? 0x381e19 : i % 2 ? 0x753622 : 0x8e4828,
+        player === 'runner' ? 0x381e19 : i % 2 ? 0x753622 : 0x8e4828,
         Math.sin(a) * 0.214,
         -0.017 + 0.023 * Math.cos(i * 3),
         -Math.cos(a) * 0.221,
@@ -866,6 +931,11 @@ export function person(p, id, player = false, preview = null) {
     for (const part of [eyes, mouth, hat, head, body]) bake(part)
     return { body, head, eyes, mouth, hat, suit, skin, banda }
   }
+  return guestLimbs(id, { body, head, eyes, mouth, suit, skin })
+}
+
+function guestLimbs(id, { body, head, eyes, mouth, suit, skin }, woman = false) {
+  const shirt = 0xfff8e6
   const arm = group(body, 0.314, 1.26, 0.013)
   // Elbow and wrist positions are local to the raised arm.
   rod(arm, suit, [0, 0, 0], [0.195, -0.27, 0.152], 0.102, 0.088)
@@ -920,19 +990,19 @@ export function person(p, id, player = false, preview = null) {
   for (const part of [eyes, mouth, head, hand, elbow, arm, other, body]) bake(part)
   const skinMesh = packJoints(body, [body, head, eyes, mouth, hand, elbow, arm, other, ...legs, ...thighs])
   const detail = skinMesh.geometry
-  const crowd = crowdGeometry(id, kind)
+  const crowd = crowdGeometry(id, affiliation(id), woman)
   const setDistant = (distant) => {
     skinMesh.geometry = distant ? crowd : detail
   }
-  return { id, profile: f, body, head, eyes, mouth, arm, other, hand, elbow, legs, thighs, stain, setDistant }
+  return { id, profile: characters[id], body, head, eyes, mouth, arm, other, hand, elbow, legs, thighs, stain, setDistant }
 }
 
 // Share the live skeleton between both meshes. Keep the distinctive hair,
 // moustache, spectacles, bands, crest and waving hand even at table distance.
 // The limbs use local coordinates of the same joints as the close mesh.
-function crowdGeometry(id, kind) {
+function crowdGeometry(id, kind, woman) {
   const [hair, suit, tie, style, specs, skin] = cast[id]
-  const f = characters[id]
+  const f = woman ? faceDefaults(id, 'woman') : characters[id]
   const parts = Array.from({ length: 12 }, () => new T.Group())
   const [body, head, eyes, mouth, hand, elbow, arm, other] = parts
   const limb = (p, colour, from, to, w, end = w) => rod(p, colour, from, to, w, end, 5)
@@ -943,12 +1013,13 @@ function crowdGeometry(id, kind) {
   sash(body, id, true)
   const face = group(head, 0, 0.06, 0)
   ball(face, skin, 0, -0.016, 0, 0.269, 0.295, 0.242)
-  ball(face, hair, 0, 0.076, -0.073, 0.254, 0.215, 0.198)
+  if (woman) haircut(face, f.hairstyle, hair, tie, house.hat === 3 ? 'sides' : 'none', true)
+  else ball(face, hair, 0, 0.076, -0.073, 0.254, 0.215, 0.198)
   for (const s of sides) {
     facet(face, skin, s * 0.241, -0.015, 0, 0.058, 0.085, 0.051)
     expression(face, eyes, hair, f, s, true)
     spectacles(face, specs, s, true)
-    whiskers(face, hair, style, s, true)
+    if (!woman) whiskers(face, hair, style, s, true)
   }
   noseShape(face, f.nose, skin, true)
   facet(mouth, 0x552325, 0, 0, 0, 0.081, 0.028, 0.021)

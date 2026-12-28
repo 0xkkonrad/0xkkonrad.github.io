@@ -2,10 +2,15 @@ import { edition, read, api, post, languages, builtIn, custom, standard, link } 
 import { houses, valid, encode, decode, packValid, cleanProfile } from './config.js'
 import { culture } from './culture.js'
 import { local } from './words.js'
-import { editPlayers, lobby, onlineCast } from './players.js'
+import { lobby, onlineCast } from './players.js'
+import { editPlayers, paintPicker } from './builder.js'
+import { builderWords } from './builder-text.js'
+import { societyTerms } from './societies.js'
 import { market } from './market.js'
 import { songURL } from './sound.js'
 
+// Keep room invitations and creation behind the same switch. Local play uses neither.
+const onlineEnabled = false
 const { lang } = edition
 const c = culture[lang], t = local(lang)
 const tr = (line) => line.split('|')[['en','de','pl','lv','et'].indexOf(lang)]
@@ -24,6 +29,7 @@ function releasePanel() {
   pending?.close()
   pending = null
   delete dialog.dataset.page
+  delete dialog.dataset.tab
 }
 const write = (key, value) => {
   try {
@@ -91,6 +97,10 @@ function share(params, active = {code,lang,pack}) {
       problem(t[32])
     }
   })
+  if (dialog.dataset.tab==='characters') {
+    const close=button(wrap, '×', () => { wrap.remove(); $('#sharePlayers').focus() })
+    close.setAttribute('aria-label', t.cancel)
+  }
   panel.append(wrap)
   area.select()
   wrap.scrollIntoView({ block: 'nearest' })
@@ -148,6 +158,7 @@ const editor = () => studio('design')
 const store = () => studio('mods')
 function tabBar(tab) {
   dialog.dataset.page='studio'
+  dialog.dataset.tab=tab
   const bar=document.createElement('div')
   bar.id='editorTabs'
   for (const [id,label] of [['characters',t.characters],['design',t.building],['mods',t.mods]]) {
@@ -179,14 +190,20 @@ async function openTab(tab) {
   if(tab==='characters') {
     root.className='characterPane'
     root.oninput=()=>$('#shared')?.remove()
-    cleanup=editPlayers({root,t,tr,cast:draft.pack.cast,design:draft.design,seat:draft.seat,onSeat:i=>draft.seat=i})
+    cleanup=editPlayers({root,t,tr,draft,lang})
   } else {
     root.className='modPane'
-    market({panel:root,t,c,pack:draft.pack,apply:p=>{draft.pack=p},share:params=>share(params,draftEdition())})
+    cleanup=market({panel:root,t,c,design:draft.design,pack:draft.pack,apply:p=>{draft.pack=p; draft.undo=[]; draft.redo=[]},share:params=>share(params,draftEdition())})
   }
   const row=panel.appendChild(document.createElement('div'))
   row.className='editorActions'
-  if(tab==='characters')button(row,t[38],()=>share({},draftEdition())).id='sharePlayers'
+  if(tab==='characters') {
+    row.append(root.querySelector('.history'),root.querySelector('.shuffle'))
+    button(row,t[38],()=>{
+      if ($('#shared')) $('#shared').remove()
+      else share({},draftEdition())
+    }).id='sharePlayers'
+  }
   button(row,draft.fromLobby?t.usePair:t.apply,applyEditor,'primary').id='applyEditor'
 }
 function stopSong() {
@@ -194,7 +211,8 @@ function stopSong() {
   playing = null
 }
 function book() {
-  show(c.songbook, '<small>' + [c.city, c.novice, c.senior, c.sash].join(' · ') + '</small>')
+  const terms = societyTerms(lang, pack.society)
+  show(c.songbook, '<small>' + [terms.novice, terms.senior, c.sash].join(' · ') + '</small>')
   for (const song of c.songs) {
     const el = document.createElement('details')
     el.name = 'song'
@@ -212,7 +230,7 @@ function book() {
 function settings() {
   show(t.language, '<div class="langs"></div><div class="editionGrid"></div>')
   for (const [id, label] of Object.entries(languages)) {
-    // Selecting a language keeps the current team. Warsaw has its own button.
+    // Selecting a language keeps the current team. The original preset has its own button.
     button($('.langs'), label, () => {
       if (id === lang) return dialog.close()
       if (!edition.classic) return change(code, id, pack, edition.preview ? {preview:1} : {})
@@ -230,7 +248,7 @@ function settings() {
     el.id = id
     el.insertAdjacentHTML('afterbegin','<img alt="" src="./assets/' + icon + '">')
   }
-  item('original','dekiel.svg','Fuks! · Warszawa',() => change('FUKS'))
+  item('original','dekiel.svg','Fuks!',() => change('FUKS'))
   item('studioLink','icons/shelf.webp',t.editor, () => studio())
   item('songs','icons/guidebook.webp',c.songbook, book)
   item('about','icons/album.webp',tr('About the game|Über das Spiel|O grze|Par spēli|Mängust'), about)
@@ -240,7 +258,7 @@ function settings() {
 function about() {
   show('Fuchs!', '<article class="about"><h3>' + t.headline + '</h3><p>' + t.pitch + '</p></article>')
   button($('.about'), t.play + ' →', () => { dialog.close(); events.play() }, 'primary')
-  button($('.about'), t.invite, together)
+  button($('.about'), onlineEnabled ? t.invite : t[3], together)
   panel.insertAdjacentHTML('beforeend', '<h3>' + t.house + '</h3><div class="facades"></div>')
   houses.forEach((d,i) => {
     const el = button($('.facades'), '', () => change('F'+(i+1)))
@@ -248,7 +266,7 @@ function about() {
   })
   button(panel, t.design, () => editor())
   button(panel, c.songbook + ' · 14', book)
-  button(panel, 'Fuks! · Warszawa', () => change('FUKS'))
+  button(panel, 'Fuks!', () => change('FUKS'))
   button(panel, t[7], store)
 }
 async function load(key) {
@@ -281,19 +299,7 @@ async function houseForm(d) {
       ' <select id="style">' +
       houses.map((h) => '<option>' + t['house' + h.house] + '</option>').join('') +
       '</select></label>' +
-      '<div class="pigments"><label>' +
-      t[9] + '<span>' +
-      d.colors
-        .map((v, i) => '<input aria-label="' + t[9] + ' ' + (i + 1) + '" type="color" value="' + v + '">')
-        .join('') +
-      '</span></label><label>' +
-      t[8] +
-      ' <input aria-label="' +
-      t[8] +
-      '" type="color" value="' +
-      d.wall +
-      '"></label></div>' +
-      '<label>' +
+      '<div class="pigments"></div><label>' +
       t.cap +
       ' <select id="cap">' +
       c.hats.map((h) => '<option>' + h + '</option>').join('') +
@@ -310,8 +316,7 @@ async function houseForm(d) {
     }).id = 'endPreview'
   }
   const preview = $('.preview')
-  const hats = await Promise.all(houses.map((h) => fetch('hats/' + h.hat + '.svg').then((r) => r.text())))
-  if (preview !== $('.preview')) return
+  let hats = []
   function redraw() {
     preview.style.backgroundColor = d.wall
     preview.innerHTML =
@@ -319,7 +324,7 @@ async function houseForm(d) {
       d.house +
       '.svg" alt="">' +
       shield(d, 'draft') +
-      hats[d.hat - 1].replace(
+      (hats[d.hat - 1] || '').replace(
         /#112233|#445566|#778899/g,
         (x) => d.colors[['#112233', '#445566', '#778899'].indexOf(x)],
       )
@@ -336,14 +341,31 @@ async function houseForm(d) {
       redraw()
     }
   }
-  panel.querySelectorAll('input[type=color]').forEach(
-    (el, i) =>
-      (el.oninput = () => {
-        if (i === 3) d.wall = el.value
-        else d.colors[i] = el.value
-        redraw()
-      }),
-  )
+  const w=builderWords(tr)
+  const pigments=$('.pigments')
+  const stripe=document.createElement('div')
+  const wall=document.createElement('div')
+  stripe.textContent=t[9]
+  wall.textContent=t[8]
+  pigments.append(stripe,wall)
+  for(let i=0;i<4;i++) {
+    const group=i===3?wall:stripe
+    const name=i===3?t[8]:t[9]+' '+(i+1)
+    const value=()=>i===3?d.wall:d.colors[i]
+    const chip=button(group,'',()=>{
+      paintPicker({root:panel,t,w,label:name,value:value(),reset:i===3?design.wall:design.colors[i],
+        preview:color=>{
+          if(i===3)d.wall=color
+          else d.colors[i]=color
+          chip.style.setProperty('--paint',color)
+          redraw()
+        },
+        apply:()=>{},
+      })
+    },'paintChip')
+    chip.style.setProperty('--paint',value())
+    chip.setAttribute('aria-label',name)
+  }
   redraw()
 
   button($('#look'), t.preview, () => {
@@ -394,6 +416,9 @@ async function houseForm(d) {
   const submit=button($('.loadHouse'), t[16], () => load(input.value.trim().replace(/^f[1-4]$/i,s=>s.toUpperCase())))
   input.onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();submit.click()} }
   button(panel, t.builtIn + ' · ' + (custom(code) ? t[15] : code), exportHouse)
+  // Controls and saved values must work before the decorative assets arrive.
+  hats = await Promise.all(houses.map((h) => fetch('hats/' + h.hat + '.svg').then((r) => r.text())))
+  if (preview.isConnected) redraw()
 }
 function online(invite = '') {
   show(t[4], '<section id="invite"></section><div id="wait" role="status"></div>')
@@ -435,7 +460,7 @@ function together(){
     muted:events.muted(),
     edit:i=>studio('characters',i,true),
     split:()=>location.assign(link(edition,{split:1,...(edition.preview?{preview:1}:{})})),
-    online:()=>online(),
+    online:onlineEnabled ? ()=>online() : null,
   })
   // Take Enter on the lobby itself. Keyboard users can still Tab to every button.
   root.tabIndex=-1
@@ -486,7 +511,13 @@ async function init() {
       sessionStorage.removeItem('fuchs.checkoutPack')
       change(result.code, lang, saved ? decode(saved) : pack, { export: 1 })
     }
-  } else if (q.has('room')) online(q.get('room'))
+  } else if (q.has('room')) {
+    if (onlineEnabled) online(q.get('room'))
+    else {
+      history.replaceState(null, '', link(edition))
+      together()
+    }
+  }
   else if (q.has('export')) {
     history.replaceState(null, '', link(edition))
     await editor()
@@ -501,11 +532,9 @@ async function init() {
 export function extensions(handlers) {
   events = handlers
   document.documentElement.lang = lang
-  if (lang !== 'pl') {
-    $('#volume h2').textContent = c.songbook
-    $('#volume .binding small').textContent = c.city + ' · 2026'
-  }
-  document.title = edition.classic ? 'Fuks!' : 'Fuchs! · ' + c.city
+  if (!edition.classic) $('#volume h2').textContent = lang==='pl' ? 'Śpiewnik' : c.songbook
+  document.title = edition.classic ? 'Fuks!' : 'Fuchs!'
+  $('#volume .binding small').textContent = document.title
   if (!edition.classic) {
     $('h1').firstChild.nodeValue = 'Fuchs'
     document.body.classList.add('international')
@@ -518,14 +547,15 @@ export function extensions(handlers) {
   $('#play').setAttribute('translate','no')
   $('#play').firstChild.textContent = t.play+' '
   $('#duo b').textContent = t.duo
-  $('#duo small').textContent = t[3]+' · '+t[4]
+  const modes = onlineEnabled ? t[3]+' · '+t[4] : t[3]
+  $('#duo small').textContent = modes
   $('#studio b').textContent = t.editor
   $('#studio small').textContent = [t.characters,t.building,t.mods].join(' · ')
   $('#studio').onclick = ()=>studio(edition.preview?'design':'characters')
   if(edition.preview)button(bar,t.preview,editor,'previewLink').id='previewLink'
   $('#duo').onclick = together
   $('#duo').title = t.pairs
-  $('#duo').setAttribute('aria-label', t.duo+' · '+t[3]+' · '+t[4])
+  $('#duo').setAttribute('aria-label', t.duo+' · '+modes)
   if (edition.rules) $('.sessionLength').textContent = Math.floor(pack.rules.seconds/60) + ':' + String(pack.rules.seconds%60).padStart(2,'0')
   dialog.onkeydown = dialog.onkeyup = e => e.stopPropagation()
   dialog.onclose = () => {

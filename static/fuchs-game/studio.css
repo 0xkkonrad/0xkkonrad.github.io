@@ -97,23 +97,14 @@
 #extensions .toastNow + .duetHint {color:var(--gold)}
 .duetActions {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:.86em}
 .duetFoot {display:block;margin:.75em 0 0;color:#b6cdc4;text-align:center;text-wrap:balance;font-size:.85em}
-#extensions .characterPane {display:grid;gap:1em;grid-template-columns:minmax(8em,1fr) minmax(0,2fr)}
-#extensions .characterPane .duet {grid-template-columns:1fr;align-content:start}
-.characterPane .portraitFrame canvas {height:clamp(125px,20vh,10em)}
-.characterPane .playerCard strong {font-size:1.07em}
-.tailoring {display:grid;gap:.77em;align-content:start;min-width:0}
-.outfit,.swatches {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.68em}
-#extensions :is(.outfit,.swatches) label {display:grid;grid-template-columns:minmax(0,1fr);gap:.26em;color:#d9e3cb;font-size:.92em}
-#extensions .outfit input,#extensions .outfit select {min-width:0;padding:.44em .5em;font-size:1.08em;color:var(--cream);width:100%;background:#102d2b}
-.swatches {grid-template-columns:repeat(3,minmax(0,1fr))}
-#extensions .swatches input {width:100%;padding:.08em;cursor:pointer;background:#102d2b}
-.faces {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25em}
-#extensions .faces button {padding:.14em;min-width:0;min-height:36px;border-color:transparent;background:#0d2f2c}
-#extensions .faces button:is(:hover,[aria-pressed=true]) {border-color:var(--gold);background:#255246}
-.faces button span {display:block;background-image:url('./assets/faces.webp');background-size:500% 400%;width:min(100%,2.6em);aspect-ratio:1}
-.minorActions,.editorActions {display:flex;justify-content:space-between;gap:.6em;flex-wrap:wrap}
-#extensions .minorActions button {border:none;background:none;color:var(--gold);padding:.12em .25em;min-height:38px}
-#extensions .minorActions button:hover {text-decoration:underline}
+#extensions #online:disabled {
+  display:flex;gap:.56em;flex-wrap:wrap;justify-content:center;align-items:center;
+  opacity:1;cursor:default;background:#102829;color:#b1c6be;border:1px solid var(--line);box-shadow:none
+}
+#extensions #online .soon {
+  border:1px solid #d6ac6399;padding:.16em .5em;color:var(--gold);font-size:.76em;line-height:1.15
+}
+.editorActions {display:flex;justify-content:space-between;gap:.6em;flex-wrap:wrap}
 .editorActions {align-items:center;margin-top:1em;padding-top:.83em;border-top:1px solid var(--line)}
 #applyEditor {margin-left:auto!important}
 #extensions #look {display:inline-flex}
@@ -124,10 +115,6 @@
 #extensions #wait strong {display:block;letter-spacing:.12em;color:var(--gold);font-size:2em}
 #extensions .previewLink {margin:0}
 @media (max-width:580px) {
-  #extensions .characterPane {grid-template-columns:minmax(0,1fr);gap:.64em}
-  #extensions .characterPane .duet {grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em}
-  .characterPane .portraitFrame canvas {height:clamp(75px,15vh,135px)}
-  .characterPane .playerCard strong {font-size:1em;padding-block:.12em .26em}
   .playerCard .seatNo {font-size:1em;left:.36em}
   #extensions .duet {gap:.6em}
   #lobby .clink {top:min(16vh,8em);width:4em}
@@ -136,7 +123,6 @@
   .commands kbd {padding:.08em .24em;letter-spacing:0;font-size:.94em}
   .commands small {font-size:.8em}
   #extensions .duetActions button {padding-inline:.4em;font-size:1em}
-  .faces {gap:.16em}
   #editorTabs {margin-bottom:.62em}
   .editorActions {margin-top:.48em;padding-top:.5em}
 }

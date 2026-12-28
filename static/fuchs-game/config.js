@@ -28,9 +28,36 @@ export const defaultCast = [
 ]
 export const beards = ['none','pencil','curl','handlebar','walrus','horseshoe','chops','goatee','beard','fork','shovel']
 export const frames = ['none','round','square','gold','monocle','pince','cat']
+// Shared by the character builder, link importer and mod files. All additions
+// to the v1 outfit are optional so earlier character links stay playable.
+export const styles = {
+  model: ['man','woman'],
+  origin: ['fuchs','fux','fuks','adeptka','fuksis','meitene','rebane','naisrebane'],
+  build: ['slim','regular','broad','stout'],
+  stature: ['short','medium','tall'],
+  jaw: ['round','square','long','sharp'],
+  nose: ['button','chisel','hawk','red'],
+  gaze: ['merry','firm','worried','cocky','startled','arch','sleepy'],
+  smile: ['grin','laugh','smirk','gap','o','frown'],
+  scar: ['none','left','right','temple','pair'],
+  hairstyle: ['crop','part','curls','bob','braid','bun'],
+  glasses: frames, beard: beards,
+  neck: ['bow','tie','ribbon'],
+  cap: ['house','teller','embroidered','barrel','sturmer','bieder','baltic','black','beret','none'],
+  braid: ['house','gold','silver','plain'],
+  emblem: ['auto','none','star','rosette','zirkel'],
+  tilt: [-.26,-.13,0,.13,.26],
+  band: ['fox','single','repeat','tricolour','folded','bow','pin','arm','none'],
+  metal: ['gold','silver'],
+  bandSide: ['right','left'],
+  zipfel: ['none','single','pair'],
+}
+export const societies = ['men','women','mixed']
+const tones = ['skin','hair','tie','crown']
+const optional = [...tones, ...Object.keys(styles)]
 export function cleanProfile(p) {
   const clean = { name:p.name.trim(), id:p.id, jacket:p.jacket }
-  for (const k of ['hair','tie','beard','glasses']) if (Object.hasOwn(p,k)) clean[k]=p[k]
+  for (const k of optional) if (Object.hasOwn(p,k) && p[k]!==undefined) clean[k]=p[k]
   return clean
 }
 export function profile(p) {
@@ -43,9 +70,8 @@ export function profile(p) {
     p.id >= 0 &&
     p.id < 19 &&
     rgb(p.jacket) &&
-    (p.hair === undefined || rgb(p.hair)) && (p.tie === undefined || rgb(p.tie)) &&
-    (p.beard === undefined || beards.includes(p.beard)) &&
-    (p.glasses === undefined || frames.includes(p.glasses))
+    tones.every(k => p[k] === undefined || rgb(p[k])) &&
+    Object.keys(styles).every(k => p[k] === undefined || styles[k].includes(p[k]))
   )
 }
 export function validRules(r) {
@@ -62,6 +88,7 @@ export function validRules(r) {
 export function packValid(p) {
   return (
     p?.version === 1 &&
+    (p.society === undefined || societies.includes(p.society)) &&
     validRules(p.rules) &&
     Array.isArray(p.cast) &&
     p.cast.length === 2 &&
@@ -78,7 +105,7 @@ export function encode(pack) {
     .replaceAll('=', '')
 }
 export function decode(s) {
-  if (!s || s.length > 2048) throw Error()
+  if (!s || s.length > 4096) throw Error()
   const p = JSON.parse(
     new TextDecoder().decode(
       Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)),

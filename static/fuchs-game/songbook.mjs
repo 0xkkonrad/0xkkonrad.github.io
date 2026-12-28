@@ -1,5 +1,6 @@
 import { edition } from './edition.js'
 import { culture } from './culture.js'
+import { guestIdentity, societyLine } from './societies.js'
 
 const lang = edition.classic ? 'pl' : edition.lang
 const regional = lang !== 'pl'
@@ -12,18 +13,10 @@ export const index = regional
 
 // Labels are presentation only. AI, service rules and guest poses continue
 // to use the original machine-readable rank, role and model keys.
-const roles = {
-  de: ['Fuchsmajor', 'Alter Herr', 'Pianist'],
-  en: ['Mentor', 'Alumnus', 'Pianist'],
-  lv: ['Oldermanis', 'Filistrs', 'Pianists'],
-  et: ['Vanamees', 'Vilistlane', 'Pianist'],
-}
+const society = edition.classic ? undefined : edition.pack.society
 export function localGuest(g) {
-  if (!regional) return
-  const [mentor, elder, musician] = roles[lang]
-  const labels = { olderman: mentor, pianist: musician, filister: elder }
-  g.name = house.names[g.model]
-  g.rankLabel = labels[g.role] || (g.rank === 'filister' ? elder : house.senior)
+  if (!regional && society !== 'women' && society !== 'mixed') return
+  Object.assign(g, guestIdentity(lang, society, g))
 }
 
 export const script = {
@@ -78,3 +71,14 @@ export const script = {
     trio: 'Kolm järjest!  −1 kann',
   },
 }[lang]
+
+// Keep the title outside any substitutions, even when it contains a form of
+// address. Only the surrounding call belongs to the current house.
+if (society === 'women') {
+  const call = line => societyLine(lang, society, 'Fuksie', line)
+  script.calls = script.calls.map(call)
+  script.hurry = call(script.hurry)
+  script.memory = call(script.memory)
+  const question = call(script.ask('{title}'))
+  script.ask = title => question.replace('{title}', () => title)
+}

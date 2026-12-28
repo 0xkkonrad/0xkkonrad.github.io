@@ -90,7 +90,7 @@ export function takePhoto(roll, n, image, outside = false) {
   const shot = card(
     n,
     'photo-' + number,
-    outside ? [edition.classic ? 'Ogród Welecji' : culture[edition.lang].house, edition.classic ? 'Chocimska 4, Warszawa' : culture[edition.lang].city, 'Spotkamy się pod lipą?']
+    outside ? [edition.classic ? 'Ogród Welecji' : culture[edition.lang].house, 'Zdjęcie nr ' + number, 'Spotkamy się pod lipą?']
       : ['Z knajpy', 'Zdjęcie nr ' + number, 'Wpadniesz na następną knajpę?'],
     frame,
     'Zdjęcie',

@@ -6,23 +6,29 @@ import { play } from './localize-play.js'
 import { speech } from './localize-speech.js'
 import { awards } from './localize-awards.js'
 import { extra } from './localize-extra.js'
+import { societyLine } from './societies.js'
 
 // The simulation, saves, medal keys and order kinds retain their Polish identities.
 // Resolve only strings that reach the display. The original preset installs no observer.
 const column = edition.classic ? 0 : ['pl','en','de','lv','et'].indexOf(edition.lang)
+const society = edition.classic ? undefined : edition.pack.society
+const partnerModel = edition.classic ? undefined : edition.pack.cast[1].model
+const active = column > 0 || society === 'women' || society === 'mixed' || partnerModel === 'woman'
 const phrases = new Map()
 const patterns = []
 const cache = new Map()
 const clean = value => value.trim().replace(/\s+/gu,' ')
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
-if (column > 0) {
+if (active) {
   for (const section of [ui,play,speech,awards,guide,cards,extra]) {
     for (const raw of section.split('\n')) {
       const row = raw.split('|').map(clean)
-      if (!row[0] || !row[column]) continue
+      if (!row[0] || !row[column] || row.length !== 5) continue
       const [source] = row
+      const output = societyLine(edition.lang, society, source, row[column], partnerModel)
+      if (!column && output === source) continue
       if (!source.includes('{')) {
-        phrases.set(source,row[column])
+        phrases.set(source,output)
         continue
       }
       const fields = []
@@ -31,7 +37,7 @@ if (column > 0) {
         fields.push(chunk)
         return '([^·]+?)'
       })
-      patterns.push({regex:new RegExp('^'+pieces.join('')+'$'), fields, output:row[column], size:source.length})
+      patterns.push({regex:new RegExp('^'+pieces.join('')+'$'), fields, output, size:source.length})
     }
   }
   patterns.sort((a,b)=>b.size-a.size)
@@ -64,7 +70,7 @@ function lookup(value, depth=0) {
 }
 
 export function translate(source) {
-  if (column<=0 || typeof source!=='string' || !source) return source
+  if (!active || typeof source!=='string' || !source) return source
   if (cache.has(source)) return cache.get(source)
   if (phrases.has(source)) return phrases.get(source)
   if (!/\p{L}/u.test(source)) return source
@@ -77,7 +83,7 @@ export function translate(source) {
   return result
 }
 
-const ignore = '#extensions, [translate="no"], h1, script, style, noscript, textarea, [contenteditable], #signedName, #standings li, #songOpening h3, #songOpening p, #verseLine, #verseChoices, .leaves button, .pageTabs'
+const ignore = '#extensions, [translate="no"], h1, script, style, noscript, textarea, [contenteditable], #playerTag, #signedName, #standings li, #songOpening h3, #songOpening p, #verseLine, #verseChoices, .leaves button, .pageTabs'
 const labels = ['aria-label','title','placeholder','alt','aria-description']
 function attribute(el,name) {
   const prior = el.getAttribute(name)
@@ -99,7 +105,7 @@ function visit(node) {
 
 let observer
 export function localize() {
-  if (column<=0 || observer) return
+  if (!active || observer) return
   document.documentElement.lang=edition.lang
   visit(document.body)
   observer = new MutationObserver(records=>{

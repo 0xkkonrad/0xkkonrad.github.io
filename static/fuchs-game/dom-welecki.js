@@ -152,7 +152,7 @@ export function house(scene, matte, winter) {
     ctx.font = 'bold 88px Georgia'
     ctx.fillText('4', 64, 81)
     ctx.font = 'bold 19px sans-serif'
-    ctx.fillText('Chocimska', 64, 110)
+    ctx.fillText('Fuks!', 64, 110)
     const map = new T.CanvasTexture(tile)
     map.colorSpace = T.SRGBColorSpace
     put(wall, new T.Mesh(new T.PlaneGeometry(0.625, 0.625), new T.MeshBasicMaterial({ map })), 2.12, 3.04, 0.406)

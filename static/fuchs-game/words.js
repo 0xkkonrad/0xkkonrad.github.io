@@ -76,8 +76,9 @@ const extra = {
   more:'More|Mehr|Więcej|Vairāk|Veel',
   pairs:
     'Two players, one score|Zwei Füchse, ein Ergebnis|Dwa fuksy, jeden wynik|Divi fukši, viens rezultāts|Kaks rebast, üks tulemus',
+  soon: 'Soon|Bald|Wkrótce|Drīzumā|Peagi',
   pairCopy:
-    'Play free on one keyboard or send a private room code. One pours while the other serves.|Spielt kostenlos an einer Tastatur oder teilt einen Raumcode. Einer zapft, der andere serviert.|Zagrajcie za darmo na jednej klawiaturze lub wyślijcie sobie kod pokoju. Jeden nalewa, drugi podaje.|Spēlējiet bez maksas ar vienu tastatūru vai dalieties ar istabas kodu. Viens lej, otrs pasniedz.|Mängige tasuta ühel klaviatuuril või jagage toakoodi. Üks valab, teine serveerib.',
+    'Share a screen and a keyboard. One pours while the other serves.|Teilt euch Bildschirm und Tastatur. Eine Person zapft, die andere serviert.|Zagrajcie na jednym ekranie i jednej klawiaturze. Jedna osoba nalewa, druga podaje.|Spēlējiet pie viena ekrāna ar vienu tastatūru. Viens lej, otrs pasniedz.|Mängige ühel ekraanil ja jagage klaviatuuri. Üks valab, teine serveerib.',
   verse:
     'Who knows the next line?|Wer kennt die nächste Zeile?|Kto zna kolejny wers?|Kurš zina nākamo rindu?|Kes teab järgmist rida?',
   souvenir:

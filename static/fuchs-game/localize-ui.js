@@ -21,7 +21,6 @@ Zamówienia|Orders|Bestellungen|Pasūtījumi|Tellimused
 ◆ Fuks|◆ Partner|◆ Fuchs|◆ Fuksis|◆ Rebane
 Ty ●|You ●|Du ●|Tu ●|Sina ●
 Śpiewnik|Songbook|Kommersbuch|Dziesmu grāmata|Laulik
-Warszawa · 2010|Ithaca · 2010|Tübingen · 2010|Rīga · 2010|Tartu · 2010
 Indeks pieśni|Song index|Liedverzeichnis|Dziesmu saraksts|Laulude loend
 Zamknij śpiewnik|Close songbook|Buch schließen|Aizvērt grāmatu|Sulge laulik
 Łyki|Sips|Schlucke|Malki|Lonksud

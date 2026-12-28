@@ -1,6 +1,7 @@
 import { brushTail } from './fox.js'
 import * as T from './vendor/three.module.min.js'
 import { PI, person, packBody, sides, group, ball, cyl, box, bake, rod, panel, gold, bottleOpener } from './models.js'
+import { dressArm } from './regalia.js'
 import { clamp, angle } from './map.mjs'
 import { motion, pulse, smooth, ease } from './motion.mjs'
 import { slipImpact, slipSeconds } from './physics.mjs'
@@ -54,10 +55,12 @@ function dizzyStars(parent) {
 
 // Each segment is modelled on +Y. Match both ends of a sleeve or trouser
 // to the actual joint positions, including during the turn and the lunge.
-function segment(parent, colour, r1, r2, cuff = false) {
+function segment(parent, colour, r1, r2, cuff = false, thickness = 1, fit, side) {
   const bone = group(parent),
     delta = new V()
   cyl(bone, colour, 0, 0.49, 0, r2, r1, 1.05, 9)
+  bone.scale.set(thickness, 1, thickness)
+  if (fit?.costume.band === 'arm') dressArm(bone, fit.costume, fit.uniform, side)
   if (cuff) {
     cyl(bone, cream, 0, 0.94, 0, r2 * 1.03, r2 * 1.065, 0.23, 10)
     ball(bone, gold, r2, 0.76, 0.015, 0.013, 0.046, 0.013)
@@ -72,15 +75,16 @@ function segment(parent, colour, r1, r2, cuff = false) {
 }
 // Intersect two equal-length bone arcs. The bend vector chooses the side
 // of the limb on which the elbow or knee sits.
-function limb(parent, suit, arm) {
-  const top = segment(parent, suit, arm ? 0.108 : 0.126, arm ? 0.087 : 0.101)
-  const bottom = segment(parent, suit, arm ? 0.089 : 0.105, arm ? 0.071 : 0.082, arm)
+function limb(parent, suit, arm, fit, side) {
+  const thickness = fit ? (arm ? fit.sleeve : fit.leg) : 1
+  const top = segment(parent, suit, arm ? 0.108 : 0.126, arm ? 0.087 : 0.101, false, thickness, arm ? fit : null, side)
+  const bottom = segment(parent, suit, arm ? 0.089 : 0.105, arm ? 0.071 : 0.082, arm, thickness)
   const hinge = group(parent),
     axis = new V(),
     mid = new V()
-  ball(hinge, suit, 0, 0, 0, arm ? 0.089 : 0.106)
+  ball(hinge, suit, 0, 0, 0, (arm ? 0.089 : 0.106) * thickness)
   bake(hinge)
-  const length = arm ? 0.337 : 0.324
+  const length = (arm ? 0.337 : 0.324) * (fit ? 1 + (fit.height - 1) * 0.54 : 1)
   return (a, b, pole) => {
     axis.subVectors(b, a)
     const half = axis.length() * 0.5
@@ -92,9 +96,10 @@ function limb(parent, suit, arm) {
     hinge.position.copy(mid)
   }
 }
-function makeSide(parent, s, skin, suit) {
-  const leg = limb(parent, suit, false),
-    arm = limb(parent, suit, true)
+function makeSide(parent, s, skin, suit, fit) {
+  // The jacket faces -Z in play, so the studio's right sleeve is mirrored.
+  const leg = limb(parent, suit, false, fit),
+    arm = limb(parent, suit, true, fit, -s)
   const boot = group(parent),
     palm = group(parent)
   boot.name = s > 0 ? 'rightBoot' : 'leftBoot'
@@ -151,16 +156,22 @@ export function fuks(scene, stein, helper = false) {
   const root = group(scene),
     bodyTurn = group(root),
     hip = group(bodyTurn)
-  const { body, head, hat, skin, suit, mouth, eyes, banda } = person(hip, 9, helper ? 'runner' : 'hero')
+  const { body, head, hat, skin, suit, mouth, eyes, banda, fit } = person(hip, 9, helper ? 'runner' : 'hero')
   const hatRest = hat.position.clone()
-  body.scale.set(0.86, 0.76, 0.88)
-  body.position.y = -0.49
+  const hatTilt = fit ? hat.rotation.z : -0.101
+  const { width = 1, height = 1, depth = 1 } = fit ?? {}
+  const shoulder = fit ? 0.86 * width * fit.shoulder : 0.256
+  const rise = (height - 1) * 0.415
+  body.scale.set(0.86 * width, 0.76 * height, 0.88 * depth)
+  body.position.y = -0.49 * height
   body.rotation.y = PI
-  head.scale.set(1.46, 1.5, 1.39)
-  if (helper) {
-    root.scale.setScalar(0.955)
-    head.scale.set(1.21, 1.25, 1.22)
-  }
+  if (helper) root.scale.setScalar(0.955)
+  if (fit) {
+    // Keep facial proportions and cap fit independent of shoulder width.
+    const size = helper ? 1.025 : 1.153
+    head.scale.set(size * fit.headWidth / body.scale.x, size * fit.headHeight / body.scale.y, size / body.scale.z)
+  } else if (helper) head.scale.set(1.21, 1.25, 1.22)
+  else head.scale.set(1.46, 1.5, 1.39)
   head.position.y = 1.585
   const blush = group(head, 0, 0.01, 0.213)
   for (const s of sides) ball(blush, 0xea6853, s * 0.127, 0, 0.012, 0.057, 0.032, 0.011)
@@ -178,7 +189,8 @@ export function fuks(scene, stein, helper = false) {
     cross = 0,
     advance = 1
   const tails = sides.map((s) => {
-    const tail = group(hip, s * 0.122, 0.132, 0.125)
+    const tail = group(hip, s * 0.122 * width, 0.132, 0.125 * depth)
+    tail.scale.x = width
     box(tail, suit, 0, -0.127, 0.017, 0.24, 0.26, 0.071)
     box(tail, 0x343546, 0, -0.247, 0.018, 0.238, 0.018, 0.074)
     bake(tail)
@@ -187,7 +199,7 @@ export function fuks(scene, stein, helper = false) {
   const lip = new V(),
     grip = new V(),
     offset = new V()
-  const limbs = sides.map((s) => makeSide(bodyTurn, s, skin, suit))
+  const limbs = sides.map((s) => makeSide(bodyTurn, s, skin, suit, fit))
   // All drinks share the left grip. The right fist catches and carries empties.
   const drinks = Array.from({ length: drinkLimit }, () => stein(bodyTurn))
   const ritual = stein(bodyTurn)
@@ -202,7 +214,11 @@ export function fuks(scene, stein, helper = false) {
   const plume = !helper && brushTail(hat, 0.14, 0.073, -0.164)
   const stars = dizzyStars(bodyTurn)
   const opener = !helper && bottleOpener(banda)
-  if (opener) opener.position.set(.282, .841, -.191)
+  if (opener) {
+    const sash = ['fox', 'tricolour', 'single'].includes(fit?.costume.band ?? 'fox')
+    if (sash) opener.position.set(fit?.costume.bandSide === 'left' ? -.282 : .282, .841, -.191)
+    else opener.position.set(.193, .891, -.173)
+  }
   const contact = shade(root, 0, 0.026, 0, 1.27, 0.91)
   const floorShadows = sides.map(() => shade(root, 0, 0.027, 0, 0.55, 0.69))
   function animate(n, m, dt) {
@@ -310,7 +326,7 @@ export function fuks(scene, stein, helper = false) {
     const twist = -serving * 0.31 + 0.23 * windup
     hip.position.set(
       (0.045 * shift - 0.072 * roll + 0.062 * turn) * amount - 0.076 * stumble + 0.24 * gait.lean,
-      mix(hipY, 0.215 - 0.031 * land, fall),
+      mix(hipY + rise, 0.215 - 0.031 * land, fall),
       0.021 * stride - 0.067 * serving,
     )
     hip.rotation.set(
@@ -368,7 +384,7 @@ export function fuks(scene, stein, helper = false) {
       1.61 + amount * (0.024 * Math.cos(2 * phase - 0.69) * stride + 0.017 * fidget + 0.038 * brake + 0.048 * gulp - 0.05 * cough)
     hat.rotation.x =
       -0.01 + amount * (0.079 * stride * Math.cos(phase * 2 - 0.99) + 0.111 * brake + 0.087 * land - 0.129 * gulp + 0.135 * cough)
-    hat.rotation.z = -0.101 + amount * (0.11 * roll - 0.043 * swing + 0.16 * stumble)
+    hat.rotation.z = hatTilt + amount * (0.11 * roll - 0.043 * swing + 0.16 * stumble)
     mouth.scale.y = 0.74 + run * 0.85 + gulp * 1.8 + cough * 2.35 + hiccup * 1.25 + 0.8 * teeter + 1.08 * gait.raise
     blush.visible = n.impairment > 0 || (drinkTime >= 0 && m.progress > 0.3)
     blush.scale.y = 0.39 + n.impairment * 0.22
@@ -477,7 +493,7 @@ export function fuks(scene, stein, helper = false) {
         -s * (0.128 + 0.28 * high * gait.bounce) - 0.31 * cross * stride + 0.25 * turn,
         s * 0.056 * high + s * 0.24 * fall,
       )
-      l.hip.set(s * 0.132, 0.018, 0).applyMatrix4(hip.matrix)
+      l.hip.set(s * 0.132 * width, 0.018, 0).applyMatrix4(hip.matrix)
       if (flop) {
         const { age, tuck } = flop
         const out = pulse(age, .026 + i * .055, .11, .38 - i * .055, .18)
@@ -635,7 +651,7 @@ export function fuks(scene, stein, helper = false) {
         palm.position.lerp(grip.negate().add(lip), raised)
       }
       palm.rotation.set(drinkingHand ? angleX : 0.19 + swingArm * (1 - l.loaded), 0.23 * s, -0.07 * s)
-      l.shoulder.set(s * 0.256, 0.468, 0).applyMatrix4(hip.matrix)
+      l.shoulder.set(s * shoulder, 0.468 * height, 0).applyMatrix4(hip.matrix)
       if (flop && !carryingTray && !drinkingHand) {
         // Windmill the free hand. The absurd priority is saving the beer.
         const wave = Math.sin(flop.age * 28) * s

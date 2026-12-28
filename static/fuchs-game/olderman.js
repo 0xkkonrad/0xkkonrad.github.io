@@ -1,5 +1,7 @@
 import { translate } from './localize.js'
 import { recipes } from './service.mjs'
+import { edition } from './edition.js'
+import { womanGuest } from './societies.js'
 // The olderman follows the actual first order. He never pauses the clock,
 // changes the director or intercepts movement and service controls.
 const css = document.createElement('link')
@@ -7,8 +9,58 @@ css.rel = 'stylesheet'
 css.href = new URL('./olderman.css', import.meta.url)
 document.head.append(css)
 
-// Same green dekiel, six-loop rosette, russet beard and club tie as seat zero.
-export const portrait = `<svg class="elder" viewBox="0 0 124 136" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+// The same head, eyes and mouth animation hooks serve both portraits.
+function mentorPortrait([first, second, third]) {
+  return `<svg class="elder" viewBox="0 0 124 136" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <circle cx="62" cy="72" r="58" fill="#ffce78"/>
+  <path d="M5 136v-18l31-19h52l31 19v18" fill="#202c42"/>
+  <path d="M37 99h48l-23 37z" fill="#fff5dc"/>
+  <path d="m31 101 12-6 15 41H47l-21-21 12-2-10-4zm62 0-12-6-15 41h11l21-21-12-2 10-4z" fill="#445b72"/>
+  <path d="m118 123-19-15-40 28h39z" fill="${third}"/>
+  <path d="m112 118-13-10-40 28h27z" fill="${second}"/>
+  <path d="m106 113-7-5-40 28h14z" fill="${first}"/>
+  <path d="m62 110-12-4 2 12 10-5 10 5 2-12z" fill="#ab393c"/>
+  <circle cx="62" cy="112" r="3" fill="#ffc76d"/>
+  <g class="elderHead">
+    <path d="M18 45Q22 21 55 23q44-4 49 25l5 39-12 15-17-1-12-7H50l-15 8-18-8q-8-17 1-49" fill="#4a211b"/>
+    <path d="M29 52Q14 54 20 83l8 9 8-13m59-36 6 36-9 12-6-18" fill="#883d24"/>
+    <path d="M51 88h22v14l-11 7-11-7zM29 64q-16-9-9 9l10 9m64-18q17-9 10 9l-10 9" fill="#df8057"/>
+    <path d="M28 42h66l2 22-7 21-19 15H55L36 85l-8-23z" fill="#ffc48e"/>
+    <path d="M28 49q28 4 46-13l18 13 3 19 3-28-67-7z" fill="#e58d62"/>
+    <path d="M21 57q34-4 53-21 14 15 25 16L90 28l-59-5z" fill="#672b1c"/>
+    <path d="M23 51q25-2 41-14l-38 2z" fill="#a14a28"/>
+    <path d="m34 55 15-7 9 4-9 1-15 6zm36-2 7-4 15 6-1 4-13-6z" fill="#53271f"/>
+    <g class="elderEyes">
+      <path d="M34 65q11-11 21 0-6 10-21 0m37-1q10-11 20 0-8 10-20 0" fill="#fff9eb"/>
+      <path d="M43 61h7v8h-7zm35-1h7v8h-7z" fill="#202232"/>
+      <path d="M30 60l6 2q10-9 20 2-9-5-19 2zm40 4q8-11 19-4l6-3-6 7q-8-6-19 0" fill="#462522"/>
+    </g>
+    <path d="m36 74 13 1-4 5-9-2zm41 0 11-2-1 5-11 2z" fill="#f5896e"/>
+    <path d="m63 62 6 14-7 4-6-4z" fill="#e58053"/>
+    <path d="m63 62 1 13-7 1z" fill="#ffb57d"/>
+    <g class="elderMouth">
+      <path d="M50 84q12 4 26-2-4 14-15 12-7-1-11-10" fill="#882d38"/>
+      <path d="M53 85q9 3 20-1l-2 4H56" fill="#fff9eb"/>
+      <path d="M57 92q6-5 11 0-5 4-11 0" fill="#ed8270"/>
+    </g>
+    <g fill="#ffdc8c"><circle cx="25" cy="81" r="3"/><circle cx="99" cy="80" r="3"/></g>
+    <g transform="rotate(-7 63 29)">
+      <path d="M20 30Q62 17 104 30L102 45Q61 34 22 45Z" fill="${third}"/>
+      <path d="M20 28Q62 14 104 28L104 37Q64 25 20 37Z" fill="${second}"/>
+      <path d="M20 34Q14 14 29 11L52 7L79 8Q110 11 104 34Q63 23 20 34" fill="${first}"/>
+      <path d="M22 22Q20 11 49 9L62 8L78 9Q105 12 101 21L72 25L54 24Z" fill="#ffffff1f" stroke="${second}"/>
+      <image href="./assets/rozeta.svg" width="48" height="48" x="38" y="12" transform="translate(0 3) scale(1 .37)"/>
+      <path d="M23 45Q61 33 101 45L93 50Q64 44 32 50Z" fill="#101520"/>
+      <path d="M35 42L42 41L48 48L42 49Z" fill="#464b56"/>
+    </g>
+  </g>
+</svg>`
+}
+
+// Keep the original portrait intact for the classic preset.
+export const portrait = !edition.classic && womanGuest(edition.pack.society, 0)
+  ? mentorPortrait(edition.design.colors)
+  : `<svg class="elder" viewBox="0 0 124 136" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
   <circle cx="62" cy="72" r="58" fill="#ffce78"/>
   <path d="M4 136v-18l32-19h52l32 19v18" fill="#24354c"/>
   <path d="M36 100h52l-26 36z" fill="#fff9eb"/>

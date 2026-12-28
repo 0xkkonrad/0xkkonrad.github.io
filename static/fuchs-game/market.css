@@ -86,8 +86,7 @@
 }
 .market .m-face {
   background-color: #061f20;
-  background-image: url('./assets/faces.webp');
-  background-size: 500% 400%;
+  background-image: radial-gradient(ellipse at bottom, #436358, #061f20);
   border-radius: 50%;
   box-shadow:
     0 0 0 3px var(--coat),
