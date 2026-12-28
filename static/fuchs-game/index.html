@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -23,6 +23,7 @@
     <meta name="twitter:image" content="https://kkonrad.com/fuchs-game/assets/share.jpg" />
     <meta name="twitter:image:alt" content="Fuchs! Ein Gast winkt dir zu." />
     <link rel="icon" href="./assets/dekiel.svg" type="image/svg+xml" />
+    <link rel="modulepreload" href="./boot.js" />
     <link rel="preload" as="font" href="./assets/limelight.woff2" crossorigin />
     <link rel="preload" as="font" href="./assets/jost.woff2" crossorigin />
     <link rel="stylesheet" href="./style.css" />
@@ -42,8 +43,22 @@
     <link rel="stylesheet" href="./market.css" />
     <link rel="stylesheet" href="./studio.css" />
     <link rel="stylesheet" href="./builder.css" />
+    <style>
+      /* Keep the source labels out of the first paint and accessibility tree. */
+      #startup ~ main { visibility: hidden }
+      #startup {
+        position: fixed; inset: 0; z-index: 1; background: #071e21;
+        display: grid; place-content: center; justify-items: center; gap: 1em;
+      }
+      #startup img { width: min(230px, 40vw, 42vh) }
+      #startup a { color: #ffcc72; padding: .6em 1em; border: 1px solid currentColor }
+    </style>
   </head>
   <body data-view="menu">
+    <div id="startup">
+      <img src="./assets/dekiel.svg" alt="" />
+      <a href="" hidden lang="en">↻ Retry</a>
+    </div>
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <symbol id="leftClick" viewBox="0 0 24 24">
         <rect x="5" y="2" width="14" height="20" rx="7" />
@@ -278,7 +293,16 @@
       <form method="dialog"><button class="close" aria-label="×">×</button></form>
       <div id="panel"></div>
     </dialog>
-    <noscript>Włącz JavaScript, aby zagrać.</noscript>
-    <script type="module" src="./boot.js"></script>
+    <noscript lang="en">Enable JavaScript to play.</noscript>
+    <script type="module">
+      const startup = document.getElementById('startup')
+      try {
+        await import('./boot.js')
+        startup.remove()
+      } catch (error) {
+        console.error(error)
+        startup.querySelector('a').hidden = false
+      }
+    </script>
   </body>
 </html>
