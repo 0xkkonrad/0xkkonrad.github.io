@@ -11,6 +11,7 @@ import { shieldSVG } from './shield.js'
 import { songURL } from './sound.js'
 import { matchingLook, readLook } from './looks.js'
 import { mark } from './studio-controls.js'
+import { browserContext, browserHelp } from './browser-help.js'
 
 // Keep room invitations and creation behind the same switch. Local play uses neither.
 const onlineEnabled = false
@@ -479,7 +480,9 @@ function lookTools(bar) {
     try { sessionStorage.setItem('fuchs.lastLook', edition.look || code) } catch {}
     location.assign('?lang=' + lang)
   })
-  action('shareMenu', 'share', t[38], () => {
+  const context = browserContext(navigator.userAgent, navigator.maxTouchPoints)
+  const help = browserHelp(tr, context.apple)
+  function showShare(manual = false) {
     show(t[38])
     dialog.dataset.page = 'share'
     const label = panel.appendChild(document.createElement('p'))
@@ -492,9 +495,43 @@ function lookTools(bar) {
       const note = panel.appendChild(document.createElement('p'))
       note.textContent = tr('Use the full link to include both characters.|Mit dem vollständigen Link teilst du auch beide Figuren.|Pełny link zawiera też obie postacie.|Pilnā saite ietver arī abus tēlus.|Täielik link sisaldab ka mõlemat tegelast.')
     }
+    if (context.mobile) {
+      const guide = panel.appendChild(document.createElement('details'))
+      guide.className = 'browserGuide'
+      guide.open = manual || context.embedded
+      guide.appendChild(document.createElement('summary')).textContent = help.title
+      guide.appendChild(document.createElement('p')).textContent = help.steps + ' ' + help.paste
+    }
     share({}, edition)
-  })
+    if (manual) {
+      const linkField = $('#shared textarea')
+      linkField.focus()
+      linkField.select()
+    }
+  }
+  action('shareMenu', 'share', t[38], () => showShare())
   bar.prepend(tools)
+  if (self !== top || !context.mobile || q.has('session') || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return
+  if (!context.embedded && !$('#play').disabled) return
+  try { if (sessionStorage.getItem('fuchs.browserTipClosed')) return } catch {}
+  const tip = $('#home').appendChild(document.createElement('aside'))
+  tip.id = 'browserTip'
+  tip.setAttribute('aria-label',help.title)
+  tip.appendChild(document.createElement('strong')).textContent = help.title
+  const close = button(tip, help.close, () => {
+    tip.remove()
+    try { sessionStorage.setItem('fuchs.browserTipClosed','1') } catch {}
+  }, 'dismiss')
+  close.setAttribute('aria-label',help.close)
+  close.innerHTML = mark('close')
+  tip.appendChild(document.createElement('p')).textContent = help.steps
+  const copy = button(tip, t.link, async b => {
+    try {
+      await navigator.clipboard.writeText(link(edition, {}, true))
+      b.textContent = '✓ ' + help.copied
+    } catch { showShare(true) }
+  }, 'copyLink')
+  copy.setAttribute('aria-live','polite')
 }
 export function extensions(handlers) {
   events = handlers

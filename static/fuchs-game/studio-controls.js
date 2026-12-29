@@ -11,7 +11,7 @@ const icons = {
   exterior:'M2 21h20M4 20V10L12 3l8 7v10M2 10l10-9 10 9M9 21v-7h6v7M6 12h1m10 0h1M11 8h2v2h-2Z',
   hall:'M2 21h20M4 18h16M6 17V9m4 8V9m4 8V9m4 8V9M2 7h20L12 2Zm10-2h.1',
   colours:'M5 22V2m0 2c5-5 9 4 16 0v12c-7 4-11-5-16 0M5 8c5-5 9 4 16 0M5 12c5-5 9 4 16 0',
-  crest:'M3 3q4 2 9-1 5 3 9 1v7q0 8-9 12-9-4-9-12ZM9 4v16m6 0V4',
+  crest:'M3 3q4 2 9-1 5 3 9 1v7q0 8-9 12-9-4-9-12ZM8 4l12 11M3 8l13 12',
   presets:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
   download:'M4 14v6h16v-6m-8 1V2M7 10l5 5 5-5',
 

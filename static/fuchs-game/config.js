@@ -21,6 +21,7 @@ export const rgb = (s) => typeof s === 'string' && /^#[a-fA-F0-9]{6}$/.test(s)
 // The order of these optional fields is part of the H2 house code.
 export const housePaints = ['plaster','roof','trim','floor','wood','cloth','crown']
 export const houseOptions = {
+  // Keep the retired division byte in place so existing H2 codes still decode.
   flag:[1,2,3], banners:[1,2,3], division:[1,2,3,4], rim:[1,2,3],
   braid:['house','gold','silver','plain'], emblem:['auto','none','star','rosette','zirkel'],
 }

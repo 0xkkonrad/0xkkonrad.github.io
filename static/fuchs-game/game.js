@@ -32,6 +32,7 @@ import { createScene } from './scene.js'
 import { dashCooldown, walk } from './physics.mjs'
 import { startLesson, lessonCue } from './lesson.mjs'
 import { Night } from './night.mjs'
+import { roundStarted, resultShown } from './rounds.js'
 import { acrossWall, handOffReach, canSign, clamp, angle, distance, firstCaller, foyerRug, stations, target } from './map.mjs'
 import { screenMotion, smooth } from './motion.mjs'
 import { orders, call, faceAt, stationFor } from './orders.js'
@@ -606,6 +607,7 @@ function play(dare, tutorialMode) {
   // starts on the path, including a replay with the same seed.
   if (!channel && !indoorTest && !tutorialMode && !night.challenge && !night.preset) goOutside(true)
   else lineUp(night)
+  roundStarted(night)
 }
 function rememberArrival() {
   if (hasArrived) return
@@ -950,6 +952,7 @@ function finish() {
   show(night.phase)
   const roll = album.finish(night, previous)
   renderEnding(ending, night, previous, roll, { play, menu, gallery, roam })
+  resultShown(night)
   board.offer(night, ending.querySelector('.resultScore'))
   guestbook.result(night, ending.querySelector('.finalBook'))
   ending.scrollTop = 0

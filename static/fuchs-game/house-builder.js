@@ -12,11 +12,12 @@ const sections={
   exterior:['house','plaster','roof','trim'],
   hall:['wall','floor','wood','cloth'],
   colours:[...stripeKeys,'flag','banners'],
-  crest:['shield','division','rim'],
+  crest:['shield','rim'],
   hat:['hat','crown','emblem','braid'],
   presets:[],
 }
 const options={...houseOptions,house:houseIds,hat:[1,2,3,4],shield:[1,2,3]}
+delete options.division // Legacy H2 field. It no longer makes a house distinct.
 const paints={
   plaster:['#edc688','#ffe6bc','#a8563b','#d3c4a4','#99a69a','#c58073','#6593a4','#555767'],
   roof:['#934438','#5f302b','#414457','#496777','#28524a','#241f2b','#875068','#b37445'],
@@ -46,7 +47,7 @@ export const originalHouse=()=>({...houses[0],house:0,colors:colours.welecja.map
 function values(d) {
   return {
     ...exteriorColors(d),...interiorColors(d),house:d.house,hat:d.hat,shield:d.shield,
-    division:d.division??1,rim:d.rim??1,flag:d.flag??1,banners:d.banners??1,
+    rim:d.rim??1,flag:d.flag??1,banners:d.banners??1,
     braid:d.braid??'house',emblem:d.emblem??'auto',crown:d.crown??(d.hat===4?'#fff0d7':d.colors[0]),
     first:d.colors[0],second:d.colors[1],third:d.colors[2],
   }

@@ -57,22 +57,15 @@ function pattern(design) {
   const edge = outline(design.shield)
   const metal = metals[design.rim] ?? metals[1]
   const colors = design.colors.map(c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#161b25')
-  // Each cut is a line. Split the chevron at the apex first so the two
-  // slopes terminate at exactly the same heights on the centre seam.
-  const halves = design.division === 4 ? [-1, 1].map(s => clip(edge, x => s * x)) : [edge]
-  const [value, lo, hi] = design.division === 2 ? [(x, y) => -y, -.2, .2]
-    : design.division === 3 ? [(x, y) => -x - y, -.21, .21]
-    : design.division === 4 ? [(x, y) => -y - .82 * Math.abs(x), -.37, -.043]
-    : [x => x, -1 / 6, 1 / 6]
-  const fields = []
-  for (const half of halves) {
-    const rest = clip(half, (x, y) => value(x, y) - lo)
-    fields.push(
-      [colors[0], clip(half, (x, y) => lo - value(x, y))],
-      [colors[1], clip(rest, (x, y) => hi - value(x, y))],
-      [colors[2], clip(rest, (x, y) => value(x, y) - hi)],
-    )
-  }
+  // A bend from the viewer's upper left to lower right. The first
+  // colour sits above the band. Old codes may still carry a division.
+  const halfBand = .21
+  const rest = clip(edge, (x, y) => halfBand - x - y)
+  const fields = [
+    [colors[0], clip(edge, (x, y) => x + y - halfBand)],
+    [colors[1], clip(rest, (x, y) => x + y + halfBand)],
+    [colors[2], clip(rest, (x, y) => -x - y - halfBand)],
+  ]
   return { edge, fields, metal }
 }
 

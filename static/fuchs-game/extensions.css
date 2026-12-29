@@ -21,6 +21,31 @@ body:not([data-view='menu']) #extraBar { display:none }
 #extensions[data-page=share] #lookCode.long { font:1em/1.35 monospace }
 #extensions[data-page=share] #shared textarea { font-size:.96em; min-height:4em; line-height:1.35 }
 #extensions[data-page=share] #shared button { color:var(--ink); background:var(--gold); width:100%; margin:.7em 0 0 }
+#extensions .browserGuide {margin:.3em 0 .65em; font-size:.95em}
+#extensions .browserGuide summary {color:var(--gold)}
+#extensions .browserGuide p {margin:.55em 0}
+/* Anchor the card to the edge of the poster, over the bottom of the scene. */
+#browserTip {
+  position:fixed; left:calc(43% + 12px); right:max(16px,env(safe-area-inset-right));
+  bottom:max(14px,env(safe-area-inset-bottom)); max-width:25em; margin:auto;
+  display:grid; grid-template-columns:minmax(0,1fr) max-content; column-gap:.5em; align-items:center;
+  padding:0 3em .7em .9em; border:1px solid #d6aa63; box-shadow:0 4px 18px #0007;
+  background:var(--ink); font-size:clamp(15px,1.12vw,18px); pointer-events:auto;
+}
+#browserTip strong {color:var(--gold); font-size:1.08em}
+#browserTip p {grid-column:1/-1; font-weight:500; line-height:1.24; margin:-.12em -1.9em 0 0; text-wrap:pretty}
+#browserTip .dismiss {position:absolute; top:0; right:0; width:44px; height:44px}
+#browserTip .dismiss svg {width:1.3em}
+#browserTip .copyLink {grid-area:1/2; min-height:44px; color:var(--gold); text-decoration:underline; text-underline-offset:.2em}
+@media (max-height:540px) and (orientation:landscape) {
+  #browserTip {right:calc(5em + env(safe-area-inset-right)); bottom:10px}
+}
+@media (max-aspect-ratio:1/1) {
+  #browserTip {position:absolute; left:10px; right:10px; bottom:calc(100% + 10px)}
+}
+@media (max-height:600px) {
+  #browserTip {font-size:14px}
+}
 #tools #edition { width:auto; padding-inline:.82em; gap:.3em; font-size:.88em; aspect-ratio:auto; border-right:1px solid #d6aa635c }
 #extensions { width:min(94vw, 37em); font-size:clamp(16px,1.25vw,23px); scrollbar-color:#bf9c60 var(--ink) }
 #extensions h2 { font-size:clamp(1.34em,5vw,2em); color:var(--gold); padding-right:1.55em; overflow-wrap:anywhere; margin-bottom:.55em }
@@ -54,7 +79,7 @@ body:not([data-view='menu']) #extraBar { display:none }
 #extensions .about {
   padding:clamp(16px,3vw,32px); text-shadow:0 1px 5px #000;
   background:linear-gradient(90deg,#031c1cf7,#051c1dea 42%,#0417181a 72%),
-    linear-gradient(0deg,#031918cf,transparent 58%),url('./assets/poster.jpg') 76% center / cover;
+    linear-gradient(0deg,#031918cf,transparent 58%),url('./assets/poster.jpg?v=251') 76% center / cover;
 }
 #extensions .about #extensionTitle {width:min(52%,14rem);margin:0;padding:0}
 #extensions .about img {display:block;width:100%;height:auto;margin:-10% 0 -7% -4%}
@@ -66,7 +91,7 @@ body:not([data-view='menu']) #extraBar { display:none }
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.5em;
     background:linear-gradient(180deg,transparent 36%,#051e1de8 55%,var(--ink) 77%),
       linear-gradient(90deg,#031c1cf7,#051c1dea 39%,transparent 65%),
-      url('./assets/poster.jpg') 79% top / auto clamp(240px,68vw,300px) no-repeat;
+      url('./assets/poster.jpg?v=251') 79% top / auto clamp(240px,68vw,300px) no-repeat;
   }
   #extensions .about :is(h2,h3,p) {grid-column:1/-1}
   #extensions .about h3 {max-width:54%;margin-bottom:0;font-size:1.16em}

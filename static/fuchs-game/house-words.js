@@ -21,7 +21,6 @@ const labels={
   flag:'Flag|Fahne|Flaga|Karogs|Lipp',
   banners:'Banners|Banner|Proporce|Vimpeļi|Vimplid',
   shield:'Shape|Schildform|Tarcza|Vairogs|Kilbi kuju',
-  division:'Pattern|Teilung|Układ|Dalījums|Jaotus',
   rim:'Border|Rand|Obramowanie|Apmale|Ääris',
   export:'Export|Export|Eksport|Eksports|Ekspordi',
   art:'Save image|Bild speichern|Zapisz obraz|Saglabāt attēlu|Salvesta pilt',
@@ -35,7 +34,6 @@ const options={
   flag:['Rectangular|Rechteckig|Prostokątna|Taisnstūra|Ristkülik','Swallowtail|Schwalbenschwanz|Jaskółczy ogon|Bezdelīgaste|Pääsusaba','None|Keine|Brak|Nav|Puudub'],
   banners:['Pennants|Wimpel|Wąskie|Vimpeļi|Vimplid','Wide|Breit|Szerokie|Plati|Laiad','None|Keine|Brak|Nav|Puudub'],
   shield:['Rounded|Abgerundet|Zaokrąglona|Noapaļots|Ümar','Pointed|Spitz|Spiczasta|Smails|Terav','Curved|Geschwungen|Wygięta|Izliekts|Kumer'],
-  division:['Vertical|Senkrecht|Pionowo|Vertikāli|Püstine','Horizontal|Waagerecht|Poziomo|Horizontāli|Rõhtne','Diagonal|Schräg|Ukośnie|Slīpi|Diagonaal','Chevron|Sparren|Krokiew|Ševrons|Sarikad'],
   rim:['Gold|Gold|Złoto|Zelts|Kuld','Silver|Silber|Srebro|Sudrabs|Hõbe','Black|Schwarz|Czerń|Melns|Must'],
 }
 export function houseWords(t,tr) {
