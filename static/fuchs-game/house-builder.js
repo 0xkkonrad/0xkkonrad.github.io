@@ -269,7 +269,8 @@ export function editHouse({root,row,draft,t,tr,activeCode,shareUrl,apply,syncCod
     }
     if(code){
       const url=shareUrl(code)
-      file(links,t[15]+' · TXT','Fuchs.txt','data:text/plain;charset=utf-8,'+encodeURIComponent(code+'\n'+url+'\n'))
+      const setting=new URL(url).searchParams.get('code') || code
+      file(links,t[15]+' · TXT','Fuchs.txt','data:text/plain;charset=utf-8,'+encodeURIComponent(setting+'\n'+url+'\n'))
       const wrap=el(box,'div','houseSharing')
       wrap.id='shared'
       const field=el(wrap,'textarea','')

@@ -553,6 +553,12 @@ function menu() {
   night = null
   challenge.menu()
   canvas.style.filter = ''
+  if (edition.fresh && mode !== 'menu') {
+    // House scenery and uniforms are built once per document. Roll only
+    // when the player leaves a shift, never during a replay or pause.
+    location.replace('?lang=' + edition.lang)
+    return
+  }
   show('menu')
 }
 let midnightBeat = 0
@@ -2317,7 +2323,7 @@ try {
 }
 menu()
 if (room) challenge.setup(play, album.savedRolls())
-extensions({ play, menu, problem, gallery, join, muted:()=>muted })
+extensions({ play, menu, problem, storageProblem, gallery, join, muted:()=>muted })
 if (embedded) {
   try {
     if (parent.location.origin === location.origin) parent.localSeats?.(window, room ? join : null)

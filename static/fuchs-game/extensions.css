@@ -1,5 +1,26 @@
 body:not([data-view='menu']) #extraBar { display:none }
 #extraBar { display:flex }
+#lookTools { display:flex; background:var(--ink); border-right:1px solid #d6aa635c }
+#lookTools svg { stroke-linecap:round; width:1.15em; height:1.15em }
+@media (max-aspect-ratio:1/1) {
+  #lookTools { position:fixed; top:var(--pad); left:var(--pad); border:0 }
+}
+@media (max-width:740px) and (orientation:portrait) {
+  #lookTools { top:4px; left:4px }
+}
+@media (max-height:540px) and (orientation:landscape) {
+  #extraBar, #lookTools { flex-direction:column }
+  #tools #extraBar button { min-height:44px }
+  #tools button {align-self:center}
+  #lookTools { border:0; border-bottom:1px solid #d6aa635c }
+}
+#extensions[data-page=share] { width:min(94vw,28em) }
+#extensions[data-page=share] #lookCode {
+  display:block; font-size:1.4em; color:var(--cream); overflow-wrap:anywhere; user-select:text;
+}
+#extensions[data-page=share] #lookCode.long { font:1em/1.35 monospace }
+#extensions[data-page=share] #shared textarea { font-size:.96em; min-height:4em; line-height:1.35 }
+#extensions[data-page=share] #shared button { color:var(--ink); background:var(--gold); width:100%; margin:.7em 0 0 }
 #tools #edition { width:auto; padding-inline:.82em; gap:.3em; font-size:.88em; aspect-ratio:auto; border-right:1px solid #d6aa635c }
 #extensions { width:min(94vw, 37em); font-size:clamp(16px,1.25vw,23px); scrollbar-color:#bf9c60 var(--ink) }
 #extensions h2 { font-size:clamp(1.34em,5vw,2em); color:var(--gold); padding-right:1.55em; overflow-wrap:anywhere; margin-bottom:.55em }

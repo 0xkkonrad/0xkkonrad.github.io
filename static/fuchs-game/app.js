@@ -9,6 +9,8 @@ import { houseWords } from './house-words.js'
 import { societyTerms } from './societies.js'
 import { shieldSVG } from './shield.js'
 import { songURL } from './sound.js'
+import { matchingLook, readLook } from './looks.js'
+import { mark } from './studio-controls.js'
 
 // Keep room invitations and creation behind the same switch. Local play uses neither.
 const onlineEnabled = false
@@ -78,7 +80,8 @@ function share(params, active = {code,lang,pack}) {
   wrap.id = 'shared'
   const area = document.createElement('textarea')
   area.readOnly = true
-  area.value = link(active, params)
+  area.setAttribute('aria-label', t[38])
+  area.value = link(active, params, dialog.dataset.page === 'share')
   area.onfocus = () => area.select()
   wrap.append(area)
   button(wrap, t.link, async (b) => {
@@ -100,9 +103,9 @@ function share(params, active = {code,lang,pack}) {
   area.select()
   wrap.scrollIntoView({ block: 'nearest' })
 }
-function change(next, language = regular.lang, players = regular.pack, params = {}) {
+function change(next, language = regular.lang, players = regular.pack, params = {}, look = edition.look) {
   const special = next === welecjaCode
-  const target = special ? {code:next,lang:'pl',pack:standard} : {code:next,lang:language,pack:players}
+  const target = special ? {code:next,lang:'pl',pack:standard} : {code:next,lang:language,pack:players,look}
   // Keep the regular house and pair when visiting the fixed Polish preset.
   // A fresh URL also removes obsolete preset/code aliases and preview flags.
   let remembered = next
@@ -119,7 +122,8 @@ function change(next, language = regular.lang, players = regular.pack, params = 
     }
   }
   const saved = write('house', remembered) &&
-    write('lang', language) && write('pack', encode(players))
+    write('lang', language) && write('pack', encode(players)) &&
+    write('look', matchingLook(look, remembered, players) || '')
   const url = link(target, saved ? params : {...params,temporary:1})
   if (edition.classic) location.replace(url)
   else location.assign(url)
@@ -130,7 +134,7 @@ function leaveClassic(language = regular.lang) {
     preview = sessionStorage.getItem('fuchs.returnPreview') === regular.code
     sessionStorage.removeItem('fuchs.returnPreview')
   } catch { /* A regular house still works without a preview. */ }
-  change(regular.code,language,regular.pack,preview?{preview:1}:{})
+  change(regular.code,language,regular.pack,preview?{preview:1}:{},regular.look)
 }
 function savePreview(base) {
   if (!valid(draft.design)) return problem()
@@ -169,7 +173,7 @@ function activeCode(d) {
 function draftEdition() {
   if (!packValid(draft.pack)) throw Error('Invalid editor settings')
   const key=activeCode(draft.design) || (edition.classic?'F1':code)
-  return {code:key,lang:key===welecjaCode?'pl':regular.lang,pack:{...draft.pack,cast:draft.pack.cast.map(cleanProfile)}}
+  return {code:key,look:edition.look,lang:key===welecjaCode?'pl':regular.lang,pack:{...draft.pack,cast:draft.pack.cast.map(cleanProfile)}}
 }
 function applyEditor() {
   if (draft.input !== undefined) return $('.loadHouse').requestSubmit()
@@ -190,7 +194,11 @@ function codeEntry() {
   area.querySelector('label').textContent=t[15]
   submit.textContent=t[16]
   input.placeholder='F1–F8'
-  input.value=draft.input ?? activeCode(draft.design) ?? ''
+  function displayCode() {
+    const house = activeCode(draft.design)
+    input.value = draft.input ?? matchingLook(edition.look, house, draft.pack) ?? house ?? ''
+  }
+  displayCode()
   input.onfocus=()=>input.select()
   input.oninput=()=>{
     draft.input=input.value
@@ -204,9 +212,12 @@ function codeEntry() {
     const key=normalizeCode(source) || (edition.classic ? regular.code : '')
     submit.disabled=true
     try {
+      const preset=readLook(key)
+      const params=draft.fromLobby?{duo:1}:{}
+      if (preset) return change(preset.code,regular.lang,preset.pack,params,preset.look)
       if (!builtIn(key) && key!==welecjaCode && !(custom(key) && valid((await post('load',{code:key})).config))) throw Error()
       if (!area.isConnected || !dialog.open || input.value!==source) return
-      change(key,regular.lang,draftEdition().pack,draft.fromLobby?{duo:1}:{})
+      change(key,regular.lang,draftEdition().pack,params)
     } catch {
       error.textContent=houseWords(t,tr).badCode
       input.setAttribute('aria-invalid','true')
@@ -214,11 +225,13 @@ function codeEntry() {
       input.select()
     } finally { submit.disabled=false }
   }
-  return ()=>{
-    delete draft.input
-    error.textContent=''
-    input.removeAttribute('aria-invalid')
-    input.value=activeCode(draft.design) ?? ''
+  return (reset=true)=>{
+    if (reset) {
+      delete draft.input
+      error.textContent=''
+      input.removeAttribute('aria-invalid')
+    }
+    displayCode()
   }
 }
 async function openTab(tab) {
@@ -242,7 +255,7 @@ async function openTab(tab) {
   }
   root.className='builderPane characterPane'
   root.oninput=()=>$('#shared')?.remove()
-  cleanup=editPlayers({root,t,tr,draft,lang})
+  cleanup=editPlayers({root,t,tr,draft,lang,onChange:()=>syncCode(false)})
   row.append(root.querySelector('.history'),root.querySelector('.shuffle'))
   button(row,t[38],()=>{
     if ($('#shared')) $('#shared').remove()
@@ -277,11 +290,19 @@ function settings() {
     button($('.langs'), label, () => {
       if (edition.classic) return leaveClassic(id)
       if (id === lang) return dialog.close()
+      if (edition.look && !edition.preview) {
+        write('lang', id)
+        return location.assign(link({...edition,lang:id}))
+      }
       change(code, id, pack, edition.preview ? {preview:1} : {})
     }, id === lang ? 'active' : '').lang = id
   }
   const grid = $('.editionGrid')
   if (edition.classic) button(grid,t.leaveClassic,()=>leaveClassic(),'leaveClassic')
+  else if (read('house') && !edition.preview && !q.has('saved')) {
+    const resume=tr('Last applied settings|Zuletzt angewendete Einstellungen|Ostatnie ustawienia|Pēdējie lietotie iestatījumi|Viimati kasutatud seaded')
+    button(grid,resume,()=>location.assign('?saved=1'),'leaveClassic').id='restoreLook'
+  }
   function item(id, icon, caption, fn) {
     const el = button(grid, caption, fn)
     el.id = id
@@ -370,7 +391,7 @@ function together(){
     root,t,cast:pack.cast,design:edition.classic?null:design,button,
     muted:events.muted(),
     edit:i=>studio('characters',i,true),
-    split:()=>location.assign(link(edition,{split:1,...(edition.preview?{preview:1}:{})})),
+    split:()=>location.assign(link(edition,{split:1,...(edition.fresh?{shuffle:1}:{}),...(edition.preview?{preview:1}:{})})),
     online:onlineEnabled ? ()=>online() : null,
   })
   // Take Enter on the lobby itself. Keyboard users can still Tab to every button.
@@ -409,7 +430,7 @@ async function enter(id) {
   })
 }
 async function init() {
-  if (edition.invalid) problem(t[32])
+  if (edition.invalid) events.storageProblem(houseWords(t,tr).badCode)
   if (q.has('temporary')) problem(t.storage)
   if (normalizeCode(read('house'))===welecjaCode) write('house',regular.code)
   if (custom(code)) write('house',code)
@@ -443,6 +464,38 @@ async function init() {
   else if (q.has('about')) about()
   else if (q.has('design')) await editor()
 }
+function lookTools(bar) {
+  if (edition.preview) return
+  const tools = document.createElement('div')
+  tools.id = 'lookTools'
+  function action(id, icon, label, fn) {
+    const control = button(tools, label, fn)
+    control.id = id
+    control.title = label
+    control.setAttribute('aria-label', label)
+    control.innerHTML = mark(icon)
+  }
+  if (!edition.classic) action('shuffleMenu', 'random', t.randomize, () => {
+    try { sessionStorage.setItem('fuchs.lastLook', edition.look || code) } catch {}
+    location.assign('?lang=' + lang)
+  })
+  action('shareMenu', 'share', t[38], () => {
+    show(t[38])
+    dialog.dataset.page = 'share'
+    const label = panel.appendChild(document.createElement('p'))
+    label.textContent = t[15]
+    const value = label.appendChild(document.createElement('strong'))
+    value.id = 'lookCode'
+    value.textContent = edition.look || code
+    if (custom(code)) value.className = 'long'
+    if (!edition.look && edition.cast) {
+      const note = panel.appendChild(document.createElement('p'))
+      note.textContent = tr('Use the full link to include both characters.|Mit dem vollständigen Link teilst du auch beide Figuren.|Pełny link zawiera też obie postacie.|Pilnā saite ietver arī abus tēlus.|Täielik link sisaldab ka mõlemat tegelast.')
+    }
+    share({}, edition)
+  })
+  bar.prepend(tools)
+}
 export function extensions(handlers) {
   events = handlers
   document.documentElement.lang = lang
@@ -452,6 +505,7 @@ export function extensions(handlers) {
   else seal.innerHTML = shieldSVG(design)
   const bar = $('#extraBar')
   bar.hidden = false
+  lookTools(bar)
   $('#edition span').textContent = lang.toUpperCase()
   $('#edition').title = t.language
   $('#edition').onclick = settings

@@ -5,7 +5,8 @@ import { local } from './words.js'
 // server or a network snapshot. Focus can move freely between the two panes.
 export function split() {
   const t = local(edition.lang)
-  const home = link(edition, edition.preview ? {preview:1} : {})
+  const home = new URLSearchParams(location.search).has('shuffle')
+    ? '?lang=' + edition.lang : link(edition, edition.preview ? {preview:1} : {})
   const logo = document.querySelector('#startup .loadingLogo')
   document.body.replaceChildren()
   document.body.className = 'localPair'

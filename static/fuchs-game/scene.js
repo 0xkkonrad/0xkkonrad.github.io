@@ -1,4 +1,5 @@
 import { housePortraits } from './house-portraits.js'
+import { edition } from './edition.js'
 import * as T from './vendor/three.module.min.js'
 import { PI, screenPass, candlelight, group, bake, ball, cyl, rod, line, put, silver, sides } from './models.js'
 import { hall } from './hall.js'
@@ -154,6 +155,9 @@ export function createScene(canvas) {
   const { halos, taps, clockwork, cutaway, props } = hall(scene)
   const players = guests.map((g) => guest(scene, g))
   housePortraits(renderer, players)
+  // The title borrows seat two's wave, never its place in the guest list.
+  // The first order, ticket portrait and tutorial must still refer to the real guest.
+  const host = edition.cast && guest(scene, guests[2], { profile: edition.cast[0], design: edition.design })
   const comedy = reactions(scene, players)
   const assistant = fuks(scene, stein, true)
   const runner = helper(scene, stein)
@@ -296,9 +300,10 @@ export function createScene(canvas) {
       state.visible.clear()
     }
     comedy.prepare(state, camera, sway)
+    if (host) celebrate(host, guests[2], 2, null, time, dt, portrait, sway, !state)
     for (let i = 0; i < players.length; i++) {
       const g = state?.people[i] || guests[i]
-      const visible = p ? g.present && shown(g) && (lens || p.z < 9 || camera.position.z < p.z) : i === 2
+      const visible = p ? g.present && shown(g) && (lens || p.z < 9 || camera.position.z < p.z) : !host && i === 2
       if (visible) {
         const actor = players[i]
         // Keep priority faces detailed and avoid swapping meshes as guests

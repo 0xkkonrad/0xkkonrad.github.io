@@ -14,8 +14,8 @@ const V = T.Vector3,
   lerp = T.MathUtils.lerp
 const hand = new V(),
   origin = new V()
-export function guest(scene, g) {
-  const actor = person(scene, g.model)
+export function guest(scene, g, preview = null) {
+  const actor = person(scene, g.model, false, preview)
   actor.body.userData.guestModel = g.model
   actor.body.position.set(g.x, 0, g.z)
   actor.body.rotation.y = g.look

@@ -17,9 +17,16 @@ const focus = {identity:'body',body:'body',face:'face',hairdo:'hair',hat:'cap',r
 const jewellery = {cap:'house',band:'fox',bandSide:'right',braid:'house',emblem:'auto',metal:'gold',zipfel:'none'}
 const random = list => list[Math.floor(Math.random()*list.length)]
 const copy = v => structuredClone(v)
+function setModel(p,model) {
+  if ((p.model ?? 'man') !== model) {
+    // Drop the previous model's styling defaults when swapping a generated
+    // outfit. Players can still explicitly choose any item afterwards.
+    for (const key of ['beard','hairstyle','neck']) delete p[key]
+  }
+  p.model=model
+}
 function dressMember(p,i,society) {
-  const woman=society==='women'||(society==='mixed'&&i===1)
-  p.model=woman?'woman':'man'
+  setModel(p,society==='women'||(society==='mixed'&&i===1)?'woman':'man')
 }
 function setSociety(pack,society) {
   if(society==='men')delete pack.society
@@ -34,7 +41,7 @@ function valuesFor(p,pack,d) {
   v.crown ??= ['black','beret'].includes(form)?'#1b1c29':form==='sturmer'?'#fff0d7':d.colors[0]
   return v
 }
-export function editPlayers({root,t,tr,draft}) {
+export function editPlayers({root,t,tr,draft,onChange}) {
   const w=builderWords(tr)
   const {design,pack}=draft
   const states=draft.undo ??= []
@@ -110,6 +117,7 @@ export function editPlayers({root,t,tr,draft}) {
     future.length=0
   }
   function markEdit() {
+    onChange?.()
     panel.querySelector('#shared')?.remove()
     undo.disabled=!states.length
     redo.disabled=!future.length
@@ -135,6 +143,7 @@ export function editPlayers({root,t,tr,draft}) {
     mutate(()=>{
       const p=player()
       if(key==='society')setSociety(pack,value)
+      else if(key==='model')setModel(p,value)
       else if(value===undefined)delete p[key]
       else p[key]=value
     })
@@ -147,7 +156,9 @@ export function editPlayers({root,t,tr,draft}) {
   function surprise() {
     const p=player(), model=p.model??'man'
     mutate(()=>{
-      for(const field of ['jaw','nose','gaze','smile','hairstyle','stature','build','neck','tilt'])p[field]=random(styles[field])
+      for(const field of ['jaw','nose','gaze','smile','stature','build','tilt'])p[field]=random(styles[field])
+      p.hairstyle=random(model==='woman'?['bob','bun','braid']:['crop','part','curls'])
+      p.neck=random(model==='woman'?['ribbon','bow']:['tie','bow'])
       p.beard=model==='man'?random(styles.beard):'none'
       p.glasses=random(styles.glasses)
       for(const key of ['skin','hair','jacket','tie'])p[key]=random(dyes[key])

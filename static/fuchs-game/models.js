@@ -796,7 +796,7 @@ export function faceDefaults(id, model = 'man') {
   }
 }
 
-function playable(p, role, costume, uniform, guest = false) {
+function playable(p, role, costume, uniform, seatedHeight = null) {
   const id = costume.id ?? 9
   const f = { ...faceDefaults(id, costume.model), ...costume }
   const hair = pigment(f.hair), skin = pigment(f.skin), tie = pigment(f.tie)
@@ -806,12 +806,12 @@ function playable(p, role, costume, uniform, guest = false) {
   fit.costume = costume
   const body = group(p)
   const head = group(body, 0, 1.55, 0)
-  body.scale.set(fit.width, guest ? characters[id].height : fit.height, fit.depth)
+  body.scale.set(fit.width, seatedHeight ?? fit.height, fit.depth)
   head.scale.set(fit.headWidth / fit.width, fit.headHeight / body.scale.y, 1 / fit.depth)
   jacket(body, f, suit, skin, tie)
-  const banda = guest ? body : group(body)
+  const banda = seatedHeight ? body : group(body)
   dressBand(banda, costume, uniform)
-  if (!guest) bake(banda)
+  if (!seatedHeight) bake(banda)
 
   const face = group(head, 0, 0.06, 0)
   complexion(face, f, skin)
@@ -829,7 +829,7 @@ function playable(p, role, costume, uniform, guest = false) {
     if (f.beard !== 'none') whiskers(face, hair, f.beard, s, false)
   }
   noseShape(face, f.nose, skin, false, f.model)
-  if (!guest) for (const part of [eyes, mouth, hat, head, body]) bake(part)
+  if (!seatedHeight) for (const part of [eyes, mouth, hat, head, body]) bake(part)
   return { body, head, eyes, mouth, hat, suit, skin, banda, fit }
 }
 
@@ -840,9 +840,9 @@ export function person(p, id, player = false, preview = null) {
   const costume = uniform && role >= 0 ? preview?.profile ?? edition.cast?.[role] ?? defaultCast[role] : null
   if (costume) return playable(p, role, costume, uniform)
   const society = edition.pack?.society
-  if (!player && !edition.classic && (society === 'women' || (society === 'mixed' && id % 2))) {
-    const member = { id, model: 'woman', jacket: '#' + cast[id][1].toString(16).padStart(6, '0'), band: 'tricolour' }
-    return guestLimbs(id, playable(p, 0, member, uniform, true), true)
+  if (!player && !edition.classic && (preview?.profile || society === 'women' || (society === 'mixed' && id % 2))) {
+    const member = preview?.profile ?? { id, model: 'woman', jacket: '#' + cast[id][1].toString(16).padStart(6, '0'), band: 'tricolour' }
+    return guestLimbs(id, playable(p, 0, member, uniform, characters[id].height), member.model === 'woman')
   }
   const [hair, suit, tie, style, specs, skin] = cast[id]
   const f = characters[id]
