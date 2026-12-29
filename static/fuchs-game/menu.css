@@ -2,6 +2,7 @@
 #home {
   display: grid;
   place-items: center;
+  grid-template-rows: minmax(0, 1fr);
   position: relative;
   height: 100%;
   width: 43%;
@@ -19,39 +20,35 @@
   container-type: inline-size;
   width: min(81%, 56dvh, 770px);
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - clamp(40px, 7vmin, 112px));
 }
-.crown,
+/* Keep the controls at their touch sizes. The title takes the space above them. */
+#home h1 {
+  position: relative;
+  height: 51cqw;
+  min-height: 0;
+}
+#home h1 span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#home h1 img {
+  position: absolute;
+  inset: -15% 0;
+  width: 100%;
+  height: 130%;
+  object-fit: contain;
+}
 .signature {
   display: flex;
   justify-content: center;
   align-items: center;
-}
-.crown {
-  gap: 1%;
-}
-.crown img {
-  width: 43%;
-}
-.crown::before,
-.crown::after {
-  content: '';
-  width: 26%;
-  aspect-ratio: 16/9;
-  background: url('./assets/wing.svg') no-repeat center / contain;
-}
-.crown::after {
-  transform: scaleX(-1);
-}
-h1 {
-  font-size: 23cqw;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  margin-top: 3cqw;
-}
-h1 span {
-  color: var(--gold);
-}
-.signature {
+  flex-shrink: 0;
   margin: 2cqw 0 3cqw;
   gap: 2%;
 }
@@ -72,6 +69,7 @@ h1 span {
   background: #d4ae69;
 }
 #home nav {
+  flex-shrink: 0;
   display: grid;
   margin-inline: 5%;
   font-size: clamp(19px, 5.75cqw, 43px);
@@ -359,12 +357,6 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   }
 }
 @media (max-aspect-ratio: 1/1), (max-height: 540px) {
-  .crown img {
-    width: 36%;
-  }
-  h1 {
-    margin-top: 1cqw;
-  }
   .signature {
     margin: 2.4cqw 0;
   }
@@ -411,8 +403,6 @@ dialog[data-panel='tips'] .turn:nth-of-type(2) svg {
   }
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 650px) {
-  .crown img { width: 30%; }
-  h1 { font-size: 24cqw; }
   .signature { margin: 1.4cqw 0; }
 }
 @media (max-height: 540px) and (orientation: landscape) {

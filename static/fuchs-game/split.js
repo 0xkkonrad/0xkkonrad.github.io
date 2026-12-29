@@ -6,6 +6,7 @@ import { local } from './words.js'
 export function split() {
   const t = local(edition.lang)
   const home = link(edition, edition.preview ? {preview:1} : {})
+  const logo = document.querySelector('#startup .loadingLogo')
   document.body.replaceChildren()
   document.body.className = 'localPair'
   document.documentElement.lang = edition.lang
@@ -23,7 +24,8 @@ export function split() {
   })
   const curtain = document.createElement('div')
   curtain.id = 'pairCurtain'
-  curtain.innerHTML = '<img src="./assets/dekiel.svg" alt=""><strong></strong><a></a>'
+  curtain.innerHTML = '<strong></strong><a></a>'
+  curtain.prepend(logo)
   curtain.querySelector('strong').textContent = t.opening
   const back = curtain.querySelector('a')
   back.textContent = '‹ ' + t.menu

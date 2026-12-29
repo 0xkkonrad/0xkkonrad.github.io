@@ -296,7 +296,11 @@ function settings() {
 }
 function about() {
   show('Fuchs!', '<article class="about"><h3>' + t.headline + '</h3><p>' + t.pitch + '</p></article>')
-  button($('.about'), t.play + ' →', () => { dialog.close(); events.play() }, 'primary')
+  dialog.dataset.page = 'about'
+  const title = $('#extensionTitle')
+  title.innerHTML = '<img src="./assets/fuchs.webp" width="1536" height="1024" alt="Fuchs!">'
+  $('.about').prepend(title)
+  button($('.about'), t.play + '\u00a0→', () => { dialog.close(); events.play() }, 'primary')
   button($('.about'), onlineEnabled ? t.invite : t[3], together)
   panel.insertAdjacentHTML('beforeend', '<h3>' + t.house + '</h3><div class="facades"></div>')
   houses.forEach((d,i) => {

@@ -1,6 +1,5 @@
 /* Keep play modes together on the poster. */
 #home .poster { width:min(81%,56dvh,740px) }
-#home .crown img {width:35%}
 #home .signature {margin:1cqw 0 2cqw}
 #home .signature i {width:8cqw}
 #home nav {grid-template-columns:repeat(3,minmax(0,1fr));margin-inline:2%;font-size:clamp(15px,4.2cqw,30px)}
@@ -25,20 +24,18 @@
 #record {display:none}
 @media (max-aspect-ratio:1/1) {
   #home .poster {width:min(86%,40dvh)}
-  #home .crown img {width:29%}
   #home .signature i {width:6cqw}
   #home nav {margin:0}
 }
 @media (max-height:540px) and (orientation:landscape) {
   #home .poster {width:min(88%,65dvh)}
-  #home .crown img {width:25%}
   #home .signature {display:none}
-  #home h1 {margin-bottom:2cqw;font-size:20cqw}
+  #home h1 {margin-bottom:2cqw}
   #home nav .startOptions {margin-bottom:0}
   #home .startOptions #play {min-height:39px}
 }
 @media (max-height:649px) and (orientation:portrait),(max-height:368px) {
-  #home .crown,#home .signature {display:none}
+  #home .signature {display:none}
   #home h1 {margin:0 0 2cqw}
   #home .poster {width:min(88%,47dvh)}
 }
@@ -140,13 +137,12 @@
 }
 @media (max-aspect-ratio:1/1) and (max-height:753px) {
   #home .poster {width:min(86%,46dvh)}
-  #home .crown {display:none}
-  #home h1 {font-size:21cqw}
+  #home {height:61%}
   #home .signature {margin:0 0 1.5cqw}
   #home nav > button,#home nav > :is(#ranking,#challenge,#tutorial) {min-height:44px;font-size:12px}
 }
 @media (max-aspect-ratio:1/1) and (max-height:600px) {
-  #home h1 {font-size:17cqw}
+  #home {height:64%}
   #home nav .startOptions {margin-bottom:0}
 }
 .commands:empty{display:none}

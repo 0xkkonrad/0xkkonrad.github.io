@@ -1,7 +1,6 @@
 body:not([data-view='menu']) #extraBar { display:none }
 #extraBar { display:flex }
 #tools #edition { width:auto; padding-inline:.82em; gap:.3em; font-size:.88em; aspect-ratio:auto; border-right:1px solid #d6aa635c }
-.poster h1 { font-size:23cqw }
 #extensions { width:min(94vw, 37em); font-size:clamp(16px,1.25vw,23px); scrollbar-color:#bf9c60 var(--ink) }
 #extensions h2 { font-size:clamp(1.34em,5vw,2em); color:var(--gold); padding-right:1.55em; overflow-wrap:anywhere; margin-bottom:.55em }
 #extensions h3, #extensions p { margin:.72em 0; line-height:1.32 }
@@ -31,8 +30,28 @@ body:not([data-view='menu']) #extraBar { display:none }
 #extensions details p { white-space:pre-line }
 #extensions audio { width:100% }
 #extensions .row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.32em; margin:.56em 0 }
-#extensions .about { padding:clamp(14px,3vw,34px); text-shadow:0 1px 5px #000; background:linear-gradient(90deg,#021114ed,#0b282b50),url('./assets/poster.jpg') center / cover }
-#extensions .about p { max-width:24em }
+#extensions .about {
+  padding:clamp(16px,3vw,32px); text-shadow:0 1px 5px #000;
+  background:linear-gradient(90deg,#031c1cf7,#051c1dea 42%,#0417181a 72%),
+    linear-gradient(0deg,#031918cf,transparent 58%),url('./assets/poster.jpg') 76% center / cover;
+}
+#extensions .about #extensionTitle {width:min(52%,14rem);margin:0;padding:0}
+#extensions .about img {display:block;width:100%;height:auto;margin:-10% 0 -7% -4%}
+#extensions .about h3 {text-wrap:balance;font-size:1.28em;max-width:16em}
+#extensions .about p {max-width:22em;text-wrap:pretty}
+#extensions[data-page=about] .close {background:var(--ink);color:var(--cream)}
+@media (max-width:560px) {
+  #extensions .about {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.5em;
+    background:linear-gradient(180deg,transparent 36%,#051e1de8 55%,var(--ink) 77%),
+      linear-gradient(90deg,#031c1cf7,#051c1dea 39%,transparent 65%),
+      url('./assets/poster.jpg') 79% top / auto clamp(240px,68vw,300px) no-repeat;
+  }
+  #extensions .about :is(h2,h3,p) {grid-column:1/-1}
+  #extensions .about h3 {max-width:54%;margin-bottom:0;font-size:1.16em}
+  #extensions[data-page=about] .about button {margin:0;font-size:15px;line-height:1.15;padding-inline:.35em;text-wrap:balance;overflow-wrap:anywhere}
+  #extensions[data-page=about] > form[method=dialog] {position:absolute;top:1em;right:1em}
+}
 #extensions .facades { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45em }
 #extensions .facades button { flex-direction:column; font-size:.89em; padding:.38em; margin:0; justify-content:flex-start; text-wrap:balance; overflow-wrap:anywhere }
 #extensions .facades img { width:100%; height:5em; object-fit:contain }
@@ -53,7 +72,6 @@ body:not([data-view='menu']) #extraBar { display:none }
 #partnerWait { position:fixed; top:40%; left:50%; transform:translateX(-50%); color:var(--gold); background:var(--ink); padding:.5em 1em; z-index:12; pointer-events:none }
 #partnerWait:empty { display:none }
 #pairCurtain {position:fixed;inset:0;display:grid;justify-items:center;place-content:center;gap:1em;background:var(--ink);color:var(--gold);z-index:90}
-#pairCurtain img {width:min(230px,40vw)}
 #pairCurtain a {color:var(--cream)}
 #playerTag {font-size:.92em;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mint)}
 #playerTag[data-seat="2"] {color:var(--aqua)}

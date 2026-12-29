@@ -6,6 +6,22 @@ async function load(src) {
   return image
 }
 
+// The postcard stock is also cream, so print the mark in the hall's dark green.
+let signature
+async function postcardSignature() {
+  const mark = await load('./assets/fuchs.webp')
+  const ink = document.createElement('canvas')
+  ink.width = 252
+  ink.height = 168
+  const ctx = ink.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(mark, 0, 0, ink.width, ink.height)
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = '#0b4538'
+  ctx.fillRect(0, 0, ink.width, ink.height)
+  return ink
+}
+
 // The same print goes on the end screen, in the album and into the file.
 // Original photos keep the full viewfinder area, even on a portrait phone.
 export async function printCard(card, src, original = false) {
@@ -39,6 +55,10 @@ export async function printCard(card, src, original = false) {
   } else {
     ctx.drawImage(await load('./assets/dekiel.svg'), 180, 277, 720, 493)
   }
+  // An unavailable logo should never prevent saving a player's picture.
+  const stamp = await (signature ??= postcardSignature().catch(() => null))
+  const pictureBottom = 43 + h
+  if (stamp) ctx.drawImage(stamp, (canvas.width - stamp.width) / 2, Math.round((pictureBottom + canvas.height - stamp.height) / 2))
   return canvas
 }
 

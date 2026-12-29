@@ -12,7 +12,7 @@
     <meta property="og:url" content="https://kkonrad.com/fuchs-game/" />
     <meta property="og:title" content="Fuchs! · Ein Abend im Verbindungshaus" />
     <meta property="og:description" content="Die ganze Kneipe ruft nach dir. Fünf Minuten bis Mitternacht." />
-    <meta property="og:image" content="https://kkonrad.com/fuchs-game/assets/share.jpg" />
+    <meta property="og:image" content="https://kkonrad.com/fuchs-game/assets/share.jpg?v=13a" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -20,9 +20,10 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Fuchs! · Ein Abend im Verbindungshaus" />
     <meta name="twitter:description" content="Die ganze Kneipe ruft nach dir. Fünf Minuten bis Mitternacht." />
-    <meta name="twitter:image" content="https://kkonrad.com/fuchs-game/assets/share.jpg" />
+    <meta name="twitter:image" content="https://kkonrad.com/fuchs-game/assets/share.jpg?v=13a" />
     <meta name="twitter:image:alt" content="Fuchs! Ein Gast winkt dir zu." />
-    <link rel="icon" href="./assets/dekiel.svg" type="image/svg+xml" />
+    <link rel="icon" href="./assets/overflow.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="./assets/fuchs.webp" fetchpriority="high" />
     <link rel="modulepreload" href="./boot.js" />
     <link rel="preload" as="font" href="./assets/limelight.woff2" crossorigin />
     <link rel="preload" as="font" href="./assets/jost.woff2" crossorigin />
@@ -49,13 +50,27 @@
         position: fixed; inset: 0; z-index: 1; background: #071e21;
         display: grid; place-content: center; justify-items: center; gap: 1em;
       }
-      #startup img { width: min(230px, 40vw, 42vh) }
+      .loadingLogo { position: relative; width: min(390px, 70vw, 62vh) }
+      .loadingLogo img { width: 100%; height: auto; display: block }
+      /* The bead runs down the spill between U and C. */
+      @media (prefers-reduced-motion: no-preference) {
+        .loadingLogo::after {
+          content: ''; position: absolute; background: #ffedce; border-radius: 50%;
+          width: 2.8%; height: 6%; left: 34.4%; animation: pourLogo 1.65s ease-in infinite;
+        }
+        @keyframes pourLogo {
+          0%, 12% { top: 33%; transform: scale(.2) }
+          34% { top: 40%; transform: scale(.93, 1.1) }
+          60% { top: 72%; transform: scale(1.05, 1.4) }
+          68%, 100% { top: 76%; transform: scale(2.6, 0) }
+        }
+      }
       #startup a { color: #ffcc72; padding: .6em 1em; border: 1px solid currentColor }
     </style>
   </head>
   <body data-view="menu">
     <div id="startup">
-      <img src="./assets/dekiel.svg" alt="" />
+      <div class="loadingLogo"><img src="./assets/fuchs.webp" width="1536" height="1024" alt="Fuchs!" /></div>
       <a href="" hidden lang="en">↻ Retry</a>
     </div>
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -77,8 +92,7 @@
     <main>
       <section id="home">
         <div class="poster">
-          <div class="crown" aria-hidden="true"><img src="./assets/dekiel.svg" alt="" /></div>
-          <h1>Fuchs<span>!</span></h1>
+          <h1 translate="no"><span>Fuchs!</span><img src="./assets/fuchs.webp" alt="" width="1536" height="1024" /></h1>
           <div class="signature" aria-hidden="true"><i></i></div>
           <nav aria-label="Menu główne">
             <div class="startOptions">
